@@ -3,8 +3,11 @@
 import os
 import re
 import shutil
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
+
+from app.config import get_settings
 
 _KEY_RE = re.compile(r"^(books|covers)/[0-9a-f]{2}/[0-9a-f]{64}\.(pdf|epub|webp)$")
 
@@ -22,6 +25,7 @@ def make_key(kind: str, sha256: str, ext: str) -> str:
 
 class StorageDriver(Protocol):
     def put(self, src: Path, key: str) -> None: ...
+    def put_bytes(self, data: bytes, key: str) -> None: ...
     def path(self, key: str) -> Path: ...
     def exists(self, key: str) -> bool: ...
     def delete(self, key: str) -> None: ...
@@ -48,8 +52,29 @@ class LocalStorage:
         shutil.copyfile(src, tmp)
         os.replace(tmp, dest)  # atomic on the same filesystem
 
+    def put_bytes(self, data: bytes, key: str) -> None:
+        dest = self.path(key)
+        if dest.exists():
+            return
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(dest.suffix + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, dest)
+
     def exists(self, key: str) -> bool:
         return self.path(key).is_file()
 
     def delete(self, key: str) -> None:
         self.path(key).unlink(missing_ok=True)
+
+
+@lru_cache
+def get_storage() -> LocalStorage:
+    return LocalStorage(get_settings().data_dir / "files")
+
+
+def tmp_dir() -> Path:
+    """Scratch space for in-flight uploads (same filesystem as the store so moves are cheap)."""
+    path = (get_settings().data_dir / "tmp").resolve()
+    path.mkdir(parents=True, exist_ok=True)
+    return path

@@ -1,0 +1,278 @@
+import asyncio
+import io
+
+import httpx
+import pytest
+from PIL import Image
+from sqlalchemy import select, text
+
+from app.config import get_settings
+from app.db import get_sessionmaker
+from app.models import User
+from app.storage import get_storage, tmp_dir
+from tests.conftest import join, upload
+from tests.samples import (
+    make_epub,
+    make_scanned_pdf,
+    make_text_pdf,
+)
+
+
+async def storage_used(email: str) -> int:
+    async with get_sessionmaker()() as db:
+        return (await db.execute(select(User.storage_used).where(User.email == email))).scalar_one()
+
+
+def no_temp_files() -> bool:
+    return not list(tmp_dir().iterdir())
+
+
+# ---- happy paths ----------------------------------------------------------------------
+
+
+async def test_text_pdf_metadata_cover_and_text_layer(alice) -> None:
+    r = await upload(alice, make_text_pdf("t1"), "whatever.pdf")
+    assert r.status_code == 201, r.text
+    b = r.json()
+    assert (b["title"], b["author"], b["format"]) == ("Real Analysis", "W. Rudin", "pdf")
+    assert b["description"] == "A test subject"
+    assert b["has_text_layer"] is True and b["has_cover"] is True
+    assert b["visibility"] == "private" and b["is_owner"] is True
+    assert no_temp_files()
+
+    cover = await alice.get(f"/api/books/{b['id']}/cover")
+    assert cover.status_code == 200 and cover.headers["content-type"] == "image/webp"
+    assert "private" in cover.headers["cache-control"]
+    w, h = Image.open(io.BytesIO(cover.content)).size
+    assert w <= 400 and h <= 600
+
+
+async def test_file_roundtrip_and_range_requests(alice) -> None:
+    data = make_text_pdf("t2")
+    book = (await upload(alice, data)).json()
+    full = await alice.get(f"/api/books/{book['id']}/file")
+    assert full.status_code == 200 and full.content == data
+    assert full.headers["content-type"] == "application/pdf"
+    assert full.headers["accept-ranges"] == "bytes"
+    assert full.headers["x-content-type-options"] == "nosniff"
+
+    part = await alice.get(f"/api/books/{book['id']}/file", headers={"Range": "bytes=10-49"})
+    assert part.status_code == 206 and part.content == data[10:50]
+    assert part.headers["content-range"] == f"bytes 10-49/{len(data)}"
+    tail = await alice.get(f"/api/books/{book['id']}/file", headers={"Range": "bytes=-20"})
+    assert tail.status_code == 206 and tail.content == data[-20:]
+
+
+async def test_scanned_pdf_is_flagged_without_text_layer(alice) -> None:
+    b = (await upload(alice, make_scanned_pdf("s1"), "scan.pdf")).json()
+    assert b["has_text_layer"] is False and b["has_cover"] is True
+
+
+async def test_epub_metadata_and_cover(alice) -> None:
+    r = await upload(alice, make_epub("e1"), "x.epub")
+    assert r.status_code == 201, r.text
+    b = r.json()
+    assert (b["title"], b["author"], b["language"], b["format"]) == (
+        "Functional Analysis", "P. Lax", "en", "epub",
+    )  # fmt: skip
+    assert b["description"] == "A fine book"  # html stripped
+    assert b["has_cover"] is True
+    file = await alice.get(f"/api/books/{b['id']}/file")
+    assert file.headers["content-type"] == "application/epub+zip"
+
+
+async def test_title_falls_back_to_filename(alice) -> None:
+    pdf = make_text_pdf("fb", title="", author="")
+    b = (await upload(alice, pdf, "my_great-book.pdf")).json()
+    assert b["title"] == "my great book"
+
+
+# ---- hostile input --------------------------------------------------------------------
+
+
+async def test_epub_external_entity_is_not_resolved(alice) -> None:
+    doctype = '<!DOCTYPE package [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>\n'
+    epub = make_epub("xxe", title="&xxe;", doctype=doctype)
+    r = await upload(alice, epub, "evil.epub")
+    body = r.text
+    assert "root:" not in body, "file contents leaked into the response"
+    if r.status_code == 201:
+        assert "root:" not in (r.json()["title"] or "")
+
+
+@pytest.mark.parametrize(
+    ("data", "name", "status", "code"),
+    [
+        (b"MZ\x90\x00 this is an executable", "totally-a-book.pdf", 415, "unsupported_format"),
+        (b"just some text pretending to be an epub", "x.epub", 415, "unsupported_format"),
+        (make_epub("m", mimetype=b"application/zip"), "x.epub", 415, "unsupported_format"),
+        (b"%PDF-1.4\nthis is not really a pdf at all\n", "x.pdf", 422, "invalid_file"),
+    ],
+)
+async def test_rejects_bad_files(alice, data, name, status, code) -> None:
+    r = await upload(alice, data, name)
+    assert r.status_code == status and r.json()["detail"]["code"] == code
+    assert no_temp_files()
+    assert (await alice.get("/api/books")).json()["total"] == 0
+
+
+async def test_plain_zip_is_not_an_epub(alice) -> None:
+    buf = io.BytesIO()
+    import zipfile
+
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("hello.txt", "hi")
+    assert (await upload(alice, buf.getvalue(), "a.epub")).status_code == 415
+
+
+async def test_empty_upload_rejected(alice) -> None:
+    r = await upload(alice, b"")
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "empty_upload"
+
+
+async def test_oversize_rejected_by_declared_length(alice, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "max_upload_bytes", 2000)
+    r = await upload(alice, make_text_pdf("big") + b"0" * 3000)
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "file_too_large"
+    assert no_temp_files()
+
+
+async def test_oversize_rejected_when_streamed_without_content_length(alice, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "max_upload_bytes", 2000)
+
+    async def chunks():
+        for _ in range(10):  # 10 KB, never declared up front
+            yield b"%PDF-1.4 " + b"x" * 1000
+
+    r = await alice.post("/api/books", content=chunks())
+    assert r.status_code == 413
+    assert no_temp_files()
+
+
+# ---- quota, dedupe, concurrency -------------------------------------------------------
+
+
+async def test_quota_enforced_and_failed_upload_not_charged(alice, monkeypatch) -> None:
+    first = make_text_pdf("q1")
+    monkeypatch.setattr(get_settings(), "user_quota_bytes", len(first) + 50)
+    assert (await upload(alice, first)).status_code == 201
+    r = await upload(alice, make_text_pdf("q2"))
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "quota_exceeded"
+    assert await storage_used("alice@example.com") == len(first)
+    assert (await alice.get("/api/books")).json()["total"] == 1
+
+
+async def test_parallel_uploads_cannot_both_fit_under_quota(alice, monkeypatch) -> None:
+    a, b = make_text_pdf("p1"), make_text_pdf("p2")
+    monkeypatch.setattr(get_settings(), "user_quota_bytes", max(len(a), len(b)) + 50)
+    ra, rb = await asyncio.gather(upload(alice, a), upload(alice, b))
+    assert sorted([ra.status_code, rb.status_code]) == [201, 413]
+    assert await storage_used("alice@example.com") <= get_settings().user_quota_bytes
+
+
+async def test_duplicate_upload_by_same_user_is_409(alice) -> None:
+    data = make_text_pdf("d1")
+    first = (await upload(alice, data)).json()
+    r = await upload(alice, data)
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"code": "duplicate", "book_id": first["id"]}
+    assert await storage_used("alice@example.com") == len(data)
+
+
+async def test_parallel_duplicate_uploads_yield_one_book(alice) -> None:
+    data = make_text_pdf("d2")
+    results = await asyncio.gather(*(upload(alice, data) for _ in range(4)))
+    assert sorted(r.status_code for r in results) == [201, 409, 409, 409]
+    assert (await alice.get("/api/books")).json()["total"] == 1
+
+
+async def test_shared_blob_is_reference_counted(alice, bob) -> None:
+    data = make_text_pdf("shared")
+    a = (await upload(alice, data)).json()
+    b = (await upload(bob, data)).json()
+    assert a["id"] != b["id"]
+    key = next(iter(await _keys()))
+    assert get_storage().exists(key)
+
+    assert (await alice.delete(f"/api/books/{a['id']}")).status_code == 204
+    assert get_storage().exists(key), "bob still references the blob"
+    assert (await bob.get(f"/api/books/{b['id']}/file")).content == data
+
+    assert (await bob.delete(f"/api/books/{b['id']}")).status_code == 204
+    assert not get_storage().exists(key), "last reference gone: blob removed"
+    assert await storage_used("alice@example.com") == 0
+    assert await storage_used("bob@example.com") == 0
+
+
+async def _keys() -> list[str]:
+    async with get_sessionmaker()() as db:
+        rows = (await db.execute(text("select distinct file_key from books"))).all()
+    return [r[0] for r in rows]
+
+
+# ---- access control -------------------------------------------------------------------
+
+
+async def test_private_books_are_invisible_to_other_members(alice, bob) -> None:
+    book = (await upload(alice, make_text_pdf("priv"))).json()
+    bid = book["id"]
+    for method, path in [
+        ("GET", f"/api/books/{bid}"),
+        ("GET", f"/api/books/{bid}/file"),
+        ("GET", f"/api/books/{bid}/cover"),
+        ("PATCH", f"/api/books/{bid}"),
+        ("DELETE", f"/api/books/{bid}"),
+    ]:
+        r = await bob.request(method, path, json={"title": "x"} if method == "PATCH" else None)
+        assert r.status_code == 404, f"{method} {path} -> {r.status_code}"
+    assert (await bob.get("/api/books")).json() == {"items": [], "total": 0}
+
+
+async def test_public_book_readable_but_not_editable_or_deletable_by_others(alice, bob) -> None:
+    bid = (await upload(alice, make_text_pdf("pub"))).json()["id"]
+    async with get_sessionmaker()() as db:
+        await db.execute(text("update books set visibility = 'public'"))
+        await db.commit()
+    assert (await bob.get(f"/api/books/{bid}/file")).status_code == 200
+    assert (await bob.patch(f"/api/books/{bid}", json={"title": "mine"})).status_code == 403
+    assert (await bob.delete(f"/api/books/{bid}")).status_code == 403
+    # even the owner must unpublish first
+    r = await alice.delete(f"/api/books/{bid}")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "unpublish_first"
+
+
+async def test_library_pagination_newest_first(alice) -> None:
+    ids = [(await upload(alice, make_text_pdf(f"l{i}"), f"{i}.pdf")).json()["id"] for i in range(3)]
+    page = (await alice.get("/api/books", params={"limit": 2})).json()
+    assert page["total"] == 3 and [b["id"] for b in page["items"]] == [ids[2], ids[1]]
+    rest = (await alice.get("/api/books", params={"limit": 2, "offset": 2})).json()
+    assert [b["id"] for b in rest["items"]] == [ids[0]]
+    assert (await alice.get("/api/books", params={"limit": 0})).status_code == 422
+
+
+async def test_owner_can_edit_metadata(alice) -> None:
+    bid = (await upload(alice, make_text_pdf("ed"))).json()["id"]
+    r = await alice.patch(f"/api/books/{bid}", json={"title": "Better Title", "author": "Me"})
+    assert r.status_code == 200 and r.json()["title"] == "Better Title"
+    assert (await alice.get(f"/api/books/{bid}")).json()["author"] == "Me"
+    assert (await alice.patch(f"/api/books/{bid}", json={"title": ""})).status_code == 422
+
+
+async def test_delete_frees_quota_and_removes_files(alice) -> None:
+    data = make_epub("del")
+    b = (await upload(alice, data, "x.epub")).json()
+    assert await storage_used("alice@example.com") == len(data)
+    assert (await alice.delete(f"/api/books/{b['id']}")).status_code == 204
+    assert await storage_used("alice@example.com") == 0
+    assert (await alice.get(f"/api/books/{b['id']}")).status_code == 404
+    assert (await alice.get("/api/books")).json()["total"] == 0
+
+
+async def test_anonymous_cannot_upload(admin) -> None:
+    from tests.conftest import make_client
+
+    async with make_client() as anon:
+        assert (await upload(anon, make_text_pdf("anon"))).status_code == 401
+
+
+_ = (httpx, join)

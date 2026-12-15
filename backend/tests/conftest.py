@@ -35,6 +35,16 @@ def migrated_db() -> None:
     command.upgrade(cfg, "head")
 
 
+@pytest.fixture(scope="session", autouse=True)
+def clean_data_dir():
+    import shutil
+
+    data = Path(os.environ["FBOOKS_DATA_DIR"])
+    shutil.rmtree(data, ignore_errors=True)
+    yield
+    shutil.rmtree(data, ignore_errors=True)
+
+
 @pytest.fixture(autouse=True)
 async def clean_db():
     yield
@@ -72,3 +82,35 @@ async def new_invite(admin_client: httpx.AsyncClient, **body) -> str:
     r = await admin_client.post("/api/admin/invites", json=body)
     assert r.status_code == 201, r.text
     return r.json()["token"]
+
+
+async def join(admin_client: httpx.AsyncClient, sub: str) -> httpx.AsyncClient:
+    """A fresh signed-in member (caller closes the client)."""
+    token = await new_invite(admin_client)
+    c = make_client()
+    r = await login(c, sub, f"{sub}@example.com", invite=token)
+    assert r.status_code == 200, r.text
+    return c
+
+
+@pytest.fixture
+async def alice(admin: httpx.AsyncClient):
+    c = await join(admin, "alice")
+    yield c
+    await c.aclose()
+
+
+@pytest.fixture
+async def bob(admin: httpx.AsyncClient):
+    c = await join(admin, "bob")
+    yield c
+    await c.aclose()
+
+
+async def upload(c: httpx.AsyncClient, data, filename: str = "book.pdf") -> httpx.Response:
+    return await c.post(
+        "/api/books",
+        params={"filename": filename},
+        content=data,
+        headers={"Content-Type": "application/octet-stream"},
+    )
