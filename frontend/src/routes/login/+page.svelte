@@ -1,0 +1,25 @@
+<script lang="ts">
+	import SignIn from '#lib/components/SignIn.svelte';
+	import { loginMessage } from '#lib/errors.js';
+	import { page } from '$app/state';
+
+	const message = $derived(loginMessage(page.url.searchParams.get('error')));
+</script>
+
+<svelte:head><title>Sign in · fbooks</title></svelte:head>
+
+<section class="narrow">
+	<h1>Welcome to fbooks</h1>
+	<p class="muted">A private library for our group. Membership is by invitation.</p>
+	{#if message}<p class="alert" role="alert">{message}</p>{/if}
+	<SignIn />
+</section>
+
+<style>
+	.narrow {
+		max-width: 26rem;
+		margin: 8vh auto 0;
+		display: grid;
+		gap: 1rem;
+	}
+</style>

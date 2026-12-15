@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Starts the API against a throwaway database for the Playwright run.
+set -euo pipefail
+cd "$(dirname "$0")/../../backend"
+uv run python -W ignore scripts/reset_e2e_db.py
+export FBOOKS_ENV=dev FBOOKS_DEV_LOGIN=true
+export FBOOKS_BASE_URL=http://localhost:5173 # the browser's origin (Vite proxies /api)
+export FBOOKS_ADMIN_EMAILS='["admin@example.com"]'
+export FBOOKS_DATABASE_URL=postgresql+asyncpg://fbooks:fbooks@localhost:5432/fbooks_e2e
+export FBOOKS_DATA_DIR="$PWD/.e2e-data"
+exec uv run uvicorn app.main:app --port 8000

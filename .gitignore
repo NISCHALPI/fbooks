@@ -19,3 +19,5 @@ node_modules
 # App data
 data/
 .data/
+.e2e-data/
+.fixtures/

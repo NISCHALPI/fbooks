@@ -6,21 +6,34 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Frame-Options DENY
+		# The page's own CSP is a <meta> emitted by SvelteKit (script hashes change per build).
+		# These cover what a meta CSP cannot, and ? keeps the API's stricter per-response CSP
+		# (book files are sent with "sandbox") instead of overwriting it.
+		?Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 	}
 
-	respond /robots.txt "User-agent: *\nDisallow: /\n" 200
-
-	# Uploads can be large; the API enforces the real per-file cap.
-	request_body /api/books* {
-		max_size 110MB
+	# handle blocks are mutually exclusive and evaluated in order. (A bare try_files would be
+	# applied before reverse_proxy and rewrite every /api/* request to index.html.)
+	handle /robots.txt {
+		respond "User-agent: *\nDisallow: /\n" 200
 	}
-	reverse_proxy /api/* api:8000
 
-	# SvelteKit SPA (adapter-static): hashed assets cached forever, everything else falls back to index.html
-	@assets path /_app/immutable/*
-	header @assets Cache-Control "public, max-age=31536000, immutable"
-	root * /srv
-	try_files {path} /index.html
-	file_server
+	handle /api/* {
+		# Uploads can be large; the API enforces the real per-file cap.
+		request_body {
+			max_size 110MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# SvelteKit SPA (adapter-static): hashed assets cached forever, everything else falls back to
+	# index.html so deep links work.
+	handle {
+		root * /srv
+		@assets path /_app/immutable/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
 }
