@@ -1,0 +1,15 @@
+# Dev: just Postgres on localhost. Run the API with `uv run uvicorn app.main:app --reload`.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fbooks
+      POSTGRES_PASSWORD: fbooks
+      POSTGRES_DB: fbooks
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+      - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+volumes:
+  pgdata_dev:

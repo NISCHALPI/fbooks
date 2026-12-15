@@ -1,0 +1,26 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+
+	respond /robots.txt "User-agent: *\nDisallow: /\n" 200
+
+	# Uploads can be large; the API enforces the real per-file cap.
+	request_body /api/books* {
+		max_size 110MB
+	}
+	reverse_proxy /api/* api:8000
+
+	# SvelteKit SPA (adapter-static): hashed assets cached forever, everything else falls back to index.html
+	@assets path /_app/immutable/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	root * /srv
+	try_files {path} /index.html
+	file_server
+}
