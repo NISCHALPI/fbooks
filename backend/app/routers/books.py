@@ -176,6 +176,7 @@ def _download_name(book: Book) -> str:
 async def book_file(book_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResponse:
     """Auth-checked, Range-capable (HTTP 206) stream of the original file."""
     book = await _accessible(db, user, book_id)
+    await db.commit()  # release the connection before streaming the body
     path = get_storage().path(book.file_key)
     if not await asyncio.to_thread(path.is_file):
         raise HTTPException(404, "File missing from storage")
@@ -195,6 +196,7 @@ async def book_file(book_id: uuid.UUID, db: DB, user: CurrentUser) -> FileRespon
 @router.get("/{book_id}/cover")
 async def book_cover(book_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResponse:
     book = await _accessible(db, user, book_id)
+    await db.commit()
     if not book.cover_key:
         raise HTTPException(404, "No cover")
     path: Path = get_storage().path(book.cover_key)

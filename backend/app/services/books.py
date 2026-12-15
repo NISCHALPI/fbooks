@@ -162,6 +162,15 @@ async def delete_book(db: AsyncSession, user: User, book: Book) -> None:
         raise IngestError(403, "not_owner")
     if book.visibility == "public":
         raise IngestError(409, "unpublish_first")
+    # Other members may have it in their library (it was public once). Deleting would cascade
+    # away their library entry, progress and annotations, so refuse while anyone still uses it.
+    others = await db.scalar(
+        select(func.count())
+        .select_from(LibraryItem)
+        .where(LibraryItem.book_id == book.id, LibraryItem.user_id != user.id)
+    )
+    if others:
+        raise IngestError(409, "in_use_by_others", members=others)
     sha, size, file_key, cover_key = book.sha256, book.size_bytes, book.file_key, book.cover_key
 
     await _lock_blob(db, sha)

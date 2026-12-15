@@ -276,3 +276,73 @@ async def test_anonymous_cannot_upload(admin) -> None:
 
 
 _ = (httpx, join)
+
+
+# ---- connection hygiene ---------------------------------------------------------------
+
+
+async def idle_in_transaction() -> int:
+    async with get_sessionmaker()() as db:
+        return await db.scalar(
+            text(
+                "select count(*) from pg_stat_activity where datname = current_database() "
+                "and state like 'idle in transaction%' and pid <> pg_backend_pid()"
+            )
+        )
+
+
+async def test_slow_upload_does_not_hold_a_transaction_open(alice) -> None:
+    """A request that is still receiving its body must not pin a DB connection."""
+    data = make_text_pdf("slow")
+    at_gate, proceed = asyncio.Event(), asyncio.Event()
+
+    async def slow_body():
+        yield data[:100]
+        at_gate.set()
+        await proceed.wait()
+        yield data[100:]
+
+    task = asyncio.create_task(alice.post("/api/books", content=slow_body()))
+    await asyncio.wait_for(at_gate.wait(), 5)
+    await asyncio.sleep(0.2)
+    stuck = await idle_in_transaction()
+    proceed.set()
+    r = await task
+    assert stuck == 0, "upload is holding a connection idle in transaction"
+    assert r.status_code == 201, r.text
+
+
+async def test_file_endpoint_releases_connection_before_streaming(alice) -> None:
+    from app.deps import require_user  # noqa: F401
+    from app.routers.books import book_file
+
+    bid = (await upload(alice, make_text_pdf("rel"))).json()["id"]
+    async with get_sessionmaker()() as db:
+        user = (
+            await db.execute(select(User).where(User.email == "alice@example.com"))
+        ).scalar_one()
+        await db.commit()
+        await book_file(__import__("uuid").UUID(bid), db, user)  # returns before bytes are sent
+        assert await idle_in_transaction() == 0
+
+
+# ---- deletion safety ------------------------------------------------------------------
+
+
+async def test_cannot_delete_a_book_other_members_still_use(alice, bob) -> None:
+    from app.models import LibraryItem
+
+    bid = (await upload(alice, make_text_pdf("inuse"))).json()["id"]
+    async with get_sessionmaker()() as db:
+        await db.execute(text("update books set visibility = 'public'"))
+        bob_id = (
+            await db.execute(select(User.id).where(User.email == "bob@example.com"))
+        ).scalar_one()
+        db.add(LibraryItem(user_id=bob_id, book_id=__import__("uuid").UUID(bid)))
+        await db.execute(text("update books set visibility = 'private'"))  # "unpublished"
+        await db.commit()
+
+    r = await alice.delete(f"/api/books/{bid}")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "in_use_by_others"
+    assert (await bob.get(f"/api/books/{bid}/file")).status_code == 200  # bob keeps access
+    assert (await bob.get("/api/books")).json()["total"] == 1

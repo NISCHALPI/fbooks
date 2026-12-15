@@ -17,6 +17,9 @@ async def require_user(request: Request, db: DB) -> User:
     user = await user_for_session(db, token) if token else None
     if user is None:
         raise HTTPException(status_code=401, detail="Not signed in")
+    # End the read transaction now. Otherwise this request keeps a pooled connection "idle in
+    # transaction" for its whole life, which for a slow upload or a file stream is minutes.
+    await db.commit()
     return user
 
 
