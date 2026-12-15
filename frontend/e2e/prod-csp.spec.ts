@@ -23,7 +23,12 @@ test('production build boots under the real CSP and security headers', async ({ 
 
 	// Unauthenticated API access through the proxy is refused.
 	expect((await page.request.get('/api/books')).status()).toBe(401);
-	expect(await (await page.request.get('/robots.txt')).text()).toContain('Disallow: /');
+	// Served from static/robots.txt (not the SPA fallback), with real line breaks.
+	const robots = await page.request.get('/robots.txt');
+	expect(robots.headers()['content-type']).toContain('text/plain');
+	const lines = (await robots.text()).split('\n').map((l) => l.trim());
+	expect(lines).toContain('User-agent: *');
+	expect(lines).toContain('Disallow: /');
 
 	expect(violations).toEqual([]);
 });

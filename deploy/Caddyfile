@@ -15,10 +15,6 @@
 
 	# handle blocks are mutually exclusive and evaluated in order. (A bare try_files would be
 	# applied before reverse_proxy and rewrite every /api/* request to index.html.)
-	handle /robots.txt {
-		respond "User-agent: *\nDisallow: /\n" 200
-	}
-
 	handle /api/* {
 		# Uploads can be large; the API enforces the real per-file cap.
 		request_body {
