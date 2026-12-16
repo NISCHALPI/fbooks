@@ -73,7 +73,7 @@ export class ProgressSync {
 	private base: string | null = null;
 	private blocked = false;
 	private timer: ReturnType<typeof setTimeout> | null = null;
-	private inflight = false;
+	private inflight: Promise<void> | null = null;
 	private destroyed = false;
 	private url: string;
 	private storeKey: string;
@@ -129,11 +129,17 @@ export class ProgressSync {
 		this.timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
 	}
 
+	/** Pause saving until the user has answered an "another device" prompt. */
+	hold() {
+		this.blocked = true;
+	}
+
 	/** The user chose the other device's position: save from it from now on. */
 	adopt(other: OtherDevice) {
 		this.base = other.updated_at;
 		this.blocked = false;
 		this.sentKey = null;
+		this.latest = null; // where we were before the jump must not be saved over it
 		this.store({ locator: other.locator, percent: other.percent, label: '' }, other.updated_at);
 	}
 
@@ -146,19 +152,21 @@ export class ProgressSync {
 	}
 
 	/**
-	 * Send now. `keepalive` lets the request outlive the page (tab close / navigation); it is
-	 * fire-and-forget, so the new server timestamp isn't learned — the next open fetches it fresh.
+	 * Send now. `keepalive` lets the request outlive the page (tab close / navigation). Saves are
+	 * serialized: two in flight would carry the same `base`, and the second would conflict with
+	 * the first.
 	 */
-	async flush(keepalive = false) {
+	async flush(keepalive = false): Promise<void> {
+		while (this.inflight) await this.inflight;
 		if (this.timer) clearTimeout(this.timer);
 		this.timer = null;
 		const pos = this.latest;
 		if (!pos || this.blocked || this.key(pos) === this.sentKey) return;
-		if (this.inflight && !keepalive) {
-			this.timer = setTimeout(() => void this.flush(), 500);
-			return;
-		}
-		this.inflight = true;
+		this.inflight = this.send(pos, keepalive).finally(() => (this.inflight = null));
+		await this.inflight;
+	}
+
+	private async send(pos: Position, keepalive: boolean) {
 		try {
 			const res = await fetch(this.url, {
 				method: 'PUT',
@@ -169,7 +177,7 @@ export class ProgressSync {
 			if (res.status === 409) {
 				const cur = (await res.json()).detail?.current as RemoteProgress | undefined;
 				this.blocked = true;
-				if (cur?.locator && !keepalive && !this.destroyed) {
+				if (cur?.locator && !this.destroyed) {
 					this.onConflict({
 						locator: cur.locator,
 						percent: cur.percent,
@@ -180,15 +188,12 @@ export class ProgressSync {
 			}
 			if (!res.ok) throw new Error(String(res.status));
 			this.sentKey = this.key(pos);
-			if (!keepalive) {
-				const saved: RemoteProgress = await res.json();
-				this.base = saved.updated_at;
-				this.store(pos, saved.updated_at);
-			}
+			// Also for keepalive saves: a tab that was only hidden comes back and saves again.
+			const saved: RemoteProgress = await res.json();
+			this.base = saved.updated_at;
+			this.store(this.latest ?? pos, saved.updated_at);
 		} catch {
 			if (!this.destroyed) this.timer = setTimeout(() => void this.flush(), RETRY_DELAY_MS);
-		} finally {
-			this.inflight = false;
 		}
 	}
 

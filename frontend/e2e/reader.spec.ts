@@ -290,6 +290,77 @@ test.describe.serial('reader', () => {
 		await b.ctx.close();
 	});
 
+	/** Put the server, and this browser's remembered position, into a known state. */
+	async function arrange(serverAt: string, serverPct: number, local: 'in-sync' | string) {
+		const books = await (await page.request.get('/api/books')).json();
+		const id = books.items.find((b: { title: string }) => b.title === 'Long Notes').id;
+		await page.goto('/library'); // leave any open reader, so it can't save over this
+		const url = `/api/books/${id}/progress`;
+		const headers = { Origin: ORIGIN };
+		await expect(async () => {
+			const cur = await (await page.request.get(url)).json();
+			const res = await page.request.put(url, {
+				headers,
+				data: { locator: serverAt, percent: serverPct, base: cur.updated_at }
+			});
+			expect(res.status()).toBe(200);
+		}).toPass();
+		const saved = await (await page.request.get(url)).json();
+		const stored =
+			local === 'in-sync'
+				? { locator: serverAt, percent: serverPct, syncedAt: saved.updated_at }
+				: { locator: local, percent: 6.7, syncedAt: '2000-01-01T00:00:00Z' };
+		await page.evaluate(
+			([k, v]) => localStorage.setItem(k, v),
+			[`fbooks.pos.${id}`, JSON.stringify(stored)]
+		);
+	}
+
+	test('switching tabs away and back is not mistaken for another device', async () => {
+		await arrange('p8@0.000', 23.3, 'in-sync');
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 8 / 30');
+
+		await page.keyboard.press('ArrowRight');
+		await expect(where(page)).toHaveText('Page 9 / 30');
+		const setVisibility = (state: string) =>
+			page.evaluate((v) => {
+				Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+				document.dispatchEvent(new Event('visibilitychange'));
+			}, state);
+		const hiddenSave = page.waitForResponse(
+			(r) => r.request().method() === 'PUT' && r.url().endsWith('/progress')
+		);
+		await setVisibility('hidden'); // saves at once, with keepalive
+		expect((await hiddenSave).status()).toBe(200);
+		await setVisibility('visible');
+
+		const nextSave = page.waitForResponse(
+			(r) => r.request().method() === 'PUT' && r.url().endsWith('/progress')
+		);
+		await page.keyboard.press('ArrowRight');
+		await expect(where(page)).toHaveText('Page 10 / 30');
+		expect((await nextSave).status()).toBe(200);
+		await expect(page.getByRole('status')).toBeHidden();
+	});
+
+	test('reading on without answering the prompt does not overwrite the other device', async () => {
+		await arrange('p20@0.000', 63.3, 'p3@0.000');
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 3 / 30');
+		await expect(page.getByRole('status')).toContainText('another device');
+
+		await page.keyboard.press('ArrowRight');
+		await expect(where(page)).toHaveText('Page 4 / 30');
+		await page.waitForTimeout(3500); // well past the save debounce
+		expect((await savedProgress(page, 'Long Notes')).locator).toBe('p20@0.000');
+
+		await page.getByRole('button', { name: 'Stay here' }).click();
+		await expect
+			.poll(async () => (await savedProgress(page, 'Long Notes')).locator, { timeout: 8000 })
+			.toMatch(/^p4@/);
+	});
+
 	// ---- phones ----------------------------------------------------------------------
 
 	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {

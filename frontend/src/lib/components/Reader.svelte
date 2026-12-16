@@ -99,6 +99,7 @@
 			const remote = await sync.remote();
 			const decision = decideStart(sync.local(), remote);
 			otherDevice = decision.otherDevice;
+			if (otherDevice) sync.hold();
 			const s = prefs.snapshot();
 			await tick();
 
