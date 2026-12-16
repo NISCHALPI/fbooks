@@ -17,7 +17,7 @@
 		name_taken: 'There is already a tag with that name in that place. Rename one first.',
 		too_deep: 'Tags can be nested at most four levels deep.',
 		cycle: 'A tag can’t go inside itself or one of its own sub-tags.',
-		tag_in_use: 'Books still use this tag. Merge it into another tag instead.',
+		tag_in_use: 'Books still use this tag, possibly ones that are private or awaiting review and so aren’t counted here. Merge it into another tag instead.',
 		too_many_tags: 'You’ve reached the maximum number of tags.',
 		tag_not_found: 'That tag no longer exists.'
 	};

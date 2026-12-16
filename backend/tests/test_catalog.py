@@ -230,7 +230,7 @@ async def test_search_matches_title_tag_name_and_alias(admin, alice, tag):
     pde = await tag("Differential equations")
     await admin.patch(f"/api/tags/{pde}", json={"aliases": ["PDE"]})
     await published(alice, admin, pde, "a", "Sobolev Spaces")
-    for q in ("sobolev", "differential", "pde"):
+    for q in ("sobolev", "sobol", "differential", "pde"):
         assert await catalog(alice, q=q) == ["Sobolev Spaces"], q
     assert await catalog(alice, q="astronomy") == []
 
@@ -325,3 +325,15 @@ async def test_library_filters_by_personal_tag_including_children(alice, bob):
     assert await library(alice, course, other) == []
     assert await library(alice) == ["Tagged", "Untagged"]
     assert await library(bob, course) == []
+
+
+async def test_a_taken_down_book_leaves_other_members_continue_reading(admin, alice, bob, science):
+    book = await published(alice, admin, science)
+    await bob.post(f"/api/books/{book}/library")
+    r = await bob.put(
+        f"/api/books/{book}/progress", json={"locator": "2", "percent": 40, "base": None}
+    )
+    assert r.status_code == 200, r.text
+    assert len((await bob.get("/api/stats")).json()["continue_reading"]) == 1
+    await takedown(admin, book)
+    assert (await bob.get("/api/stats")).json()["continue_reading"] == []

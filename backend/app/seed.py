@@ -1,7 +1,7 @@
 """Load a starting tree of catalog tags: `python -m app.seed [tags.json]`.
 
 Tags that already exist (same name under the same parent, ignoring case) are left alone, so it
-is safe to run twice. The default file is app/data/tags.json; edit it or pass your own.
+is safe to run twice. The default file is app/seed_data/tags.json; edit it or pass your own.
 """
 
 import asyncio
@@ -14,7 +14,7 @@ from app.db import get_engine, get_sessionmaker
 from app.models import TagAlias
 from app.services import tags as svc
 
-DEFAULT = Path(__file__).parent / "data" / "tags.json"
+DEFAULT = Path(__file__).parent / "seed_data" / "tags.json"
 
 
 async def seed(path: Path = DEFAULT) -> int:

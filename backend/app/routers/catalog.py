@@ -247,6 +247,9 @@ async def browse(
         where.append(
             or_(
                 Book.search.op("@@")(func.websearch_to_tsquery("simple", q)),
+                # Full-text search matches whole words; these find a title while it's being typed.
+                Book.title.ilike(like),
+                Book.author.ilike(like),
                 exists().where(
                     BookTag.book_id == Book.id,
                     BookTag.tag_id == Tag.id,
