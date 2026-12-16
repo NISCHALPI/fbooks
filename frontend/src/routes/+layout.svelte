@@ -41,6 +41,9 @@
 				<a href="/library" aria-current={page.url.pathname.startsWith('/library') ? 'page' : undefined}>Library</a>
 				<a href="/upload" aria-current={page.url.pathname.startsWith('/upload') ? 'page' : undefined}>Upload</a>
 				<a href="/stats" aria-current={page.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
+				{#if session.user.role === 'admin'}
+					<a href="/admin" aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}>Admin</a>
+				{/if}
 			</nav>
 			<div class="who">
 				<span class="muted name">{session.user.name}</span>
@@ -131,8 +134,15 @@
 		.bar {
 			gap: 0.75rem;
 		}
+		.bar {
+			flex-wrap: wrap;
+			row-gap: 0;
+		}
 		nav {
-			gap: 0.75rem;
+			order: 3;
+			flex-basis: 100%;
+			gap: 0.25rem 1rem;
+			flex-wrap: wrap;
 		}
 	}
 </style>

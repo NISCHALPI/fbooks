@@ -1,5 +1,6 @@
 import uuid
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -20,8 +21,40 @@ class InviteIn(BaseModel):
     expires_in_days: Annotated[int | None, Field(ge=1, le=90)] = None
 
 
+class InviteCreated(BaseModel):
+    id: uuid.UUID
+    token: str
+    url: str
+
+
+class JoinedOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str | None
+
+
+class InviteOut(BaseModel):
+    id: uuid.UUID
+    locked_email: str | None
+    max_uses: int
+    uses: int
+    expires_at: datetime
+    created_at: datetime
+    state: Literal["active", "used", "expired", "revoked"]
+    joined: list[JoinedOut]
+
+
+class MemberOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str | None
+    role: Literal["user", "admin"]
+    status: Literal["active", "suspended"]
+    created_at: datetime
+
+
 @router.post("/invites", status_code=201)
-async def create_invite(body: InviteIn, db: DB, admin: AdminUser) -> dict:
+async def create_invite(body: InviteIn, db: DB, admin: AdminUser) -> InviteCreated:
     invite, token = await invite_service.create_invite(
         db,
         admin,
@@ -35,7 +68,7 @@ async def create_invite(body: InviteIn, db: DB, admin: AdminUser) -> dict:
 
 
 @router.get("/invites")
-async def list_invites(db: DB) -> list[dict]:
+async def list_invites(db: DB) -> list[InviteOut]:
     return await invite_service.list_invites(db)
 
 
@@ -46,7 +79,7 @@ async def revoke_invite(invite_id: uuid.UUID, db: DB) -> None:
 
 
 @router.get("/users")
-async def list_users(db: DB) -> list[dict]:
+async def list_users(db: DB) -> list[MemberOut]:
     users = (await db.execute(select(User).order_by(User.created_at))).scalars().all()
     return [
         {

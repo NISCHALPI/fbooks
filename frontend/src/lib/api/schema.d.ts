@@ -571,6 +571,18 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InviteCreated */
+        InviteCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Token */
+            token: string;
+            /** Url */
+            url: string;
+        };
         /** InviteIn */
         InviteIn: {
             /** Expires In Days */
@@ -582,6 +594,49 @@ export interface components {
              * @default 1
              */
             max_uses: number;
+        };
+        /** InviteOut */
+        InviteOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Joined */
+            joined: components["schemas"]["JoinedOut"][];
+            /** Locked Email */
+            locked_email: string | null;
+            /** Max Uses */
+            max_uses: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "used" | "expired" | "revoked";
+            /** Uses */
+            uses: number;
+        };
+        /** JoinedOut */
+        JoinedOut: {
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** LibraryPage */
         LibraryPage: {
@@ -602,6 +657,33 @@ export interface components {
             name: string;
             /** Role */
             role: string;
+        };
+        /** MemberOut */
+        MemberOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "admin";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "suspended";
         };
         /** ProgressIn */
         ProgressIn: {
@@ -696,9 +778,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["InviteOut"][];
                 };
             };
         };
@@ -722,9 +802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["InviteCreated"];
                 };
             };
             /** @description Validation Error */
@@ -782,9 +860,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["MemberOut"][];
                 };
             };
         };
