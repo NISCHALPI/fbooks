@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
@@ -23,6 +24,7 @@
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
+		if (busy) return; // Enter in a field still submits while the button shows its spinner
 		busy = true;
 		error = '';
 		link = '';
@@ -50,7 +52,13 @@
 	}
 
 	async function revoke(i: Invite) {
-		if (!confirm('Revoke this invite? Anyone who has the link won’t be able to use it.')) return;
+		const ok = await dialogs.ask({
+			title: 'Revoke this invite?',
+			body: 'Anyone who has the link won’t be able to use it.',
+			confirm: 'Revoke invite',
+			danger: true
+		});
+		if (!ok) return;
 		error = '';
 		const res = await api
 			.POST('/api/admin/invites/{invite_id}/revoke', { params: { path: { invite_id: i.id } } })
@@ -68,17 +76,20 @@
 	<h2>New invite</h2>
 	<label>
 		Only for this email (optional)
-		<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" />
+		<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" aria-describedby="invite-email-help" />
+		<span class="help" id="invite-email-help">Leave empty and anyone with the link can join.</span>
 	</label>
 	<label>
 		How many people can use it
-		<input type="number" bind:value={uses} min="1" max="100" required />
+		<input type="number" bind:value={uses} min="1" max="100" required aria-describedby="invite-uses-help" />
+		<span class="help" id="invite-uses-help">From 1 to 100.</span>
 	</label>
 	<label>
 		Expires after (days)
-		<input type="number" bind:value={expires} min="1" max="90" required />
+		<input type="number" bind:value={expires} min="1" max="90" required aria-describedby="invite-expires-help" />
+		<span class="help" id="invite-expires-help">At most 90 days.</span>
 	</label>
-	<div><button class="btn" disabled={busy}>Create invite link</button></div>
+	<div><button class="btn" aria-busy={busy}>Create invite link</button></div>
 </form>
 
 {#if link}

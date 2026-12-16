@@ -1,9 +1,16 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import Compass from '@lucide/svelte/icons/compass';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import { toasts } from '#lib/ui/overlays.svelte.js';
 	import CatalogCard from '#lib/components/CatalogCard.svelte';
 	import BookPreview from '#lib/components/BookPreview.svelte';
 	import { filterUrl, fromParams, loadTags, type Tag } from '#lib/tags.js';
@@ -37,7 +44,6 @@
 	let loading = $state(true);
 	let loadedOnce = $state(false);
 	let failed = $state(false);
-	let notice = $state('');
 
 	// Books added from this page, and those being added right now.
 	let added = $state<Record<string, boolean>>({});
@@ -151,15 +157,16 @@
 		const id = item.book.id;
 		if (adding[id] || owned(item)) return;
 		adding[id] = true;
-		notice = '';
 		const res = await api
 			.POST('/api/books/{book_id}/library', { params: { path: { book_id: id } } })
 			.catch(() => null);
 		adding[id] = false;
 		if (res && !res.error) {
 			added[id] = true;
-			notice = `Added “${item.book.title}” to your library.`;
-		} else notice = `Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`;
+			toasts.show(`Added “${item.book.title}” to your library.`, {
+				action: { label: 'Read now', run: () => void goto(`/read/${id}`) }
+			});
+		} else toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
 	}
 </script>
 
@@ -169,8 +176,6 @@
 	<h1>Catalog</h1>
 	{#if loadedOnce && browsing && total}<span class="muted text-sm">{total} shared {total === 1 ? 'book' : 'books'}</span>{/if}
 </div>
-
-<p class="sr-only" aria-live="polite">{notice}</p>
 
 <div class="layout">
 	<aside>
@@ -187,12 +192,7 @@
 			/>
 		</label>
 		<div class="controls">
-			<label class="sort">
-				<span class="sr-only">Sort by</span>
-				<select value={sort} onchange={(e) => setKeep('sort', e.currentTarget.value === 'newest' ? null : e.currentTarget.value)}>
-					{#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
-				</select>
-			</label>
+			<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" full onchange={(v) => setKeep('sort', v === 'newest' ? null : v)} />
 			<div class="segmented" role="group" aria-label="Format">
 				{#each FORMATS as f (f.label)}
 					<button aria-pressed={format === f.value} onclick={() => setKeep('format', f.value)}>{f.label}</button>
@@ -208,13 +208,11 @@
 	</aside>
 
 	<div class="results">
-		{#key notice}
-			{#if notice}
-				<p class="toast" class:bad={notice.startsWith('Couldn’t')} aria-hidden="true">{notice}</p>
-			{/if}
-		{/key}
 		{#if failed}
-			<p class="alert" role="alert">Couldn’t load the catalog. Reload the page to try again.</p>
+			<EmptyState icon={CloudOff} title="Couldn’t load the catalog" tone="error">
+				Check your connection, then reload the page.
+				{#snippet actions()}<button class="btn secondary" onclick={() => location.reload()}><RotateCw size={16} /> Reload</button>{/snippet}
+			</EmptyState>
 		{:else if !loadedOnce}
 			<ul class="grid" aria-busy="true" aria-label="Loading books">
 				{#each { length: 10 } as _, i (i)}
@@ -226,13 +224,17 @@
 				{/each}
 			</ul>
 		{:else if !loading && !items.length}
-			<div class="empty">
-				<p class="muted">
-					{q || selected.length || format
-						? 'No books match. Try fewer words or tags.'
-						: 'The catalog is empty. You can submit one of your books from its Details page.'}
-				</p>
-			</div>
+			{#if q || selected.length || format}
+				<EmptyState icon={SearchX} title="No books match">
+					No books match. Try fewer words or tags.
+					{#snippet actions()}<a class="btn secondary" href="/catalog">Clear filters</a>{/snippet}
+				</EmptyState>
+			{:else}
+				<EmptyState icon={Compass} title="Nothing shared yet">
+					The catalog is empty. You can submit one of your books from its Details page.
+					{#snippet actions()}<a class="btn secondary" href="/library">Go to your library</a>{/snippet}
+				</EmptyState>
+			{/if}
 		{:else}
 			{#if showShelves}
 				{#each shelves as shelf (shelf.tag_id)}
@@ -329,12 +331,6 @@
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
 	}
-	.sort {
-		display: block;
-	}
-	.sort select {
-		padding-right: 2rem;
-	}
 	.segmented {
 		display: grid;
 		grid-auto-flow: column;
@@ -370,45 +366,6 @@
 		font-size: 0.875rem;
 		font-weight: 600;
 		color: var(--muted);
-	}
-	.toast {
-		position: fixed;
-		z-index: 20;
-		left: 50%;
-		bottom: calc(5.5rem + env(safe-area-inset-bottom));
-		translate: -50% 0;
-		width: max-content;
-		max-width: calc(100% - 2rem);
-		margin: 0;
-		padding: 0.6rem 1rem;
-		border-radius: 10px;
-		background: var(--ink);
-		color: var(--bg);
-		font-size: 0.875rem;
-		box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
-		animation:
-			toast-in 0.2s ease-out,
-			toast-out 0.3s ease-in 3.5s forwards;
-	}
-	.toast.bad {
-		background: var(--danger);
-	}
-	@media (min-width: 900px) {
-		.toast {
-			bottom: 2rem;
-		}
-	}
-	@keyframes toast-in {
-		from {
-			opacity: 0;
-			translate: -50% 0.5rem;
-		}
-	}
-	@keyframes toast-out {
-		to {
-			opacity: 0;
-			visibility: hidden;
-		}
 	}
 	.shelf-section {
 		margin-bottom: 1.75rem;
@@ -473,14 +430,5 @@
 			grid-template-columns: repeat(2, 1fr);
 			gap: 1.5rem 1rem;
 		}
-	}
-	.empty {
-		padding: 3rem 1rem;
-		text-align: center;
-		border: 1.5px dashed var(--border-strong);
-		border-radius: 16px;
-	}
-	.empty p {
-		margin: 0;
 	}
 </style>

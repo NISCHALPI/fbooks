@@ -419,8 +419,9 @@ test.describe.serial('reader', () => {
 	});
 
 	test('PDF: a bookmark can be removed', async () => {
-		page.once('dialog', (d) => void d.accept()); // it has a note, so it asks first
 		await star().click();
+		// It has a note, so it asks first.
+		await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 		await expect(star()).toHaveAttribute('aria-pressed', 'false');
 		await page.keyboard.press('m');
 		await expect(page.getByTestId('mark')).toHaveCount(0);

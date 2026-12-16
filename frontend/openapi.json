@@ -344,6 +344,18 @@
             ],
             "title": "Language"
           },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
           "progress_percent": {
             "anyOf": [
               {
@@ -1164,6 +1176,13 @@
           "week_seconds": {
             "title": "Week Seconds",
             "type": "integer"
+          },
+          "year": {
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "title": "Year",
+            "type": "array"
           }
         },
         "required": [
@@ -1174,7 +1193,8 @@
           "month_seconds",
           "current_streak",
           "longest_streak",
-          "days"
+          "days",
+          "year"
         ],
         "title": "StatsOut",
         "type": "object"

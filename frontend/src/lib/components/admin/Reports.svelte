@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
@@ -30,10 +33,14 @@
 		return act(() => api.POST('/api/admin/reports/{report_id}/dismiss', { params }));
 	}
 
-	function takeDown(r: Report) {
-		const reason = prompt(
-			`Take down “${r.title}”? It leaves the catalog and every member’s library, and can’t be submitted again. Enter the reason the owner will see.`
-		)?.trim();
+	async function takeDown(r: Report) {
+		const reason = await dialogs.prompt({
+			title: `Take down “${r.title}”?`,
+			body: 'It leaves the catalog and every member’s library, and can’t be submitted again.',
+			label: 'Reason (the owner will see this)',
+			confirm: 'Take down',
+			danger: true
+		});
 		if (!reason) return;
 		const params = { path: { book_id: r.book_id } };
 		return act(() => api.POST('/api/admin/books/{book_id}/takedown', { params, body: { reason } }));
@@ -43,7 +50,7 @@
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if loaded && !reports.length}
-	<p class="muted">No open reports.</p>
+	<EmptyState icon={ShieldCheck} title="All clear" compact>No open reports.</EmptyState>
 {/if}
 <ul>
 	{#each reports as r (r.id)}

@@ -3,6 +3,7 @@
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
 	import BookCover from '#lib/components/BookCover.svelte';
+	import ReadingHeatmap from '#lib/components/ReadingHeatmap.svelte';
 
 	type Stats = components['schemas']['StatsOut'];
 
@@ -78,6 +79,10 @@
 		<div class="card"><dt>Books finished</dt><dd data-testid="finished">{stats.finished}</dd></div>
 	</dl>
 
+	<section class="card" aria-labelledby="year">
+		<ReadingHeatmap active={stats.year} today={stats.days[stats.days.length - 1].day} />
+	</section>
+
 	<section class="card" aria-labelledby="month">
 		<div class="chart-head">
 			<h2 id="month">Last 30 days</h2>
@@ -92,7 +97,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="chart" aria-hidden="true" onpointerleave={() => (hovered = null)}>
 			{#each stats.days as d, i (d.day)}
-				<div class="col" class:on={hovered === i} onpointerenter={() => (hovered = i)}>
+				<div class="col" class:on={hovered === i} class:last={i === stats.days.length - 1} onpointerenter={() => (hovered = i)}>
 					{#if d.seconds > 0}<span class="mark" style:height="{Math.max(2, (d.seconds / max) * 100)}%"></span>{/if}
 				</div>
 			{/each}
@@ -206,7 +211,11 @@
 		gap: 3px;
 		height: 160px;
 		margin-top: 1rem;
-		border-bottom: 1px solid var(--border);
+		border-bottom: 1px solid var(--border-strong);
+		/* Faint guide lines at a quarter, half and three quarters. */
+		background-image: linear-gradient(to top, var(--border) 1px, transparent 1px);
+		background-size: 100% 25%;
+		background-position: bottom;
 	}
 	.col {
 		flex: 1;
@@ -221,9 +230,16 @@
 	}
 	.mark {
 		width: 100%;
-		max-width: 24px;
-		background: var(--accent);
-		border-radius: 4px 4px 0 0;
+		max-width: 22px;
+		background: linear-gradient(to top, var(--accent), color-mix(in srgb, var(--accent) 75%, var(--surface)));
+		border-radius: 5px 5px 1px 1px;
+		transition: filter 0.12s;
+	}
+	.col.on .mark {
+		filter: brightness(1.12);
+	}
+	.col.last .mark {
+		background: var(--brass);
 	}
 	.axis {
 		display: flex;

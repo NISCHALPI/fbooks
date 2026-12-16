@@ -76,6 +76,9 @@ class DayOut(BaseModel):
     seconds: int
 
 
+YEAR_DAYS = 53 * 7
+
+
 class StatsOut(BaseModel):
     continue_reading: list[BookOut]
     finished: int
@@ -85,6 +88,8 @@ class StatsOut(BaseModel):
     current_streak: int
     longest_streak: int
     days: list[DayOut]  # the last 30 local days, oldest first, including empty ones
+    # Days with reading in the last 53 weeks (371 days), oldest first, for the year heatmap.
+    year: list[DayOut]
 
 
 def streaks(active: set[date], today: date) -> tuple[int, int]:
@@ -168,5 +173,10 @@ async def get_stats(
         days=[
             DayOut(day=d, seconds=per_day.get(d, 0))
             for d in (today - timedelta(days=i) for i in range(29, -1, -1))
+        ],
+        year=[
+            DayOut(day=d, seconds=s)
+            for d, s in sorted(per_day.items())
+            if d > today - timedelta(days=YEAR_DAYS) and s > 0
         ],
     )

@@ -8,7 +8,9 @@
 	import { session } from '#lib/session.svelte.js';
 	import { filterUrl, label, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
-	import BookCover from '#lib/components/BookCover.svelte';
+	import { dialogs, toasts } from '#lib/ui/overlays.svelte.js';
+	import BookCover, { coverHue } from '#lib/components/BookCover.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 
@@ -63,23 +65,51 @@
 			api.POST('/api/books/{book_id}/submit', { params, body: { tag_ids: chosen } })
 		);
 	const withdraw = () => act(() => api.POST('/api/books/{book_id}/withdraw', { params }));
-	const unpublish = () => {
-		if (confirm('Remove this book from the catalog? Members who already added it will keep it.'))
-			void act(() => api.POST('/api/books/{book_id}/unpublish', { params }));
-	};
+	async function unpublish() {
+		const ok = await dialogs.ask({
+			title: 'Remove this book from the catalog?',
+			body: 'Members who already added it will keep it. You can submit it again later.',
+			confirm: 'Remove from catalog'
+		});
+		if (ok) void act(() => api.POST('/api/books/{book_id}/unpublish', { params }));
+	}
 	const add = () => act(() => api.POST('/api/books/{book_id}/library', { params }));
 
+	// No question first: the toast offers Undo, which puts the book and your tags on it back.
 	async function removeFromLibrary() {
-		if (!confirm('Remove this book from your library? Your tags on it will be removed.')) return;
-		await act(() => api.DELETE('/api/books/{book_id}/library', { params }));
+		const title = d?.book.title ?? 'This book';
+		const tags = d?.personal_tags ?? [];
+		const here = params;
+		if (!(await act(() => api.DELETE('/api/books/{book_id}/library', { params: here })))) return;
+		toasts.show(`Removed “${title}” from your library.`, {
+			action: {
+				label: 'Undo',
+				run: async () => {
+					const back = await api.POST('/api/books/{book_id}/library', { params: here }).catch(() => null);
+					if (!back?.response.ok) return void toasts.error(`Couldn’t put “${title}” back. It may have left the catalog.`);
+					if (tags.length) await api.PUT('/api/books/{book_id}/personal-tags', { params: here, body: { tag_ids: tags } }).catch(() => null);
+					toasts.show(`“${title}” is back in your library.`);
+					if (here.path.book_id === id) await load();
+				}
+			}
+		});
 	}
 
 	async function deleteBook() {
-		if (!confirm('Delete this book and its file for good?')) return;
+		const ok = await dialogs.ask({
+			title: `Delete “${d?.book.title ?? 'this book'}”?`,
+			body: 'The file, your reading progress, bookmarks and highlights are deleted for good. This can’t be undone.',
+			confirm: 'Delete book',
+			danger: true
+		});
+		if (!ok) return;
 		busy = true;
 		error = notice = '';
 		const res = await api.DELETE('/api/books/{book_id}', { params }).catch(() => null);
-		if (res?.response.ok) return void goto('/library', { replace: true });
+		if (res?.response.ok) {
+			toasts.show(`Deleted “${d?.book.title ?? 'the book'}”.`);
+			return void goto('/library', { replace: true });
+		}
 		error =
 			res?.response.status === 409
 				? 'This book can’t be deleted while it’s in the catalog or in another member’s library.'
@@ -87,8 +117,14 @@
 		busy = false;
 	}
 
-	function report() {
-		const reason = prompt('What’s wrong with this book? Only admins will see this.')?.trim();
+	async function report() {
+		const reason = await dialogs.prompt({
+			title: 'Report this book',
+			body: 'Only admins will see your report.',
+			label: 'What’s wrong with it?',
+			placeholder: 'For example: it’s a different book than the title says',
+			confirm: 'Send report'
+		});
 		if (!reason) return;
 		void act(
 			() => api.POST('/api/books/{book_id}/report', { params, body: { reason } }),
@@ -96,10 +132,14 @@
 		);
 	}
 
-	function takeDown() {
-		const reason = prompt(
-			'Take this book down? It leaves the catalog and every member’s library, and can’t be submitted again. Enter the reason the owner will see.'
-		)?.trim();
+	async function takeDown() {
+		const reason = await dialogs.prompt({
+			title: `Take down “${d?.book.title ?? 'this book'}”?`,
+			body: 'It leaves the catalog and every member’s library, and can’t be submitted again.',
+			label: 'Reason (the owner will see this)',
+			confirm: 'Take down',
+			danger: true
+		});
 		if (!reason) return;
 		void act(() => api.POST('/api/admin/books/{book_id}/takedown', { params, body: { reason } }));
 	}
@@ -123,7 +163,24 @@
 
 <svelte:head><title>{d?.book.title ?? 'Book'} · fbooks</title></svelte:head>
 
-<a class="back" href="/library"><ChevronLeft size={17} /> Library</a>
+{#if d}
+	<!-- A soft wash of the cover's colours behind the header. Decoration only. -->
+	<div class="backdrop" aria-hidden="true" style="--h:{coverHue(d.book.title)}">
+		{#if d.book.has_cover}<img src="/api/books/{d.book.id}/cover" alt="" />{/if}
+	</div>
+{/if}
+
+<nav class="crumbs" aria-label="Breadcrumb">
+	{#if d && !d.in_library && d.book.visibility === 'public'}
+		<a href="/catalog"><ChevronLeft size={16} class="sm:hidden" />Catalog</a>
+	{:else}
+		<a href="/library"><ChevronLeft size={16} class="sm:hidden" />Library</a>
+	{/if}
+	{#if d}
+		<ChevronRight size={14} class="sep" aria-hidden="true" />
+		<span aria-current="page">{d.book.title}</span>
+	{/if}
+</nav>
 
 {#if missing}
 	<div class="py-10">
@@ -247,21 +304,77 @@
 {/if}
 
 <style>
-	.back {
+	.backdrop {
+		position: absolute;
+		z-index: -1;
+		inset: 0 -1rem auto;
+		height: 30rem;
+		overflow: hidden;
+		pointer-events: none;
+		background: radial-gradient(60% 70% at 30% 20%, hsl(var(--h) 45% 55% / 0.35), transparent 70%);
+		mask-image:
+			linear-gradient(to bottom, #000 30%, transparent),
+			linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+		mask-composite: intersect;
+	}
+	.backdrop img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(70px) saturate(1.5);
+		opacity: 0.4;
+		scale: 1.3;
+	}
+	:global([data-theme='dark']) .backdrop img {
+		opacity: 0.28;
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .backdrop img {
+			opacity: 0.28;
+		}
+	}
+	.crumbs {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		margin: -0.25rem 0 1.25rem;
+		font-size: 0.875rem;
+		color: var(--muted);
+	}
+	.crumbs a {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.2rem;
-		margin: -0.25rem 0 1.25rem -0.3rem;
-		padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+		gap: 0.15rem;
+		flex: none;
+		padding: 0.25rem 0.4rem;
+		margin-left: -0.4rem;
 		border-radius: 6px;
 		color: var(--muted);
-		font-size: 0.9rem;
 		font-weight: 500;
 		text-decoration: none;
 	}
-	.back:hover {
+	.crumbs a:hover {
 		color: var(--ink);
-		background: var(--sunken);
+		background: color-mix(in srgb, var(--sunken) 70%, transparent);
+	}
+	.crumbs :global(.sep) {
+		flex: none;
+		opacity: 0.6;
+	}
+	.crumbs span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--ink);
+	}
+	@media (max-width: 639px) {
+		.crumbs :global(.sep),
+		.crumbs span {
+			display: none;
+		}
 	}
 	.layout {
 		display: grid;

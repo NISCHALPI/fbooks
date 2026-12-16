@@ -18,6 +18,14 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import CommandPalette, { palette } from '#lib/components/CommandPalette.svelte';
+	import ShortcutsHelp, { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
+	import ConfirmHost from '#lib/ui/ConfirmHost.svelte';
+	import Toaster from '#lib/ui/Toaster.svelte';
+	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+	import { tip } from '#lib/ui/tooltip.js';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 
 	let { children } = $props();
 
@@ -70,6 +78,16 @@
 	}
 
 	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+	const profileItems = $derived<MenuItem[]>([
+		{ heading: 'Theme' },
+		{ label: 'System', icon: Monitor, checked: theme.value === 'system', onselect: () => theme.set('system') },
+		{ label: 'Light', icon: Sun, checked: theme.value === 'light', onselect: () => theme.set('light') },
+		{ label: 'Dark', icon: Moon, checked: theme.value === 'dark', onselect: () => theme.set('dark') },
+		{ separator: true },
+		{ label: 'Keyboard shortcuts', icon: Keyboard, hint: '?', onselect: () => (shortcuts.open = true) },
+		{ separator: true },
+		{ label: 'Sign out', icon: LogOut, onselect: signOut }
+	]);
 	const initial = $derived((session.user?.name ?? '?').trim().charAt(0).toUpperCase());
 </script>
 
@@ -81,9 +99,14 @@
 <a class="skip sr-only" href="#main">Skip to content</a>
 
 {#snippet themeButton(cls: string)}
-	<button class={cls} onclick={() => theme.cycle()} title="{themeLabel} (click to change)" aria-label="{themeLabel}. Change theme">
+	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel} · click to change`} aria-label="{themeLabel}. Change theme">
 		{#if theme.value === 'light'}<Sun size={18} />{:else if theme.value === 'dark'}<Moon size={18} />{:else}<SunMoon size={18} />{/if}
 	</button>
+{/snippet}
+
+{#snippet profileHeader()}
+	<div class="text-sm font-semibold">{session.user?.name}</div>
+	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
 {/snippet}
 
 {#if bare && session.user}
@@ -104,7 +127,7 @@
 	<div class="shell">
 		<aside class="sidebar" aria-label="Main">
 			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks home"><Logo /></a>
-			<button class="find" onclick={() => (palette.open = true)}>
+			<button class="find" onclick={() => (palette.open = true)} use:tip={{ text: 'Search books and pages', keys: `${mac ? '⌘' : 'Ctrl'} K` }}>
 				<SearchIcon size={16} strokeWidth={2} />
 				<span>Search</span>
 				<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
@@ -117,22 +140,30 @@
 					</a>
 				{/each}
 			</nav>
-			<div class="mt-auto grid gap-1 border-t border-line pt-3">
-				<div class="flex items-center gap-2.5 px-2 py-1.5">
-					<span class="avatar" aria-hidden="true">{initial}</span>
-					<span class="min-w-0 flex-1 truncate text-sm font-medium">{session.user.name}</span>
-					{@render themeButton('icon-btn')}
-				</div>
-				<button class="side-link" onclick={signOut}><LogOut size={18} strokeWidth={1.9} /> Sign out</button>
+			<div class="profile mt-auto border-t border-line pt-3">
+				<Menu items={profileItems} label="Account" placement="above" header={profileHeader}>
+					{#snippet trigger(props)}
+						<button class="profile-btn" {...props} aria-label="Account menu for {session.user?.name}">
+							<span class="avatar" aria-hidden="true">{initial}</span>
+							<span class="min-w-0 flex-1 truncate text-left text-sm font-medium">{session.user?.name}</span>
+							<ChevronsUpDown size={15} class="text-muted" />
+						</button>
+					{/snippet}
+				</Menu>
 			</div>
 		</aside>
 
 		<header class="topbar">
 			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks home"><Logo /></a>
 			<div class="ml-auto flex items-center gap-1">
-				<button class="icon-btn" onclick={() => (palette.open = true)} aria-label="Search" title="Search"><SearchIcon size={18} /></button>
-				{@render themeButton('icon-btn')}
-				<button class="icon-btn" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
+				<button class="icon-btn" onclick={() => (palette.open = true)} aria-label="Search" use:tip={'Search'}><SearchIcon size={18} /></button>
+				<Menu items={profileItems} label="Account" align="end" header={profileHeader}>
+					{#snippet trigger(props)}
+						<button class="icon-btn" {...props} aria-label="Account menu for {session.user?.name}">
+							<span class="avatar small" aria-hidden="true">{initial}</span>
+						</button>
+					{/snippet}
+				</Menu>
 			</div>
 		</header>
 
@@ -140,6 +171,7 @@
 			{@render children()}
 		</main>
 		<CommandPalette />
+		<ShortcutsHelp />
 
 		<nav class="tabbar" aria-label="Main">
 			{#each nav as item (item.href)}
@@ -151,6 +183,10 @@
 		</nav>
 	</div>
 {/if}
+
+<!-- Everywhere, the reader included. -->
+<ConfirmHost />
+<Toaster />
 
 <style>
 	.brand-link {
@@ -216,6 +252,9 @@
 		min-height: 100dvh;
 	}
 	.content {
+		/* Pages can put decoration behind themselves with z-index: -1 (the book page's backdrop). */
+		position: relative;
+		isolation: isolate;
 		view-transition-name: main;
 		width: min(1180px, 100% - 2rem);
 		margin-inline: auto;
@@ -263,6 +302,35 @@
 	.tabbar a[aria-current='page'] {
 		color: var(--accent);
 	}
+	.profile :global(.menu-wrap) {
+		display: block;
+	}
+	.profile :global(.pop) {
+		width: 100%;
+	}
+	.profile-btn {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		width: 100%;
+		min-height: 44px;
+		padding: 0.3rem 0.5rem;
+		border: 0;
+		border-radius: 9px;
+		background: transparent;
+		color: var(--ink);
+		cursor: pointer;
+		transition: background-color 0.15s;
+	}
+	.profile-btn:hover,
+	.profile-btn[aria-expanded='true'] {
+		background: var(--sunken);
+	}
+	.avatar.small {
+		width: 26px;
+		height: 26px;
+		font-size: 0.75rem;
+	}
 	.avatar {
 		display: grid;
 		place-items: center;
@@ -306,7 +374,8 @@
 	@media (min-width: 900px) {
 		.shell {
 			display: grid;
-			grid-template-columns: 232px 1fr;
+			/* minmax(0, …) so wide content (the heatmap, shelves) scrolls inside itself, not the page. */
+			grid-template-columns: 232px minmax(0, 1fr);
 		}
 		.sidebar {
 			position: sticky;

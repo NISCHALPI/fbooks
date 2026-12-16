@@ -1,4 +1,9 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import BookPlus from '@lucide/svelte/icons/book-plus';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/errors.js';
@@ -6,6 +11,11 @@
 	import { page } from '$app/state';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import { tip } from '#lib/ui/tooltip.js';
+	import { fullDate, timeAgo } from '#lib/time.js';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import List from '@lucide/svelte/icons/list';
 	import { fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { uploads } from '#lib/upload.svelte.js';
 	import { onMount, untrack } from 'svelte';
@@ -25,6 +35,25 @@
 		{ value: 'author', label: 'Author' },
 		{ value: 'progress', label: 'Most read' }
 	];
+
+	// Grid of covers or a compact list; remembered on this device.
+	const VIEW_KEY = 'fbooks-library-view';
+	let view = $state<'grid' | 'list'>('grid');
+	onMount(() => {
+		try {
+			if (localStorage.getItem(VIEW_KEY) === 'list') view = 'list';
+		} catch {
+			/* private mode */
+		}
+	});
+	function setView(v: 'grid' | 'list') {
+		view = v;
+		try {
+			localStorage.setItem(VIEW_KEY, v);
+		} catch {
+			/* private mode */
+		}
+	}
 
 	let books = $state<Book[]>([]);
 	let total = $state(0);
@@ -230,15 +259,14 @@
 			<Search size={17} class="icon" aria-hidden="true" />
 			<input type="search" placeholder="Search by title or author" bind:value={typed} oninput={onType} autocomplete="off" />
 			{#if typed}
-				<button class="clear" onclick={clearSearch} aria-label="Clear search"><X size={16} /></button>
+				<button class="clear" onclick={clearSearch} aria-label="Clear search" use:tip={'Clear search'}><X size={16} /></button>
 			{/if}
 		</label>
-		<label class="sort">
-			<span class="sr-only">Sort by</span>
-			<select value={sort} onchange={(e) => setParam('sort', e.currentTarget.value === 'added' ? null : e.currentTarget.value)}>
-				{#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
-			</select>
-		</label>
+		<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" align="end" onchange={(v) => setParam('sort', v === 'added' ? null : v)} />
+		<div class="views" role="group" aria-label="View">
+			<button aria-pressed={view === 'grid'} onclick={() => setView('grid')} aria-label="Grid view" use:tip={'Grid'}><LayoutGrid size={17} /></button>
+			<button aria-pressed={view === 'list'} onclick={() => setView('list')} aria-label="List view" use:tip={'List'}><List size={17} /></button>
+		</div>
 		{#if tags?.length}
 			<button class="btn secondary" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
 				<Tags size={17} /> Tags{#if selected.length}<span class="count">{selected.length}</span>{/if}
@@ -259,9 +287,10 @@
 {/if}
 
 {#if failed}
-	<p class="alert" role="alert">
-		Couldn't load your library. <button class="link" onclick={() => load()}>Try again</button>
-	</p>
+	<EmptyState icon={CloudOff} title="Couldn’t load your library" tone="error">
+		Check your connection, then try again.
+		{#snippet actions()}<button class="btn secondary" onclick={() => load()}><RotateCw size={16} /> Try again</button>{/snippet}
+	</EmptyState>
 {:else if !loadedOnce}
 	<ul class="grid-books" aria-busy="true" aria-label="Loading books">
 		{#each { length: 12 } as _, i (i)}
@@ -273,19 +302,49 @@
 		{/each}
 	</ul>
 {:else if !loading && books.length === 0 && filtered}
-	<div class="py-12 text-center">
-		<p class="muted">
-			No books match{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}.
-		</p>
-		<a class="btn secondary" href="/library">Clear filters</a>
-	</div>
+	<EmptyState icon={SearchX} title="No books match">
+		Nothing in your library matches{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}. Try other words, or fewer tags.
+		{#snippet actions()}<a class="btn secondary" href="/library">Clear filters</a>{/snippet}
+	</EmptyState>
 {:else if !loading && books.length === 0}
-	<div class="empty">
-		<div class="empty-icon"><FileUp size={28} strokeWidth={1.6} /></div>
-		<h2>Nothing here yet</h2>
-		<p class="muted">Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.</p>
-		<a class="btn" href="/upload">Upload your first book</a>
-	</div>
+	<EmptyState icon={BookPlus} title="Nothing here yet">
+		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.
+		{#snippet actions()}
+			<a class="btn" href="/upload"><FileUp size={17} /> Upload your first book</a>
+			<a class="btn secondary" href="/catalog">Explore shared books</a>
+		{/snippet}
+	</EmptyState>
+{:else if view === 'list'}
+	<ul class="rows" aria-busy={loading}>
+		{#each books as b (b.id)}
+			{@const pct = Math.round(b.progress_percent ?? 0)}
+			<li class="row">
+				<a class="row-main" href="/read/{b.id}" data-sveltekit-preload-code="hover">
+					<div class="thumb"><BookCover id={b.id} title={b.title} hasCover={b.has_cover} /></div>
+					<div class="min-w-0">
+						<div class="row-title">{b.title}</div>
+						<div class="meta">{b.author ?? 'Unknown author'}</div>
+					</div>
+				</a>
+				<div class="row-progress" aria-label="{pct}% read">
+					<span class="bar"><span style="width:{pct}%"></span></span>
+					<span class="pct">{pct >= 100 ? 'Done' : pct ? `${pct}%` : 'New'}</span>
+				</div>
+				<span class="row-format" use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
+				<span class="row-when">
+					{#if b.last_read_at}<span use:tip={fullDate(b.last_read_at)}>{timeAgo(b.last_read_at)}</span>{:else}<span class="opacity-60">Not opened</span>{/if}
+				</span>
+				<a class="details" href="/book/{b.id}">Details</a>
+			</li>
+		{/each}
+	</ul>
+	{#if books.length < total}
+		<div bind:this={sentinel} class="flex justify-center py-8">
+			<button class="btn secondary" disabled={loading} onclick={() => load(true)}>
+				{loading ? 'Loading…' : 'Show more'}
+			</button>
+		</div>
+	{/if}
 {:else}
 	<ul class="grid-books" aria-busy={loading}>
 		{#each books as b (b.id)}
@@ -301,7 +360,7 @@
 					</span>
 				</a>
 				<div class="foot">
-					<span title={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
+					<span use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
 					{#if b.has_text_layer === false}<span>scanned</span>{/if}
 					<a class="details" href="/book/{b.id}">Details</a>
 				</div>
@@ -328,6 +387,135 @@
 {/if}
 
 <style>
+	.views {
+		display: inline-flex;
+		padding: 3px;
+		border-radius: 10px;
+		background: var(--sunken);
+	}
+	.views button {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border: 0;
+		border-radius: 7px;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--surface);
+		color: var(--ink);
+		box-shadow: var(--shadow-1);
+	}
+	.rows {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface);
+		box-shadow: var(--shadow-1);
+		overflow: hidden;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 9rem 3.5rem 7.5rem auto;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.55rem 1rem 0.55rem 0.65rem;
+		border-top: 1px solid var(--border);
+		transition: background-color 0.12s;
+	}
+	.row:first-child {
+		border-top: 0;
+	}
+	.row:hover {
+		background: color-mix(in srgb, var(--sunken) 60%, transparent);
+	}
+	.row-main {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+	.thumb {
+		width: 34px;
+		flex: none;
+	}
+	.thumb :global(.cover) {
+		border-radius: 2px 4px 4px 2px;
+	}
+	.thumb :global(.plain) {
+		padding: 0;
+	}
+	.thumb :global(.plain span) {
+		display: none;
+	}
+	.row-title {
+		font-family: var(--serif);
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.row-main:hover .row-title {
+		color: var(--accent);
+	}
+	.row-progress {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+	.row-progress .bar {
+		flex: 1;
+		height: 5px;
+		border-radius: 3px;
+		background: var(--sunken);
+		overflow: hidden;
+	}
+	.row-progress .bar span {
+		display: block;
+		height: 100%;
+		border-radius: 3px;
+		background: var(--brass);
+	}
+	.pct {
+		width: 2.6rem;
+		text-align: right;
+		font-size: 0.8rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+	}
+	.row .details {
+		font-size: 0.85rem;
+	}
+	.row-format,
+	.row-when {
+		font-size: 0.8rem;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	@media (max-width: 760px) {
+		.row {
+			grid-template-columns: minmax(0, 1fr) 6.5rem auto;
+		}
+		.row-format,
+		.row-when {
+			display: none;
+		}
+	}
+	@media (max-width: 460px) {
+		.row {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.row-progress {
+			display: none;
+		}
+	}
 	.shelf {
 		list-style: none;
 		margin: 0 -1rem;
@@ -388,14 +576,6 @@
 	.clear:hover {
 		background: var(--sunken);
 		color: var(--ink);
-	}
-	.sort {
-		flex: 0 0 auto;
-		display: block;
-	}
-	.sort select {
-		width: auto;
-		padding-right: 2rem;
 	}
 	.count {
 		display: inline-grid;
@@ -471,27 +651,6 @@
 	.details:hover {
 		color: var(--accent);
 		text-decoration: underline;
-	}
-	.empty {
-		display: grid;
-		justify-items: center;
-		gap: 0.25rem;
-		max-width: 28rem;
-		margin: 3rem auto;
-		padding: 2.5rem 1.5rem;
-		text-align: center;
-		border: 1.5px dashed var(--border-strong);
-		border-radius: 16px;
-	}
-	.empty-icon {
-		display: grid;
-		place-items: center;
-		width: 56px;
-		height: 56px;
-		margin-bottom: 0.75rem;
-		border-radius: 14px;
-		background: var(--accent-soft);
-		color: var(--accent);
 	}
 	.dropzone {
 		position: fixed;

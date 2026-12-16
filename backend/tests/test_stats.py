@@ -109,6 +109,7 @@ async def test_summary(alice, book):
     assert (empty["total_seconds"], empty["current_streak"], empty["finished"]) == (0, 0, 0)
     assert empty["continue_reading"] == []
     assert len(empty["days"]) == 30
+    assert empty["year"] == []
 
     await save(alice, book, await start(alice, book), 60)
     r = await alice.put(f"/api/books/{book}/progress", json={"locator": "p2@0.000", "percent": 40})
@@ -116,6 +117,9 @@ async def test_summary(alice, book):
     assert (s["total_seconds"], s["week_seconds"], s["month_seconds"]) == (60, 60, 60)
     assert (s["current_streak"], s["longest_streak"]) == (1, 1)
     assert [b["id"] for b in s["continue_reading"]] == [book]
+    assert [d["seconds"] for d in s["year"]] == [60]
+    listed = (await alice.get("/api/books")).json()["items"][0]
+    assert listed["progress_percent"] == 40 and listed["last_read_at"] is not None
 
     await alice.put(
         f"/api/books/{book}/progress",

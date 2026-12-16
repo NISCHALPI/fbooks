@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tip } from '#lib/ui/tooltip.js';
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import type { components } from '#lib/api/schema.js';
 	import MarksList from '#lib/components/MarksList.svelte';
 	import SearchPanel from '#lib/components/SearchPanel.svelte';
@@ -144,7 +146,10 @@
 		try {
 			const here = bookmarkHere;
 			if (!here) await marks.addBookmark(pos);
-			else if (!here.note || confirm('Remove this bookmark and its note?'))
+			else if (
+				!here.note ||
+				(await dialogs.ask({ title: 'Remove this bookmark and its note?', body: 'The note can’t be recovered.', confirm: 'Remove', danger: true }))
+			)
 				await marks.remove(here.id);
 		} finally {
 			bookmarkBusy = false;
@@ -252,6 +257,7 @@
 
 	function onKey(e: KeyboardEvent): boolean {
 		if (e.ctrlKey || e.metaKey || e.altKey) return false;
+		if (dialogs.current) return false; // a confirm dialog is up: keys belong to it
 		const t = e.target as HTMLElement | null;
 		if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return false;
 		if (!engine || status !== 'ready') return false;
@@ -389,13 +395,13 @@
 		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library"><ArrowLeft size={20} /></a>
 		<h1 class="title" title={book.title}>{book.title}</h1>
 		<div class="tools">
-			<button class="icon" onclick={() => toggle('search')} disabled={status !== 'ready'} aria-label="Search" aria-keyshortcuts="/" aria-expanded={sheet === 'search'} title="Search (/)"><SearchIcon size={19} /></button>
-			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" title="Bookmark (b)"><BookmarkIcon size={19} fill={bookmarkHere ? 'currentColor' : 'none'} /></button>
-			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" title="Go to (g)"><LocateFixed size={19} /></button>
-			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} title="Contents (t)"><TableOfContents size={19} /></button>
-			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} title="Display (s)"><TypeIcon size={19} /></button>
+			<button class="icon" onclick={() => toggle('search')} disabled={status !== 'ready'} aria-label="Search" aria-keyshortcuts="/" aria-expanded={sheet === 'search'} use:tip={{ text: 'Search in book', keys: '/' }}><SearchIcon size={19} /></button>
+			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" use:tip={{ text: 'Bookmark this page', keys: 'B' }}><BookmarkIcon size={19} fill={bookmarkHere ? 'currentColor' : 'none'} /></button>
+			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" use:tip={{ text: 'Go to', keys: 'G' }}><LocateFixed size={19} /></button>
+			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} use:tip={{ text: 'Contents', keys: 'T' }}><TableOfContents size={19} /></button>
+			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} use:tip={{ text: 'Display settings', keys: 'S' }}><TypeIcon size={19} /></button>
 			{#if canFullscreen}
-				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" title="Full screen (f)">{#if fullscreen}<Minimize size={18} />{:else}<Maximize size={18} />{/if}</button>
+				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" use:tip={{ text: 'Full screen', keys: 'F' }}>{#if fullscreen}<Minimize size={18} />{:else}<Maximize size={18} />{/if}</button>
 			{/if}
 		</div>
 	</header>

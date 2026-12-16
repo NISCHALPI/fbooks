@@ -44,9 +44,12 @@ class BookOut(BaseModel):
     is_owner: bool
     created_at: datetime
     progress_percent: float | None = None
+    last_read_at: datetime | None = None  # filled in on library lists only
 
 
-def to_out(book: Book, user: User, progress: float | None = None) -> BookOut:
+def to_out(
+    book: Book, user: User, progress: float | None = None, last_read: datetime | None = None
+) -> BookOut:
     return BookOut(
         id=book.id,
         title=book.title,
@@ -61,6 +64,7 @@ def to_out(book: Book, user: User, progress: float | None = None) -> BookOut:
         is_owner=book.owner_id == user.id,
         created_at=book.created_at,
         progress_percent=progress,
+        last_read_at=last_read,
     )
 
 
@@ -159,7 +163,7 @@ async def list_library(
     if reading:
         where += [ReadingProgress.percent > 0, ReadingProgress.percent < 100]
     joined = (
-        select(Book, ReadingProgress.percent)
+        select(Book, ReadingProgress.percent, ReadingProgress.updated_at)
         .select_from(LibraryItem)
         .join(Book, LibraryItem.book_id == Book.id)
         .outerjoin(
@@ -177,7 +181,7 @@ async def list_library(
     }[sort]
     total = await db.scalar(select(func.count()).select_from(joined.subquery()))
     rows = (await db.execute(joined.order_by(*order, Book.id).limit(limit).offset(offset))).all()
-    return LibraryPage(items=[to_out(b, user, pct) for b, pct in rows], total=total or 0)
+    return LibraryPage(items=[to_out(b, user, pct, at) for b, pct, at in rows], total=total or 0)
 
 
 @router.get("/{book_id}")

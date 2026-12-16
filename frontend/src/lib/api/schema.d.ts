@@ -850,6 +850,8 @@ export interface components {
             is_owner: boolean;
             /** Language */
             language: string | null;
+            /** Last Read At */
+            last_read_at?: string | null;
             /** Progress Percent */
             progress_percent?: number | null;
             /** Size Bytes */
@@ -1161,6 +1163,8 @@ export interface components {
             total_seconds: number;
             /** Week Seconds */
             week_seconds: number;
+            /** Year */
+            year: components["schemas"]["DayOut"][];
         };
         /** TagCreated */
         TagCreated: {
