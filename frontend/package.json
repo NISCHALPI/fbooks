@@ -19,13 +19,18 @@
 		"gen:api": "cd ../backend && uv run python -W ignore scripts/dump_openapi.py ../frontend/openapi.json && cd ../frontend && openapi-typescript openapi.json -o src/lib/api/schema.d.ts"
 	},
 	"devDependencies": {
+		"@fontsource-variable/instrument-sans": "^5.3.1",
+		"@fontsource-variable/literata": "^5.3.1",
+		"@lucide/svelte": "^1.92.0",
 		"@playwright/test": "^1.66.0",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@tailwindcss/vite": "^4.3.5",
 		"openapi-typescript": "^7.13.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
+		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.8"
 	},
