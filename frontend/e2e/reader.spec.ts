@@ -377,6 +377,19 @@ test.describe.serial('reader', () => {
 		await m.page.touchscreen.tap(30, 400); // left edge
 		await expect(where(m.page)).toHaveAttribute('data-locator', start); // back where we began
 
+		const cdp = await m.ctx.newCDPSession(m.page);
+		const swipe = async (from: number, to: number) => {
+			const at = (x: number) => [{ x, y: 400 }];
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at((from + to) / 2) });
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(to) });
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		};
+		await swipe(300, 90); // leftwards: next page
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', start);
+		await swipe(90, 300); // rightwards: previous page
+		await expect(where(m.page)).toHaveAttribute('data-locator', start);
+
 		await m.page.touchscreen.tap(195, 400); // centre
 		await expect(m.page.locator('.bar.top')).toHaveClass(/hidden/);
 		await m.page.touchscreen.tap(195, 400);
