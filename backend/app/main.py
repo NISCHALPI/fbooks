@@ -2,8 +2,9 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
@@ -26,6 +27,14 @@ async def healthz(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
+async def unstorable_text(request, exc: DBAPIError) -> JSONResponse:
+    # 22021: the text can't be stored, in practice because it contains a NUL character. That is
+    # bad input wherever it turns up (a note, a title, a query parameter), not a server error.
+    if getattr(exc.orig, "sqlstate", None) == "22021":
+        return JSONResponse({"detail": {"code": "invalid_text"}}, status_code=422)
+    raise exc
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -35,6 +44,7 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.is_prod else "/api/openapi.json",
     )
     app.state.oauth = build_oauth(settings)
+    app.add_exception_handler(DBAPIError, unstorable_text)
 
     app.middleware("http")(csrf_origin_check)
     # Signed, short-lived cookie that only carries the OAuth `state` and the pending invite.

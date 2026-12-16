@@ -72,7 +72,7 @@ def sniff_format(path: Path) -> str | None:
                 with zf.open("mimetype") as m:
                     if m.read(64).strip() != b"application/epub+zip":
                         return None
-        except (zipfile.BadZipFile, OSError):
+        except Exception:  # noqa: BLE001 - zipfile raises many types on hostile input
             return None
         return "epub"
     return None
@@ -229,8 +229,12 @@ def extract_epub(path: Path) -> Extracted:
                 except InvalidBook:
                     pass  # a broken cover never blocks the upload
             return meta
-    except (zipfile.BadZipFile, etree.XMLSyntaxError) as e:
-        raise InvalidBook(str(e)) from e
+    except InvalidBook:
+        raise
+    except Exception as e:
+        # Besides BadZipFile and XMLSyntaxError, a crafted archive can raise NotImplementedError
+        # (compression method), RuntimeError (encrypted), zlib.error, EOFError and more.
+        raise InvalidBook(f"{type(e).__name__}: {e}") from e
 
 
 def _cover_href(opf: etree._Element) -> str | None:

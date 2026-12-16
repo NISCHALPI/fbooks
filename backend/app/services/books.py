@@ -56,6 +56,13 @@ async def receive_upload(request: Request, dest: Path, max_bytes: int) -> tuple[
     return digest.hexdigest(), size
 
 
+def _clean(value: str | None, limit: int) -> str | None:
+    """Metadata comes out of the uploaded file. Postgres text can't hold NUL."""
+    if value is None:
+        return None
+    return value.replace("\x00", "").strip()[:limit] or None
+
+
 def _fallback_title(filename: str) -> str:
     stem = re.sub(r"[_\-.]+", " ", Path(filename).stem).strip()
     return stem or "Untitled"
@@ -88,10 +95,10 @@ async def ingest_book(
     cover_key = make_key("covers", sha, "webp") if meta.cover_webp else None
     book = Book(
         owner_id=user.id,
-        title=(meta.title or _fallback_title(filename))[:500],
-        author=(meta.author[:500] if meta.author else None),
-        description=meta.description,
-        language=(meta.language[:35] if meta.language else None),
+        title=_clean(meta.title, 500) or _clean(_fallback_title(filename), 500) or "Untitled",
+        author=_clean(meta.author, 500),
+        description=_clean(meta.description, 5000),
+        language=_clean(meta.language, 35),
         format=fmt,
         file_key=file_key,
         cover_key=cover_key,
