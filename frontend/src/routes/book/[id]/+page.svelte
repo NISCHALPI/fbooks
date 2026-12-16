@@ -270,7 +270,7 @@
 	.side {
 		display: grid;
 		gap: 1rem;
-		width: min(13rem, 55%);
+		width: min(11rem, 50%);
 	}
 	@media (min-width: 720px) {
 		.layout {

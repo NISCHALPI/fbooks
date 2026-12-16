@@ -132,7 +132,7 @@
 		display: flex;
 		gap: 1.25rem;
 		overflow-x: auto;
-		scrollbar-width: thin;
+		scrollbar-width: none;
 	}
 	.shelf li {
 		flex: 0 0 130px;

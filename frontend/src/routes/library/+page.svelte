@@ -322,7 +322,8 @@
 		gap: 1.25rem;
 		overflow-x: auto;
 		scroll-snap-type: x proximity;
-		scrollbar-width: thin;
+		scroll-padding-inline: 1rem;
+		scrollbar-width: none;
 	}
 	.shelf li {
 		scroll-snap-align: start;
