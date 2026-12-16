@@ -4,6 +4,7 @@
 	import SearchPanel from '#lib/components/SearchPanel.svelte';
 	import { Annotations } from '#lib/reader/annotations.svelte.js';
 	import { BookSearch } from '#lib/reader/search.svelte.js';
+	import { ReadingTimer } from '#lib/reader/timer.js';
 	import { ProgressSync, decideStart, type OtherDevice } from '#lib/reader/progress.js';
 	import { ReaderPrefs } from '#lib/reader/settings.svelte.js';
 	import {
@@ -32,6 +33,8 @@
 	// svelte-ignore state_referenced_locally
 	const marks = new Annotations(book.id);
 	const search = new BookSearch();
+	// svelte-ignore state_referenced_locally
+	const timer = new ReadingTimer(book.id);
 
 	let root: HTMLDivElement;
 	let stage: HTMLDivElement;
@@ -63,6 +66,8 @@
 	const host: EngineHost = {
 		position(p) {
 			pos = p;
+			// Page turns and scrolling inside the book's frame don't reach the window.
+			timer.active();
 			if (baseline === null) {
 				baseline = p.locator;
 				return;
@@ -101,6 +106,7 @@
 
 	onDestroy(() => {
 		sync.destroy();
+		timer.stop();
 		search.cancel();
 		engine?.destroy();
 		engine = null;
@@ -199,6 +205,7 @@
 			}
 			toc = await engine.open(decision.start);
 			status = 'ready';
+			if (engine) timer.start();
 		} catch (e) {
 			console.error('Could not open book', e);
 			errorText = explain(e);

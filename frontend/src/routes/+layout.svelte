@@ -40,6 +40,7 @@
 			<nav aria-label="Main">
 				<a href="/library" aria-current={page.url.pathname.startsWith('/library') ? 'page' : undefined}>Library</a>
 				<a href="/upload" aria-current={page.url.pathname.startsWith('/upload') ? 'page' : undefined}>Upload</a>
+				<a href="/stats" aria-current={page.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
 			</nav>
 			<div class="who">
 				<span class="muted name">{session.user.name}</span>

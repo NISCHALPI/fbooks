@@ -1,0 +1,267 @@
+<script lang="ts">
+	import { api } from '#lib/api/client.js';
+	import type { components } from '#lib/api/schema.js';
+	import { onMount } from 'svelte';
+
+	type Stats = components['schemas']['StatsOut'];
+
+	let stats = $state.raw<Stats | null>(null);
+	let failed = $state(false);
+	let hovered = $state<number | null>(null);
+
+	async function load() {
+		failed = false;
+		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		let res = await api.GET('/api/stats', { params: { query: { tz } } }).catch(() => null);
+		// A zone name the database doesn't know yet: UTC days are better than no page.
+		if (res?.response.status === 422) res = await api.GET('/api/stats').catch(() => null);
+		if (res?.data) stats = res.data;
+		else failed = true;
+	}
+
+	onMount(load);
+
+	function duration(seconds: number): string {
+		const minutes = Math.floor(seconds / 60);
+		if (minutes < 1) return seconds > 0 ? '<1 min' : '0 min';
+		const h = Math.floor(minutes / 60);
+		return h ? `${h} h ${minutes % 60} min` : `${minutes} min`;
+	}
+	const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+	const date = (iso: string) =>
+		new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+	const max = $derived(Math.max(60, ...(stats?.days.map((d) => d.seconds) ?? [])));
+</script>
+
+<svelte:head><title>Reading stats · fbooks</title></svelte:head>
+
+<h1>Reading</h1>
+
+{#if failed}
+	<p class="alert" role="alert">
+		Couldn't load your stats. <button class="link" onclick={load}>Try again</button>
+	</p>
+{:else if !stats}
+	<p class="muted" aria-live="polite">Loading…</p>
+{:else}
+	<section aria-labelledby="continue">
+		<h2 id="continue">Continue reading</h2>
+		{#if stats.continue_reading.length === 0}
+			<p class="muted">Books you're partway through will appear here. <a href="/library">Go to your library</a></p>
+		{:else}
+			<ul class="shelf">
+				{#each stats.continue_reading as b (b.id)}
+					<li>
+						<a class="book" href="/read/{b.id}">
+							<span class="cover">
+								{#if b.has_cover}
+									<img src="/api/books/{b.id}/cover" alt="" loading="lazy" decoding="async" />
+								{:else}
+									<span class="fallback" aria-hidden="true">{b.format.toUpperCase()}</span>
+								{/if}
+							</span>
+							<span class="title">{b.title}</span>
+							<span class="track" aria-hidden="true"><span style:width="{b.progress_percent ?? 0}%"></span></span>
+							<span class="muted small">{Math.round(b.progress_percent ?? 0)}% read</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<dl class="tiles">
+		<div class="card"><dt>Current streak</dt><dd data-testid="streak">{days(stats.current_streak)}</dd></div>
+		<div class="card"><dt>Longest streak</dt><dd>{days(stats.longest_streak)}</dd></div>
+		<div class="card"><dt>Last 7 days</dt><dd>{duration(stats.week_seconds)}</dd></div>
+		<div class="card"><dt>All time</dt><dd>{duration(stats.total_seconds)}</dd></div>
+		<div class="card"><dt>Books finished</dt><dd data-testid="finished">{stats.finished}</dd></div>
+	</dl>
+
+	<section class="card" aria-labelledby="month">
+		<div class="chart-head">
+			<h2 id="month">Last 30 days</h2>
+			<span class="readout muted" data-testid="readout">
+				{#if hovered !== null}
+					{date(stats.days[hovered].day)}: {duration(stats.days[hovered].seconds)}
+				{:else}
+					{duration(stats.month_seconds)} in total
+				{/if}
+			</span>
+		</div>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="chart" aria-hidden="true" onpointerleave={() => (hovered = null)}>
+			{#each stats.days as d, i (d.day)}
+				<div class="col" class:on={hovered === i} onpointerenter={() => (hovered = i)}>
+					{#if d.seconds > 0}<span class="mark" style:height="{Math.max(2, (d.seconds / max) * 100)}%"></span>{/if}
+				</div>
+			{/each}
+		</div>
+		<div class="axis muted small" aria-hidden="true">
+			<span>{date(stats.days[0].day)}</span>
+			<span>Today</span>
+		</div>
+		<details>
+			<summary>Show as a table</summary>
+			<table>
+				<thead><tr><th scope="col">Day</th><th scope="col">Time read</th></tr></thead>
+				<tbody>
+					{#each [...stats.days].reverse() as d (d.day)}
+						<tr><td>{date(d.day)}</td><td>{duration(d.seconds)}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</details>
+	</section>
+{/if}
+
+<style>
+	section {
+		margin-bottom: 1.5rem;
+	}
+	h2 {
+		font-size: 1.2rem;
+	}
+	.small {
+		font-size: 0.8rem;
+	}
+	.shelf {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0.5rem;
+		display: flex;
+		gap: 1rem;
+		overflow-x: auto;
+	}
+	.shelf li {
+		flex: 0 0 130px;
+	}
+	.book {
+		display: grid;
+		gap: 0.3rem;
+		color: inherit;
+		text-decoration: none;
+	}
+	.cover {
+		aspect-ratio: 2 / 3;
+		border-radius: 6px;
+		overflow: hidden;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		display: grid;
+		place-items: center;
+	}
+	.cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.fallback {
+		font-family: var(--serif);
+		font-size: 1.4rem;
+		color: var(--muted);
+	}
+	.title {
+		font-family: var(--serif);
+		font-weight: 600;
+		line-height: 1.25;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.track {
+		height: 5px;
+		border-radius: 3px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.track span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		gap: 0.75rem;
+		margin: 0 0 1.5rem;
+	}
+	.tiles .card {
+		padding: 0.9rem 1rem;
+	}
+	dt {
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	dd {
+		margin: 0.2rem 0 0;
+		font-size: 1.35rem;
+		font-weight: 600;
+	}
+	.chart-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	.readout {
+		font-size: 0.9rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.chart {
+		display: flex;
+		gap: 2px;
+		height: 140px;
+		border-bottom: 1px solid var(--border);
+	}
+	.col {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		border-radius: 4px 4px 0 0;
+	}
+	.col.on {
+		background: color-mix(in srgb, var(--ink) 6%, transparent);
+	}
+	.mark {
+		width: 100%;
+		max-width: 24px;
+		background: var(--accent);
+		border-radius: 4px 4px 0 0;
+	}
+	.axis {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 0.3rem;
+	}
+	details {
+		margin-top: 0.75rem;
+		font-size: 0.9rem;
+	}
+	table {
+		border-collapse: collapse;
+		margin-top: 0.5rem;
+		font-variant-numeric: tabular-nums;
+	}
+	th,
+	td {
+		text-align: left;
+		padding: 0.25rem 1.5rem 0.25rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+	.link {
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--accent);
+		text-decoration: underline;
+		cursor: pointer;
+		font: inherit;
+	}
+</style>

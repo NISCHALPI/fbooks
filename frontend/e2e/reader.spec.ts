@@ -523,6 +523,47 @@ test.describe.serial('reader', () => {
 		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 
+	// ---- reading time and stats ------------------------------------------------------
+
+	test('time spent reading is counted and shows up on the stats page', async () => {
+		const stats = async () => (await page.request.get('/api/stats')).json();
+		await arrange('p3@0.000', 6.7, 'in-sync');
+		const before = (await stats()).total_seconds as number;
+
+		await openBook(page, 'Long Notes');
+		await page.waitForTimeout(8500);
+		// Leaving the reader saves the session.
+		await page.getByRole('link', { name: 'Back to library' }).click();
+		await expect.poll(async () => (await stats()).total_seconds - before).toBeGreaterThanOrEqual(5);
+		const counted = (await stats()).total_seconds as number;
+
+		// Time outside the reader is not reading time.
+		await page.waitForTimeout(2500);
+		expect((await stats()).total_seconds).toBe(counted);
+
+		await page.getByRole('link', { name: 'Stats' }).click();
+		await expect(page.getByRole('heading', { name: 'Continue reading' })).toBeVisible();
+		await expect(page.locator('.shelf').getByRole('link', { name: /Long Notes/ })).toBeVisible();
+		await expect(page.getByTestId('finished')).toHaveText(/^\d+$/);
+		await page.locator('.chart .col').last().hover();
+		await expect(page.getByTestId('readout')).toContainText(':');
+	});
+
+	test('opening a book for a moment is not a reading session', async () => {
+		let created = 0;
+		const count = (r: { method(): string; url(): string }) => {
+			if (r.method() === 'POST' && r.url().endsWith('/sessions')) created++;
+		};
+		page.on('request', count);
+		await openBook(page, 'Long Notes');
+		await page.waitForTimeout(1500);
+		await page.getByRole('link', { name: 'Back to library' }).click();
+		await expect(page).toHaveURL(/\/library$/);
+		await page.waitForTimeout(500);
+		page.off('request', count);
+		expect(created).toBe(0);
+	});
+
 	// ---- phones ----------------------------------------------------------------------
 
 	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {
