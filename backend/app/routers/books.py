@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.config import get_settings
 from app.deps import DB, CurrentUser, require_user
 from app.models import Book, LibraryItem, LibraryItemTag, ReadingProgress, User
+from app.ratelimit import per_user
 from app.services import tags as tag_service
 from app.services.books import (
     IngestError,
@@ -74,7 +75,11 @@ async def _accessible(db, user, book_id: uuid.UUID) -> Book:
     return book
 
 
-@router.post("", status_code=201)
+@router.post(
+    "",
+    status_code=201,
+    dependencies=[Depends(per_user("uploads"))],
+)
 async def upload_book(
     request: Request,
     db: DB,

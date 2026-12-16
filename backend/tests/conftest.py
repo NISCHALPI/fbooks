@@ -20,6 +20,7 @@ from alembic.config import Config  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from alembic import command  # noqa: E402
+from app import ratelimit  # noqa: E402
 from app.db import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
@@ -43,6 +44,11 @@ def clean_data_dir():
     shutil.rmtree(data, ignore_errors=True)
     yield
     shutil.rmtree(data, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    ratelimit.reset()
 
 
 @pytest.fixture(autouse=True)

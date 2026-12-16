@@ -1,12 +1,13 @@
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser
+from app.ratelimit import per_ip
 from app.services import auth as auth_service
 from app.services.auth import ProviderIdentity, SignInError
 from app.services.invites import invite_is_usable
@@ -50,7 +51,7 @@ async def providers() -> ProvidersOut:
     return ProvidersOut(providers=configured_providers(s), dev_login=s.dev_login)
 
 
-@public_router.get("/{provider}/login")
+@public_router.get("/{provider}/login", dependencies=[Depends(per_ip("public"))])
 async def oauth_login(
     provider: Literal["google", "github"], request: Request, db: DB, invite: str | None = None
 ):
@@ -64,7 +65,7 @@ async def oauth_login(
     return await client.authorize_redirect(request, redirect_uri)
 
 
-@public_router.get("/{provider}/callback")
+@public_router.get("/{provider}/callback", dependencies=[Depends(per_ip("public"))])
 async def oauth_callback(provider: Literal["google", "github"], request: Request, db: DB):
     client = request.app.state.oauth.create_client(provider)
     if client is None:

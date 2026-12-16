@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     dev_login: bool = False  # test/dev-only sign-in that bypasses OAuth; never in prod
     max_upload_bytes: int = 100 * 1024 * 1024
     user_quota_bytes: int = 2 * 1024 * 1024 * 1024
+    # Windows are in app/ratelimit.py. The public one is per IP address, and generous because a
+    # whole department can share one address; the others are per member.
+    rate_limit_public: int = 120  # invite checks and OAuth round trips, per 10 minutes
+    rate_limit_uploads: int = 120  # per hour
+    rate_limit_reports: int = 20  # per hour
+    rate_limit_new_tags: int = 300  # per hour
 
     @model_validator(mode="after")
     def _prod_safety(self) -> "Settings":

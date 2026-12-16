@@ -11,6 +11,7 @@ import asyncio
 import io
 import posixpath
 import re
+import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ from app.storage import tmp_dir
 Image.MAX_IMAGE_PIXELS = 40_000_000  # over 2x this raises DecompressionBombError
 
 TOOL_TIMEOUT = 20  # seconds per poppler call
+TOOL_MEMORY_BYTES = 1024**3  # address space per poppler call
 MAX_MEMBER_BYTES = 20 * 1024 * 1024
 MAX_ZIP_ENTRIES = 20_000
 COVER_BOX = (400, 600)
@@ -101,16 +103,25 @@ def to_cover_webp(data: bytes) -> bytes | None:
 # ---- PDF ------------------------------------------------------------------------------
 
 
+def _limited(args: tuple[str, ...]) -> tuple[str, ...]:
+    # prlimit sets the limit and then execs the tool, so it's still one process to kill. It ships
+    # with util-linux; on a system without it (macOS in dev) the timeout is the only limit.
+    prlimit = shutil.which("prlimit")
+    return (prlimit, f"--as={TOOL_MEMORY_BYTES}", "--", *args) if prlimit else args
+
+
 async def _run(*args: str) -> bytes | None:
     proc = await asyncio.create_subprocess_exec(
-        *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+        *_limited(args), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), TOOL_TIMEOUT)
     except TimeoutError:
-        proc.kill()
-        await proc.wait()
         return None
+    finally:
+        if proc.returncode is None:  # timed out, or the request was cancelled
+            proc.kill()
+            await proc.wait()
     return out if proc.returncode == 0 else None
 
 

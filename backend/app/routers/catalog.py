@@ -28,6 +28,7 @@ from app.models import (
     TagAlias,
     User,
 )
+from app.ratelimit import per_user
 from app.routers.books import BookOut, _accessible, to_out
 from app.services import tags as tag_service
 
@@ -194,7 +195,9 @@ async def set_personal_tags(book_id: uuid.UUID, body: TagIdsIn, db: DB, user: Cu
     await db.commit()
 
 
-@router.post("/books/{book_id}/report", status_code=204)
+@router.post(
+    "/books/{book_id}/report", status_code=204, dependencies=[Depends(per_user("reports"))]
+)
 async def report(book_id: uuid.UUID, body: ReasonIn, db: DB, user: CurrentUser) -> None:
     book = await _accessible(db, user, book_id)
     if book.published_at is None or book.owner_id == user.id:

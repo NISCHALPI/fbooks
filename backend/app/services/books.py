@@ -3,6 +3,7 @@ import hashlib
 import logging
 import re
 import uuid
+import weakref
 from pathlib import Path
 
 import aiofiles
@@ -16,6 +17,18 @@ from app.services import extract
 from app.storage import get_storage, make_key
 
 log = logging.getLogger(__name__)
+
+# Reading a book's metadata and cover is the expensive, CPU-bound part of an upload. One semaphore
+# per event loop (the server has one; each test gets its own).
+MAX_PARALLEL_EXTRACTIONS = 2
+_extraction_slots: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _extraction_slot() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    if loop not in _extraction_slots:
+        _extraction_slots[loop] = asyncio.Semaphore(MAX_PARALLEL_EXTRACTIONS)
+    return _extraction_slots[loop]
 
 
 class IngestError(Exception):
@@ -61,11 +74,12 @@ async def ingest_book(
     if fmt is None:
         raise IngestError(415, "unsupported_format")
     try:
-        meta = await (
-            extract.extract_pdf(tmp)
-            if fmt == "pdf"
-            else asyncio.to_thread(extract.extract_epub, tmp)
-        )
+        async with _extraction_slot():
+            meta = await (
+                extract.extract_pdf(tmp)
+                if fmt == "pdf"
+                else asyncio.to_thread(extract.extract_epub, tmp)
+            )
     except extract.InvalidBook as e:
         raise IngestError(422, "invalid_file", reason=str(e)[:200]) from e
 

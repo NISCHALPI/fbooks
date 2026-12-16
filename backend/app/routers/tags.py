@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.deps import DB, CurrentUser, require_user
 from app.models import Book, BookTag, LibraryItemTag, Tag, TagAlias, User
+from app.ratelimit import per_user
 from app.services import tags as svc
 
 router = APIRouter(prefix="/api/tags", tags=["tags"], dependencies=[Depends(require_user)])
@@ -118,7 +119,7 @@ class TagCreated(BaseModel):
     id: uuid.UUID
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(per_user("new_tags"))])
 async def create_tag(body: TagIn, db: DB, user: CurrentUser) -> TagCreated:
     if body.scope == "catalog" and user.role != "admin":
         raise HTTPException(403, {"code": "admins_only"})

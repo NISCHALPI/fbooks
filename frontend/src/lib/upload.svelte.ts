@@ -20,6 +20,8 @@ function describe(status: number, body: unknown): string {
 			return 'The file looks damaged and could not be read.';
 		case 'empty_upload':
 			return 'The file is empty.';
+		case 'rate_limited':
+			return 'You’ve uploaded a lot in the last hour. Wait a while, then retry.';
 		default:
 			return status === 401 ? 'Your session expired. Sign in again.' : `Upload failed (${status}).`;
 	}
