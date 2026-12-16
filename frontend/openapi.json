@@ -1985,6 +1985,7 @@
     },
     "/api/books": {
       "get": {
+        "description": "`sort`: added (newest first), recent (last read first), title, author, progress (most\nread first). `reading` keeps only books that are started but not finished.",
         "operationId": "list_library_api_books_get",
         "parameters": [
           {
@@ -2023,6 +2024,45 @@
               "maxItems": 10,
               "title": "Tag",
               "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "added",
+              "enum": [
+                "added",
+                "recent",
+                "title",
+                "author",
+                "progress"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Reading",
+              "type": "boolean"
             }
           }
         ],
