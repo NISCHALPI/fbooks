@@ -40,5 +40,24 @@ def test_google_verified() -> None:
 def test_prod_refuses_dev_login_and_default_secret() -> None:
     with pytest.raises(ValidationError):
         Settings(env="prod", dev_login=True, secret_key="x" * 40)
+
+
+@pytest.mark.parametrize(
+    "providers",
+    [
+        {},
+        {"google_client_id": "id"},  # half a provider is not a provider
+        {"github_client_id": "id", "github_client_secret": ""},  # what compose passes when unset
+    ],
+)
+def test_prod_refuses_to_start_when_nobody_could_sign_in(providers):
+    with pytest.raises(ValueError, match="Nobody could sign in"):
+        Settings(_env_file=None, env="prod", dev_login=False, secret_key="x" * 40, **providers)
+
+
+@pytest.mark.parametrize("name", ["google", "github"])
+def test_prod_starts_with_either_provider(name):
+    keys = {f"{name}_client_id": "id", f"{name}_client_secret": "secret"}
+    assert Settings(_env_file=None, env="prod", dev_login=False, secret_key="x" * 40, **keys)
     with pytest.raises(ValidationError):
         Settings(env="prod")

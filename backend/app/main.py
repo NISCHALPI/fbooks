@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends, FastAPI
+import asyncio
+import logging
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
+from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
-from app.deps import require_user
+from app.deps import DB, require_user
 from app.middleware import csrf_origin_check
 from app.routers import admin, annotations, auth, books, catalog, invites, stats, tags
 from app.services.oauth import build_oauth
@@ -12,7 +16,13 @@ meta = APIRouter(prefix="/api")
 
 
 @meta.get("/healthz", tags=["meta"])
-async def healthz() -> dict[str, str]:
+async def healthz(db: DB) -> dict[str, str]:
+    try:
+        async with asyncio.timeout(3):
+            await db.execute(text("select 1"))
+    except Exception as e:  # noqa: BLE001 - whatever the reason, we can't serve requests
+        logging.getLogger(__name__).warning("health check: database unavailable: %r", e)
+        raise HTTPException(503, {"code": "database_unavailable"}) from None
     return {"status": "ok"}
 
 

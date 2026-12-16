@@ -16,19 +16,38 @@
 	# handle blocks are mutually exclusive and evaluated in order. (A bare try_files would be
 	# applied before reverse_proxy and rewrite every /api/* request to index.html.)
 	handle /api/* {
-		# Uploads can be large; the API enforces the real per-file cap.
-		request_body {
+		# Only an upload has a reason to be large. The API enforces the real per-file cap.
+		@upload {
+			method POST
+			path /api/books
+		}
+		request_body @upload {
 			max_size 110MB
+		}
+		@small not {
+			method POST
+			path /api/books
+		}
+		request_body @small {
+			max_size 1MB
 		}
 		reverse_proxy api:8000
 	}
 
-	# SvelteKit SPA (adapter-static): hashed assets cached forever, everything else falls back to
-	# index.html so deep links work.
+	# Build output with a content hash in the name never changes. There is deliberately no
+	# fallback here: answering a missing script with index.html would get that cached for a year.
+	handle /_app/immutable/* {
+		root * /srv
+		@present file
+		header @present Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else in the SPA is revalidated, so a deploy is picked up on the next load.
+	# Unknown paths fall back to index.html so deep links work.
 	handle {
 		root * /srv
-		@assets path /_app/immutable/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header Cache-Control no-cache
 		try_files {path} /index.html
 		file_server
 	}

@@ -15,7 +15,8 @@ test('production build boots under the real CSP and security headers', async ({ 
 	expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
 
 	await expect(page.getByRole('heading', { name: 'Welcome to fbooks' })).toBeVisible();
-	await expect(page.getByText('No sign-in provider is configured')).toBeVisible(); // API reached via /api proxy
+	// The provider list comes from the API, so this also proves the /api proxy works.
+	await expect(page.getByText(/Continue with (Google|GitHub)/).first()).toBeVisible();
 
 	// SPA fallback: a deep link that is not a file still loads the app.
 	await page.goto('/invite/not-a-real-token');

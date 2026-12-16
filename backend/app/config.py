@@ -33,6 +33,15 @@ class Settings(BaseSettings):
             raise ValueError("FBOOKS_SECRET_KEY must be set in production")
         if self.is_prod and self.dev_login:
             raise ValueError("FBOOKS_DEV_LOGIN must not be enabled in production")
+        if self.is_prod and not (
+            (self.google_client_id and self.google_client_secret)
+            or (self.github_client_id and self.github_client_secret)
+        ):
+            raise ValueError(
+                "Nobody could sign in: set the client ID and secret for Google, GitHub or both "
+                "(FBOOKS_GOOGLE_CLIENT_ID / FBOOKS_GOOGLE_CLIENT_SECRET, "
+                "FBOOKS_GITHUB_CLIENT_ID / FBOOKS_GITHUB_CLIENT_SECRET)"
+            )
         return self
 
     @property
