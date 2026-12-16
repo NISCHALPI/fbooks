@@ -1,0 +1,352 @@
+import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+const FIXTURES = path.resolve('e2e/.fixtures');
+const ORIGIN = 'http://localhost:5173';
+
+test.beforeAll(() => {
+	// Generated once per run (start-backend.sh clears the folder): the files must stay identical so
+	// uploading them again is recognised as a duplicate.
+	if (existsSync(path.join(FIXTURES, 'long.pdf'))) return;
+	execSync(`uv run python -W ignore scripts/make_samples.py ${FIXTURES}`, {
+		cwd: path.resolve('../backend'),
+		stdio: 'inherit'
+	});
+});
+
+/** Collects every CSP violation (also those raised inside the book iframe). */
+function watchCsp(page: Page, sink: string[]) {
+	page.on('console', (m) => {
+		if (/content security policy/i.test(m.text())) sink.push(m.text());
+	});
+}
+
+async function signIn(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}) {
+	const ctx = await browser.newContext({ baseURL: ORIGIN, ...opts });
+	const page = await ctx.newPage();
+	await page.goto('/login');
+	await page.getByLabel('Identity').fill('admin');
+	await page.getByLabel('Verified email (optional)').fill('admin@example.com');
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page).toHaveURL(/\/library$/);
+	return { ctx, page };
+}
+
+async function upload(page: Page, file: string) {
+	const res = await page.request.post(`/api/books?filename=${file}`, {
+		data: readFileSync(path.join(FIXTURES, file)),
+		headers: { 'Content-Type': 'application/octet-stream', Origin: ORIGIN }
+	});
+	expect([201, 409]).toContain(res.status());
+}
+
+const where = (p: Page) => p.getByTestId('where');
+const percent = (p: Page) => p.getByTestId('percent');
+// The exact position. The displayed percentage is too coarse to tell whether a page turned.
+const locator = async (p: Page) => (await where(p).getAttribute('data-locator'))!;
+
+async function openBook(page: Page, title: string) {
+	await page.goto('/library');
+	await page.getByRole('link', { name: new RegExp(title) }).click();
+	await expect(page.getByTestId('stage')).toBeVisible();
+	await expect(where(page)).toHaveText(/\S/); // the book has opened: shortcuts are live
+}
+
+async function savedProgress(page: Page, title: string) {
+	const books = await (await page.request.get('/api/books')).json();
+	const id = books.items.find((b: { title: string }) => b.title === title).id;
+	return (await (await page.request.get(`/api/books/${id}/progress`)).json()) as {
+		locator: string | null;
+		percent: number;
+	};
+}
+
+test.describe.serial('reader', () => {
+	const csp: string[] = [];
+	let ctx: BrowserContext;
+	let page: Page;
+
+	test.beforeAll(async ({ browser }) => {
+		({ ctx, page } = await signIn(browser));
+		watchCsp(page, csp);
+		for (const f of ['long.pdf', 'topology.epub', 'evil.epub']) await upload(page, f);
+	});
+
+	test.afterAll(async () => ctx.close());
+
+	// ---- PDF -------------------------------------------------------------------------
+
+	test('PDF: renders pages with a selectable text layer and turns pages by key', async () => {
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 1 / 30');
+		await expect(page.locator('.pdf-page canvas').first()).toBeVisible();
+		await expect(page.locator('.pdf-page .textLayer').first()).toContainText('Page 1 of 30');
+
+		for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+		await expect(where(page)).toHaveText('Page 5 / 30');
+		await expect(page.locator('.pdf-page .textLayer', { hasText: 'Page 5 of 30' })).toBeVisible();
+
+		await page.keyboard.press('ArrowLeft');
+		await expect(where(page)).toHaveText('Page 4 / 30');
+	});
+
+	test('PDF: only nearby pages are kept rendered (memory stays bounded)', async () => {
+		await page.keyboard.press('g');
+		await page.getByLabel(/Page \(1/).fill('25');
+		await page.keyboard.press('Enter');
+		await expect(where(page)).toHaveText('Page 25 / 30');
+		await expect(page.locator('.pdf-page .textLayer', { hasText: 'Page 25 of 30' })).toBeVisible();
+		await expect.poll(() => page.locator('.pdf-page canvas').count()).toBeLessThan(14);
+		expect(await page.locator('.pdf-page canvas').count()).toBeGreaterThan(0);
+	});
+
+	test('PDF: the position survives a reload (resume) and is saved on the server', async () => {
+		await page.keyboard.press('Home'); // native scroll to top, then move to a known page
+		await page.keyboard.press('g');
+		await page.getByLabel(/Page \(1/).fill('12');
+		await page.keyboard.press('Enter');
+		await expect(where(page)).toHaveText('Page 12 / 30');
+
+		await expect.poll(async () => (await savedProgress(page, 'Long Notes')).locator, { timeout: 8000 }).toMatch(/^p12@/);
+		await page.reload();
+		await expect(where(page)).toHaveText('Page 12 / 30');
+		await expect(page.locator('.pdf-page .textLayer', { hasText: 'Page 12 of 30' })).toBeVisible();
+		// ~ (12-1)/30 of the way through
+		expect(Number((await percent(page).textContent())?.replace('%', ''))).toBeCloseTo(37, -1);
+	});
+
+	test('PDF: the slider jumps by percent; the library shows the progress bar', async () => {
+		await page.getByLabel('Reading position').fill('50');
+		await expect(where(page)).toHaveText('Page 16 / 30');
+		await expect.poll(async () => (await savedProgress(page, 'Long Notes')).percent, { timeout: 8000 }).toBeGreaterThan(45);
+		await page.getByRole('link', { name: 'Back to library' }).click();
+		await expect(page.getByRole('link', { name: /Long Notes/ }).locator('.bar')).toBeVisible();
+	});
+
+	test('PDF: zoom (buttons and ctrl+wheel) re-lays out and keeps the page', async () => {
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText(/Page 1[56] \/ 30/);
+		const before = await page.locator('.pdf-page').first().boundingBox();
+		await page.keyboard.press('+');
+		await page.keyboard.press('+');
+		await expect(async () => {
+			const after = await page.locator('.pdf-page').first().boundingBox();
+			expect(after!.width).toBeGreaterThan(before!.width * 1.25);
+		}).toPass();
+		await expect(where(page)).toHaveText(/Page 1[56] \/ 30/); // still on the same page
+
+		const w1 = (await page.locator('.pdf-page').first().boundingBox())!.width;
+		await page.mouse.move(400, 400);
+		await page.keyboard.down('Control');
+		await page.mouse.wheel(0, 200); // ctrl+wheel down = zoom out
+		await page.keyboard.up('Control');
+		await expect(async () => {
+			expect((await page.locator('.pdf-page').first().boundingBox())!.width).toBeLessThan(w1);
+		}).toPass();
+	});
+
+	// ---- EPUB ------------------------------------------------------------------------
+
+	test('EPUB: opens in a sandboxed frame, shows the TOC and jumps to a chapter', async () => {
+		await openBook(page, 'Topology Notes');
+		const frame = page.frameLocator('iframe');
+		await expect(frame.locator('h1')).toHaveText('Chapter 1');
+		// Book content must not be able to run scripts.
+		const sandbox = await page.locator('iframe').first().getAttribute('sandbox');
+		expect(sandbox ?? '').not.toContain('allow-scripts');
+
+		await page.keyboard.press('t');
+		await expect(page.getByRole('dialog', { name: 'Contents' })).toBeVisible();
+		await page.getByRole('button', { name: 'Chapter 4' }).click();
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expect(frame.locator('h1')).toHaveText('Chapter 4');
+		await expect(where(page)).toHaveText('Chapter 4');
+	});
+
+	test('EPUB: arrow keys turn pages, also while focus is inside the book', async () => {
+		const frame = page.frameLocator('iframe');
+		await frame.locator('h1').click(); // focus inside the iframe
+		const before = await locator(page);
+		await page.keyboard.press('ArrowRight');
+		await expect(where(page)).not.toHaveAttribute('data-locator', before);
+		await page.keyboard.press('ArrowLeft');
+		await expect(where(page)).toHaveAttribute('data-locator', before);
+	});
+
+	test('EPUB: resumes at the same spot after a reload', async () => {
+		await page.keyboard.press('t');
+		await page.getByRole('button', { name: 'Chapter 5' }).click();
+		await expect(where(page)).toHaveText('Chapter 5');
+		await page.keyboard.press('ArrowRight'); // a chapter is only a couple of pages long
+		await expect(percent(page)).not.toHaveText('0%');
+		const chapter = (await where(page).textContent())!;
+		const shown = async () => Number((await percent(page).textContent())!.replace('%', ''));
+
+		// The percentage is refined once epub.js has indexed the whole book, so wait until what is
+		// on screen and what is saved on the server agree before reloading.
+		await expect
+			.poll(async () => Math.abs((await savedProgress(page, 'Topology Notes')).percent - (await shown())), {
+				timeout: 10_000
+			})
+			.toBeLessThan(1);
+		const spot = await percent(page).textContent();
+		const cfi = (await savedProgress(page, 'Topology Notes')).locator;
+		await page.reload();
+		await expect(where(page)).toHaveText(chapter);
+		await expect.poll(() => percent(page).textContent()).toBe(spot);
+		expect((await savedProgress(page, 'Topology Notes')).locator).toBe(cfi);
+	});
+
+	test('EPUB: text size and theme apply and are remembered', async () => {
+		await page.keyboard.press('s');
+		const dialog = page.getByRole('dialog', { name: 'Display settings' });
+		const fontBefore = await page.frameLocator('iframe').locator('p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+		await dialog.getByRole('button', { name: 'Larger text' }).click();
+		await dialog.getByRole('button', { name: 'Larger text' }).click();
+		await expect(dialog.getByText('120%')).toBeVisible();
+		await expect(async () => {
+			const f = await page.frameLocator('iframe').locator('p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+			expect(f).toBeGreaterThan(fontBefore * 1.1);
+		}).toPass();
+
+		await dialog.getByRole('radio', { name: 'Dark' }).click();
+		await expect(page.locator('.reader')).toHaveAttribute('data-theme', 'dark');
+		await expect(async () => {
+			const bg = await page.frameLocator('iframe').locator('body').evaluate((e) => getComputedStyle(e).backgroundColor);
+			expect(bg).toBe('rgb(23, 23, 27)');
+		}).toPass();
+
+		await page.reload();
+		await expect(page.locator('.reader')).toHaveAttribute('data-theme', 'dark');
+		await expect(where(page)).toHaveText(/Chapter/); // book open: shortcuts are live
+		await page.keyboard.press('s');
+		await expect(page.getByRole('dialog').getByText('120%')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Display settings' }).click();
+		await page.getByRole('dialog').getByRole('radio', { name: 'Light' }).click();
+	});
+
+	test('EPUB: scripts inside a hostile book never run', async () => {
+		await openBook(page, 'Hostile Book');
+		const frame = page.frameLocator('iframe');
+		await expect(frame.locator('h1')).toHaveText('Chapter 1');
+		expect(await frame.locator('body').getAttribute('data-ran')).toBeNull();
+		expect(await page.title()).not.toBe('PWNED');
+	});
+
+	// ---- cross-device ----------------------------------------------------------------
+
+	test('devices never overwrite each other: a stale one is offered the further position', async ({ browser }) => {
+		const server = async () => savedProgress(page, 'Topology Notes');
+		const goToChapter = async (p: Page, n: number) => {
+			await p.keyboard.press('t');
+			await p.getByRole('button', { name: `Chapter ${n}` }).click();
+			await expect(where(p)).toHaveText(`Chapter ${n}`);
+		};
+
+		// Device A reads to chapter 2.
+		await openBook(page, 'Topology Notes');
+		await goToChapter(page, 2);
+		// (the server still holds an earlier, further position until this save lands)
+		await expect.poll(async () => (await server()).percent, { timeout: 8000 }).toBeLessThan(40);
+
+		// Device B (another browser, nothing stored locally) opens it: it resumes at chapter 2.
+		const b = await signIn(browser);
+		watchCsp(b.page, csp);
+		await openBook(b.page, 'Topology Notes');
+		await expect(where(b.page)).toHaveText('Chapter 2');
+		await expect(b.page.getByRole('status')).toBeHidden();
+
+		// A moves on to chapter 5 and saves.
+		await goToChapter(page, 5);
+		await expect.poll(async () => (await server()).percent, { timeout: 8000 }).toBeGreaterThan(50);
+		const aSpot = await server();
+
+		// B was only looking, so it has not touched the server. When B turns a page it learns
+		// that A is further along instead of overwriting it.
+		await b.page.keyboard.press('ArrowRight');
+		await expect(b.page.getByRole('status')).toContainText('another device', { timeout: 8000 });
+		expect((await server()).locator).toBe(aSpot.locator); // A's position is intact
+
+		// B takes A's position; its further reading is then saved normally.
+		await b.page.getByRole('button', { name: 'Continue from there' }).click();
+		await expect(where(b.page)).toHaveText('Chapter 5');
+		await expect(b.page.getByRole('status')).toBeHidden();
+		await b.page.keyboard.press('t');
+		await b.page.getByRole('button', { name: 'Chapter 6' }).click();
+		await expect(where(b.page)).toHaveText('Chapter 6');
+		await expect.poll(async () => (await server()).percent, { timeout: 8000 }).toBeGreaterThan(aSpot.percent);
+		const bSpot = await server();
+
+		// Now A is the stale one. It chooses to stay where it is, which replaces B's position.
+		await page.keyboard.press('ArrowLeft');
+		await expect(page.getByRole('status')).toContainText('another device', { timeout: 8000 });
+		await page.getByRole('button', { name: 'Stay here' }).click();
+		await expect(page.getByRole('status')).toBeHidden();
+		await expect.poll(async () => (await server()).locator, { timeout: 8000 }).not.toBe(bSpot.locator);
+		await b.ctx.close();
+	});
+
+	// ---- phones ----------------------------------------------------------------------
+
+	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {
+		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		watchCsp(m.page, csp);
+		await openBook(m.page, 'Topology Notes');
+		const frame = m.page.frameLocator('iframe');
+		await expect(frame.locator('h1')).toBeVisible();
+		await expect(m.page.locator('.edge.next')).toBeHidden(); // desktop arrows are not shown on touch
+
+		const start = await locator(m.page);
+		await m.page.touchscreen.tap(360, 400); // right edge
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', start);
+		await m.page.touchscreen.tap(30, 400); // left edge
+		await expect(where(m.page)).toHaveAttribute('data-locator', start); // back where we began
+
+		await m.page.touchscreen.tap(195, 400); // centre
+		await expect(m.page.locator('.bar.top')).toHaveClass(/hidden/);
+		await m.page.touchscreen.tap(195, 400);
+		await expect(m.page.locator('.bar.top')).not.toHaveClass(/hidden/);
+
+		const overflow = await m.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflow).toBeLessThanOrEqual(0);
+
+		// The sheet rises from the bottom and fits the screen.
+		await m.page.getByRole('button', { name: 'Contents' }).click();
+		const box = (await m.page.getByRole('dialog').boundingBox())!;
+		expect(box.width).toBeLessThanOrEqual(390);
+		expect(box.y + box.height).toBeCloseTo(780, -1);
+		await m.ctx.close();
+	});
+
+	test('on a phone: pinching a PDF zooms it', async ({ browser }) => {
+		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		await openBook(m.page, 'Long Notes');
+		await expect(m.page.locator('.pdf-page canvas').first()).toBeVisible();
+		const w0 = (await m.page.locator('.pdf-page').first().boundingBox())!.width;
+
+		const cdp = await m.ctx.newCDPSession(m.page);
+		const pts = (d: number) => [
+			{ x: 195 - d, y: 390, id: 1 },
+			{ x: 195 + d, y: 390, id: 2 }
+		];
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(40) });
+		for (const d of [60, 80, 100, 120]) {
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(d) });
+		}
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+		await expect(async () => {
+			const w = (await m.page.locator('.pdf-page').first().boundingBox())!.width;
+			expect(w).toBeGreaterThan(w0 * 1.8);
+		}).toPass();
+		await m.ctx.close();
+	});
+
+	test('no Content-Security-Policy violations anywhere in the reader', () => {
+		expect(csp).toEqual([]);
+	});
+});

@@ -16,10 +16,11 @@ export default defineConfig({
 			timeout: 60_000
 		},
 		{
-			command: 'npm run dev -- --port 5173 --strictPort',
+			// The production build, so the real Content-Security-Policy (a meta tag) is in force.
+			command: 'npm run build && npm run preview -- --port 5173 --strictPort',
 			url: 'http://localhost:5173',
 			reuseExistingServer: false,
-			timeout: 60_000
+			timeout: 180_000
 		}
 	]
 });

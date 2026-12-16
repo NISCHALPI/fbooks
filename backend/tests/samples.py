@@ -70,6 +70,7 @@ def make_epub(
     mimetype: bytes = b"application/epub+zip",
     cover: bytes | None = None,
     chapters: int = 1,
+    inline_script: str = "",
 ) -> bytes:
     items = "\n".join(
         f'  <item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>'
@@ -122,9 +123,12 @@ def make_epub(
                 f"<p>{LOREM} Chapter {i}, paragraph {j}. {unique}</p>" for j in range(30)
             )
             head = f"<head><title>Chapter {i}</title></head>"
+            script = (
+                f'<script type="text/javascript">{inline_script}</script>' if inline_script else ""
+            )
             page = (
                 '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml">'
-                f"{head}<body><h1>Chapter {i}</h1>{body}</body></html>"
+                f"{head}<body><h1>Chapter {i}</h1>{script}{body}</body></html>"
                 if chapters > 1
                 else f"<html><body><p>Chapter one {unique}</p></body></html>"
             )

@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -7,6 +8,9 @@ const FIXTURES = path.resolve('e2e/.fixtures');
 const ORIGIN = 'http://localhost:5173';
 
 test.beforeAll(() => {
+	// Generated once per run (start-backend.sh clears the folder): the files must stay identical so
+	// uploading them again is recognised as a duplicate.
+	if (existsSync(path.join(FIXTURES, 'long.pdf'))) return;
 	execSync(`uv run python -W ignore scripts/make_samples.py ${FIXTURES}`, {
 		cwd: path.resolve('../backend'),
 		stdio: 'inherit'

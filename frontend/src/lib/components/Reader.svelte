@@ -1,0 +1,708 @@
+<script lang="ts">
+	import type { components } from '#lib/api/schema.js';
+	import { ProgressSync, decideStart, type OtherDevice } from '#lib/reader/progress.js';
+	import { ReaderPrefs } from '#lib/reader/settings.svelte.js';
+	import {
+		FONT_SCALE,
+		THEMES,
+		ZOOM,
+		type EngineHost,
+		type Position,
+		type ReaderEngine,
+		type Theme,
+		type TocItem
+	} from '#lib/reader/types.js';
+	import { onDestroy, onMount, tick } from 'svelte';
+
+	type Book = components['schemas']['BookOut'];
+	let { book }: { book: Book } = $props();
+
+	const prefs = new ReaderPrefs();
+	// The page keys this component by book id, so `book` never changes during its life.
+	// svelte-ignore state_referenced_locally
+	const sync = new ProgressSync(book.id);
+
+	let root: HTMLDivElement;
+	let stage: HTMLDivElement;
+	let engine = $state.raw<ReaderEngine | null>(null);
+
+	let status = $state<'loading' | 'ready' | 'error'>('loading');
+	let errorText = $state('');
+	let toc = $state<TocItem[]>([]);
+	let pos = $state<Position>({ locator: '', percent: 0, label: '' });
+	let sheet = $state<null | 'toc' | 'settings' | 'goto'>(null);
+	let chrome = $state(true);
+	let fullscreen = $state(false);
+	let canFullscreen = $state(false);
+	let otherDevice = $state<OtherDevice | null>(null);
+	// The first position an engine reports is just where we restored to, not something the reader
+	// did: showing it is right, saving it would make an idle device overwrite a further one.
+	let baseline: string | null = null;
+	let scrubbing = $state(false);
+	let scrubValue = $state(0);
+	let gotoValue = $state('');
+
+	const isPdf = $derived(book.format === 'pdf');
+	const shownPercent = $derived(scrubbing ? scrubValue : pos.percent);
+
+	const host: EngineHost = {
+		position(p) {
+			pos = p;
+			if (baseline === null) {
+				baseline = p.locator;
+				return;
+			}
+			if (p.locator !== baseline) baseline = ''; // the reader has moved: everything saves now
+			if (baseline === '') sync.record(p);
+		},
+		tap(zone) {
+			if (zone === 'prev') engine?.prev();
+			else if (zone === 'next') engine?.next();
+			else chrome = !chrome;
+		},
+		key: (e) => onKey(e),
+		zoomChanged(z) {
+			prefs.setZoom(z);
+		}
+	};
+
+	onMount(() => {
+		canFullscreen = !!document.fullscreenEnabled;
+		void start();
+		const hide = () => {
+			if (document.visibilityState === 'hidden') void sync.flush(true);
+		};
+		document.addEventListener('visibilitychange', hide);
+		window.addEventListener('pagehide', hide);
+		return () => {
+			document.removeEventListener('visibilitychange', hide);
+			window.removeEventListener('pagehide', hide);
+		};
+	});
+
+	onDestroy(() => {
+		sync.destroy();
+		engine?.destroy();
+		engine = null;
+	});
+
+	// Push preference changes to the engine and remember them on this device.
+	$effect(() => {
+		const s = prefs.snapshot();
+		engine?.apply(s);
+		prefs.save();
+	});
+
+	async function start() {
+		sync.onConflict = (other) => (otherDevice = other);
+		try {
+			const remote = await sync.remote();
+			const decision = decideStart(sync.local(), remote);
+			otherDevice = decision.otherDevice;
+			const s = prefs.snapshot();
+			await tick();
+
+			if (book.format === 'pdf') {
+				const { PdfEngine } = await import('#lib/reader/pdf.js');
+				engine = new PdfEngine(stage, `/api/books/${book.id}/file`, host, s);
+			} else {
+				const res = await fetch(`/api/books/${book.id}/file`);
+				if (!res.ok) throw new Error(`file ${res.status}`);
+				const data = await res.arrayBuffer();
+				const { EpubEngine } = await import('#lib/reader/epub.js');
+				engine = new EpubEngine(stage, data, book.id, host, s);
+			}
+			toc = await engine.open(decision.start);
+			status = 'ready';
+		} catch (e) {
+			console.error('Could not open book', e);
+			errorText = explain(e);
+			status = 'error';
+		}
+	}
+
+	function explain(e: unknown): string {
+		const name = (e as { name?: string })?.name;
+		if (name === 'PasswordException') return 'This PDF is password-protected and can’t be opened here.';
+		if (name === 'InvalidPDFException' || name === 'FormatError')
+			return 'This PDF looks damaged and couldn’t be read.';
+		if (String((e as Error)?.message).startsWith('file '))
+			return 'The file couldn’t be loaded. Check your connection and try again.';
+		return 'This book couldn’t be opened. The file may be damaged.';
+	}
+
+	function acceptOtherDevice() {
+		if (otherDevice) {
+			sync.adopt(otherDevice);
+			engine?.goToLocator(otherDevice.locator);
+		}
+		otherDevice = null;
+	}
+
+	function stayHere() {
+		if (otherDevice) sync.overwrite(otherDevice);
+		otherDevice = null;
+	}
+
+	// ---- keyboard ---------------------------------------------------------------------
+
+	function onKey(e: KeyboardEvent): boolean {
+		if (e.ctrlKey || e.metaKey || e.altKey) return false;
+		const t = e.target as HTMLElement | null;
+		if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return false;
+		if (!engine || status !== 'ready') return false;
+
+		if (e.key === 'Escape') {
+			if (sheet) {
+				sheet = null;
+				return true;
+			}
+			return false;
+		}
+		if (sheet === 'goto' || sheet === 'toc' || sheet === 'settings') {
+			// A sheet is open: only the toggles below apply, not page turns.
+			if (!['t', 's', 'g'].includes(e.key.toLowerCase())) return false;
+		}
+		switch (e.key) {
+			case 'ArrowRight':
+				engine.next();
+				return true;
+			case 'ArrowLeft':
+				engine.prev();
+				return true;
+			case 'PageDown':
+			case ' ':
+				if (isPdf) return false; // native scrolling is right for a continuous page
+				if (e.key === ' ' && e.shiftKey) engine.prev();
+				else engine.next();
+				return true;
+			case 'PageUp':
+				if (isPdf) return false;
+				engine.prev();
+				return true;
+			case 'Home':
+				if (isPdf) return false;
+				engine.goToPercent(0);
+				return true;
+			case 'End':
+				if (isPdf) return false;
+				engine.goToPercent(100);
+				return true;
+			case '+':
+			case '=':
+				bigger();
+				return true;
+			case '-':
+				smaller();
+				return true;
+		}
+		switch (e.key.toLowerCase()) {
+			case 't':
+				toggle('toc');
+				return true;
+			case 's':
+				toggle('settings');
+				return true;
+			case 'g':
+				toggle('goto');
+				return true;
+			case 'f':
+				void toggleFullscreen();
+				return true;
+			case 'h':
+				chrome = !chrome;
+				return true;
+		}
+		return false;
+	}
+
+	function onWindowKey(e: KeyboardEvent) {
+		if (onKey(e)) e.preventDefault();
+	}
+
+	// ---- actions ----------------------------------------------------------------------
+
+	function toggle(name: 'toc' | 'settings' | 'goto') {
+		sheet = sheet === name ? null : name;
+		if (sheet === 'goto') gotoValue = isPdf ? String(pageNow()) : String(Math.round(pos.percent));
+	}
+
+	const pageNow = () => Number(/Page (\d+)/.exec(pos.label)?.[1] ?? 1);
+
+	function bigger() {
+		if (isPdf) prefs.setZoom(prefs.zoom * 1.15);
+		else prefs.setFontScale(prefs.fontScale + FONT_SCALE.step);
+	}
+	function smaller() {
+		if (isPdf) prefs.setZoom(prefs.zoom / 1.15);
+		else prefs.setFontScale(prefs.fontScale - FONT_SCALE.step);
+	}
+
+	function openToc(item: TocItem) {
+		engine?.goTo(item.id);
+		sheet = null;
+	}
+
+	function submitGoto(e: SubmitEvent) {
+		e.preventDefault();
+		const n = Number(gotoValue);
+		if (!Number.isFinite(n)) return;
+		if (isPdf) (engine as unknown as { goToPage(n: number): void }).goToPage(n);
+		else engine?.goToPercent(n);
+		sheet = null;
+	}
+
+	async function toggleFullscreen() {
+		try {
+			if (document.fullscreenElement) await document.exitFullscreen();
+			else await root.requestFullscreen();
+		} catch {
+			/* refused by the browser: stay as we are */
+		}
+	}
+
+	function exit(e: MouseEvent) {
+		void sync.flush(true);
+		// Normal in-app navigation; keepalive above covers the case where it is slow.
+		void e;
+	}
+</script>
+
+<svelte:window onkeydown={onWindowKey} />
+<svelte:document onfullscreenchange={() => (fullscreen = !!document.fullscreenElement)} />
+
+<div class="reader" data-theme={prefs.theme} bind:this={root} style:--bg={THEMES[prefs.theme].bg} style:--fg={THEMES[prefs.theme].fg}>
+	<header class="bar top" class:hidden={!chrome}>
+		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library">←</a>
+		<h1 class="title" title={book.title}>{book.title}</h1>
+		<div class="tools">
+			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" title="Go to (g)">⌖</button>
+			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc'} title="Contents (t)">☰</button>
+			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} title="Display (s)">Aa</button>
+			{#if canFullscreen}
+				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" title="Full screen (f)">{fullscreen ? '⤡' : '⤢'}</button>
+			{/if}
+		</div>
+	</header>
+
+	<div class="stage" class:epub={!isPdf} bind:this={stage} data-testid="stage"></div>
+
+	{#if status === 'loading'}
+		<p class="overlay" aria-live="polite">Opening…</p>
+	{:else if status === 'error'}
+		<div class="overlay error" role="alert">
+			<p>{errorText}</p>
+			<p>
+				<a class="btn secondary" href="/api/books/{book.id}/file" data-sveltekit-reload>Open the original file</a>
+				<a class="btn secondary" href="/library">Back to library</a>
+			</p>
+		</div>
+	{/if}
+
+	{#if !isPdf && status === 'ready'}
+		<button class="edge prev" onclick={() => engine?.prev()} aria-label="Previous page" tabindex="-1">‹</button>
+		<button class="edge next" onclick={() => engine?.next()} aria-label="Next page" tabindex="-1">›</button>
+	{/if}
+
+	{#if otherDevice}
+		<div class="banner" role="status">
+			<span>You read further on another device ({Math.round(otherDevice.percent)}%).</span>
+			<button class="btn small" onclick={acceptOtherDevice}>Continue from there</button>
+			<button class="btn secondary small" onclick={stayHere}>Stay here</button>
+		</div>
+	{/if}
+
+	<footer class="bar bottom" class:hidden={!chrome}>
+		<span class="where" data-testid="where" data-locator={pos.locator} aria-live="off">{pos.label || ' '}</span>
+		<input
+			class="slider"
+			type="range"
+			min="0"
+			max="100"
+			step="0.1"
+			value={shownPercent}
+			disabled={status !== 'ready'}
+			aria-label="Reading position"
+			aria-valuetext="{Math.round(shownPercent)} percent"
+			oninput={(e) => {
+				scrubbing = true;
+				scrubValue = Number(e.currentTarget.value);
+			}}
+			onchange={(e) => {
+				engine?.goToPercent(Number(e.currentTarget.value));
+				scrubbing = false;
+			}}
+		/>
+		<span class="pct" data-testid="percent">{Math.round(shownPercent)}%</span>
+	</footer>
+
+	{#if sheet}
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+		<div class="scrim" onclick={() => (sheet = null)}></div>
+		<div class="sheet" role="dialog" aria-modal="true" aria-label={sheet === 'toc' ? 'Contents' : sheet === 'goto' ? 'Go to' : 'Display settings'}>
+			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close">✕</button>
+
+			{#if sheet === 'toc'}
+				<h2>Contents</h2>
+				{#if toc.length === 0}
+					<p class="muted">This book has no table of contents.</p>
+				{:else}
+					<ul class="toc">
+						{#each toc as item (item.id)}
+							<li style:padding-left="{item.depth * 1}rem">
+								<button class="toc-item" onclick={() => openToc(item)}>{item.label}</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			{:else if sheet === 'goto'}
+				<h2>Go to</h2>
+				<form class="goto" onsubmit={submitGoto}>
+					<label>
+						{isPdf ? `Page (1–${(engine as unknown as { pageCount: number })?.pageCount ?? ''})` : 'Percent through the book'}
+						<!-- svelte-ignore a11y_autofocus -->
+						<input type="number" bind:value={gotoValue} min={isPdf ? 1 : 0} max={isPdf ? undefined : 100} step="1" inputmode="numeric" autofocus />
+					</label>
+					<button class="btn">Go</button>
+				</form>
+			{:else}
+				<h2>Display</h2>
+				<div class="group" role="radiogroup" aria-label="Theme">
+					{#each Object.entries(THEMES) as [name, t] (name)}
+						<button
+							class="theme"
+							role="radio"
+							aria-checked={prefs.theme === name}
+							style:--sw-bg={t.bg}
+							style:--sw-fg={t.fg}
+							onclick={() => (prefs.theme = name as Theme)}>{t.label}</button
+						>
+					{/each}
+				</div>
+
+				{#if isPdf}
+					<div class="group row">
+						<span>Zoom</span>
+						<button class="btn secondary" onclick={smaller} aria-label="Zoom out" disabled={prefs.zoom <= ZOOM.min}>−</button>
+						<output>{Math.round(prefs.zoom * 100)}%</output>
+						<button class="btn secondary" onclick={bigger} aria-label="Zoom in" disabled={prefs.zoom >= ZOOM.max}>+</button>
+						<button class="btn secondary" onclick={() => prefs.setZoom(1)}>Fit width</button>
+					</div>
+				{:else}
+					<div class="group row">
+						<span>Text size</span>
+						<button class="btn secondary" onclick={smaller} aria-label="Smaller text" disabled={prefs.fontScale <= FONT_SCALE.min}>A−</button>
+						<output>{prefs.fontScale}%</output>
+						<button class="btn secondary" onclick={bigger} aria-label="Larger text" disabled={prefs.fontScale >= FONT_SCALE.max}>A+</button>
+						<button class="btn secondary" onclick={() => prefs.setFontScale(FONT_SCALE.default)}>Reset</button>
+					</div>
+				{/if}
+
+				<details class="keys">
+					<summary>Keyboard shortcuts</summary>
+					<dl>
+						<dt>← →</dt><dd>Previous / next {isPdf ? 'page' : 'page'}</dd>
+						{#if !isPdf}<dt>Space, Page Up/Down</dt><dd>Scroll by page</dd>{/if}
+						<dt>t</dt><dd>Contents</dd>
+						<dt>g</dt><dd>Go to {isPdf ? 'page' : 'percent'}</dd>
+						<dt>s</dt><dd>Display settings</dd>
+						<dt>+ / −</dt><dd>{isPdf ? 'Zoom' : 'Text size'}</dd>
+						<dt>f</dt><dd>Full screen</dd>
+						<dt>h</dt><dd>Hide / show toolbars</dd>
+					</dl>
+				</details>
+			{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+	.reader {
+		--bar-h: 48px;
+		--bar-bg: color-mix(in srgb, var(--bg) 92%, var(--fg));
+		--line: color-mix(in srgb, var(--fg) 18%, transparent);
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+		background: var(--bg);
+		color: var(--fg);
+		display: block;
+	}
+	.stage {
+		position: absolute;
+		inset: var(--bar-h) 0 var(--bar-h) 0;
+	}
+	.stage.epub {
+		inset: var(--bar-h) max(0px, calc((100% - 52rem) / 2)) var(--bar-h);
+		padding-inline: clamp(8px, 3vw, 24px);
+	}
+	.bar {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: var(--bar-h);
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-inline: 0.5rem;
+		background: var(--bar-bg);
+		z-index: 3;
+		transition: opacity 0.15s ease;
+	}
+	.bar.hidden {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.top {
+		top: 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.bottom {
+		bottom: 0;
+		border-top: 1px solid var(--line);
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.tools {
+		display: flex;
+		gap: 0.15rem;
+	}
+	.icon {
+		min-width: 44px;
+		min-height: 44px;
+		display: inline-grid;
+		place-items: center;
+		background: none;
+		border: 0;
+		border-radius: 8px;
+		color: inherit;
+		font: inherit;
+		font-size: 1.15rem;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.icon:hover,
+	.icon[aria-expanded='true'] {
+		background: var(--line);
+	}
+	.where {
+		font-size: 0.8rem;
+		min-width: 5.5rem;
+		max-width: 28vw;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		opacity: 0.8;
+	}
+	.pct {
+		font-size: 0.8rem;
+		width: 3ch;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.slider {
+		flex: 1;
+		min-width: 0;
+		accent-color: var(--accent, #8c2f39);
+		height: 44px;
+	}
+	.overlay {
+		position: absolute;
+		inset: var(--bar-h) 0;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		text-align: center;
+		gap: 0.5rem;
+		padding: 1rem;
+		z-index: 2;
+		background: var(--bg);
+	}
+	.overlay.error p {
+		margin: 0.25rem 0;
+	}
+	.edge {
+		position: absolute;
+		top: 50%;
+		translate: 0 -50%;
+		width: 44px;
+		height: 96px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-size: 2.2rem;
+		opacity: 0;
+		cursor: pointer;
+		z-index: 2;
+	}
+	.edge.prev {
+		left: 0;
+	}
+	.edge.next {
+		right: 0;
+	}
+	@media (hover: hover) {
+		.edge:hover {
+			opacity: 0.55;
+		}
+	}
+	@media (hover: none) {
+		.edge {
+			display: none; /* touch uses tap zones and swipes */
+		}
+	}
+	.banner {
+		position: absolute;
+		left: 50%;
+		translate: -50% 0;
+		bottom: calc(var(--bar-h) + 0.75rem);
+		max-width: calc(100% - 1.5rem);
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.75rem;
+		padding: 0.6rem 0.9rem;
+		background: var(--fg);
+		color: var(--bg);
+		border-radius: 10px;
+		box-shadow: 0 4px 18px rgb(0 0 0 / 0.3);
+		z-index: 4;
+		font-size: 0.9rem;
+	}
+	.banner :global(.btn) {
+		min-height: 36px;
+		padding: 0.2rem 0.8rem;
+	}
+	.scrim {
+		position: absolute;
+		inset: 0;
+		background: rgb(0 0 0 / 0.35);
+		z-index: 5;
+	}
+	.sheet {
+		position: absolute;
+		z-index: 6;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: min(24rem, 100%);
+		overflow: auto;
+		background: var(--bg);
+		color: var(--fg);
+		border-left: 1px solid var(--line);
+		padding: 1rem 1rem 2rem;
+		box-shadow: -6px 0 24px rgb(0 0 0 / 0.2);
+	}
+	@media (max-width: 600px) {
+		/* On a phone the sheet rises from the bottom like a native one. */
+		.sheet {
+			top: auto;
+			width: 100%;
+			max-height: 75%;
+			border-left: 0;
+			border-top: 1px solid var(--line);
+			border-radius: 14px 14px 0 0;
+			padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+		}
+	}
+	.close {
+		position: absolute;
+		top: 0.4rem;
+		right: 0.4rem;
+	}
+	h2 {
+		margin: 0.2rem 0 0.8rem;
+		font-size: 1.1rem;
+	}
+	.toc {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.toc-item {
+		display: block;
+		width: 100%;
+		text-align: left;
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		padding: 0.6rem 0.5rem;
+		min-height: 44px;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.toc-item:hover {
+		background: var(--line);
+	}
+	.goto {
+		display: grid;
+		gap: 0.75rem;
+	}
+	.goto label {
+		display: grid;
+		gap: 0.3rem;
+	}
+	.group {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-bottom: 1rem;
+		align-items: center;
+	}
+	.group.row output {
+		min-width: 4ch;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.theme {
+		flex: 1;
+		min-height: 48px;
+		border: 2px solid var(--line);
+		border-radius: 10px;
+		background: var(--sw-bg);
+		color: var(--sw-fg);
+		font: inherit;
+		cursor: pointer;
+	}
+	.theme[aria-checked='true'] {
+		border-color: var(--accent, #8c2f39);
+		outline: 2px solid var(--accent, #8c2f39);
+		outline-offset: 1px;
+	}
+	.keys {
+		margin-top: 1rem;
+		font-size: 0.9rem;
+	}
+	.keys dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.3rem 1rem;
+		margin: 0.6rem 0 0;
+	}
+	.keys dt {
+		font-family: monospace;
+		opacity: 0.85;
+	}
+	.keys dd {
+		margin: 0;
+	}
+	.reader :global(.btn) {
+		color: inherit;
+	}
+	button:focus-visible,
+	a:focus-visible,
+	input:focus-visible {
+		outline: 2px solid var(--accent, #8c2f39);
+		outline-offset: 2px;
+	}
+</style>

@@ -214,6 +214,10 @@ class ProgressIn(BaseModel):
     # An EPUB CFI or a PDF position; opaque to the server.
     locator: Annotated[str, Field(min_length=1, max_length=2000)]
     percent: Annotated[float, Field(ge=0, le=100)]
+    # The `updated_at` this device last saw. The save only applies if nobody has written since,
+    # so a stale device (an idle tab, an offline phone) can't overwrite a further position.
+    # Null means "I have never saved this book".
+    base: datetime | None = None
 
 
 class ProgressOut(BaseModel):
@@ -222,20 +226,25 @@ class ProgressOut(BaseModel):
     updated_at: datetime | None
 
 
-@router.get("/{book_id}/progress")
-async def get_progress(book_id: uuid.UUID, db: DB, user: CurrentUser) -> ProgressOut:
-    await _accessible(db, user, book_id)
-    row = await db.get(ReadingProgress, (user.id, book_id))
+def _progress_out(row: ReadingProgress | None) -> ProgressOut:
     if row is None:
         return ProgressOut(locator=None, percent=0, updated_at=None)
     return ProgressOut(locator=row.locator, percent=row.percent, updated_at=row.updated_at)
 
 
-@router.put("/{book_id}/progress")
+@router.get("/{book_id}/progress")
+async def get_progress(book_id: uuid.UUID, db: DB, user: CurrentUser) -> ProgressOut:
+    await _accessible(db, user, book_id)
+    return _progress_out(await db.get(ReadingProgress, (user.id, book_id)))
+
+
+@router.put("/{book_id}/progress", responses={409: {"description": "Saved elsewhere since `base`"}})
 async def put_progress(
     book_id: uuid.UUID, body: ProgressIn, db: DB, user: CurrentUser
 ) -> ProgressOut:
-    """Last write wins. One atomic upsert, so two devices saving at once cannot error out."""
+    """Save the reading position (compare-and-set on `base`, one atomic statement).
+
+    409 carries the current position so the client can offer it instead of overwriting it."""
     await _accessible(db, user, book_id)
     stmt = pg_insert(ReadingProgress).values(
         user_id=user.id, book_id=book_id, locator=body.locator, percent=body.percent
@@ -247,7 +256,19 @@ async def put_progress(
             "percent": stmt.excluded.percent,
             "updated_at": func.now(),
         },
-    ).returning(ReadingProgress.locator, ReadingProgress.percent, ReadingProgress.updated_at)
-    row = (await db.execute(stmt)).one()
+        where=ReadingProgress.updated_at == body.base,
+    ).returning(ReadingProgress)
+    row = (await db.execute(stmt)).scalars().first()
+    if row is None:
+        current = await db.get(ReadingProgress, (user.id, book_id), populate_existing=True)
+        await db.commit()
+        raise HTTPException(
+            409,
+            detail={
+                "code": "progress_conflict",
+                "current": _progress_out(current).model_dump(mode="json"),
+            },
+        )
+    out = _progress_out(row)
     await db.commit()
-    return ProgressOut(locator=row.locator, percent=row.percent, updated_at=row.updated_at)
+    return out

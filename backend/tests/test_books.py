@@ -360,14 +360,48 @@ async def test_progress_roundtrip_and_library_percent(alice) -> None:
 
     r = await alice.put(url, json={"locator": "p3@0.5", "percent": 50})
     assert r.status_code == 200 and r.json()["locator"] == "p3@0.5"
+    saved = r.json()
     assert (await alice.get(url)).json()["percent"] == 50
 
-    # last write wins, and it is an update of the same row
-    await alice.put(url, json={"locator": "p4@0", "percent": 60})
+    r = await alice.put(url, json={"locator": "p4@0", "percent": 60, "base": saved["updated_at"]})
+    assert r.status_code == 200, r.text
     got = (await alice.get(url)).json()
     assert (got["locator"], got["percent"]) == ("p4@0", 60)
+    assert got["updated_at"] > saved["updated_at"]
     listed = (await alice.get("/api/books")).json()["items"][0]
     assert listed["progress_percent"] == 60
+
+
+async def test_progress_save_is_refused_if_another_device_saved_since(alice) -> None:
+    """A stale device must not overwrite a further position; it is told what is there instead."""
+    book = (await upload(alice, make_text_pdf("pg6", pages=5))).json()
+    url = f"/api/books/{book['id']}/progress"
+    first = (await alice.put(url, json={"locator": "p1@0", "percent": 0})).json()
+
+    # device A (knows `first`) and device B (also knows `first`) both read on
+    a = await alice.put(url, json={"locator": "p4@0", "percent": 60, "base": first["updated_at"]})
+    assert a.status_code == 200
+    b = await alice.put(url, json={"locator": "p2@0", "percent": 20, "base": first["updated_at"]})
+    assert b.status_code == 409
+    detail = b.json()["detail"]
+    assert detail["code"] == "progress_conflict"
+    assert detail["current"]["locator"] == "p4@0" and detail["current"]["percent"] == 60
+    assert (await alice.get(url)).json()["locator"] == "p4@0"  # not overwritten
+
+    # having seen the current value, B may now save
+    ok = await alice.put(
+        url, json={"locator": "p2@0", "percent": 20, "base": detail["current"]["updated_at"]}
+    )
+    assert ok.status_code == 200 and (await alice.get(url)).json()["locator"] == "p2@0"
+
+
+async def test_progress_first_save_needs_no_base_but_a_second_blind_save_conflicts(alice) -> None:
+    book = (await upload(alice, make_text_pdf("pg7"))).json()
+    url = f"/api/books/{book['id']}/progress"
+    assert (await alice.put(url, json={"locator": "p1@0", "percent": 1})).status_code == 200
+    # a device that never saw the first save (base null) is refused rather than clobbering it
+    r = await alice.put(url, json={"locator": "p1@0.9", "percent": 2})
+    assert r.status_code == 409 and r.json()["detail"]["current"]["percent"] == 1
 
 
 async def test_progress_rejects_bad_input(alice) -> None:
@@ -379,6 +413,7 @@ async def test_progress_rejects_bad_input(alice) -> None:
         {"locator": "x", "percent": 101},
         {"locator": "x" * 2001, "percent": 1},
         {"percent": 1},
+        {"locator": "x", "percent": 1, "base": "not-a-date"},
     ):
         assert (await alice.put(url, json=body)).status_code == 422, body
 

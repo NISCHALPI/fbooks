@@ -1,0 +1,53 @@
+.pdf-scroller {
+	position: absolute;
+	inset: 0;
+	overflow: auto;
+	/* Pinch is handled in script; the browser keeps ordinary panning. */
+	touch-action: pan-x pan-y;
+	overscroll-behavior: contain;
+	outline: none;
+	background: var(--pdf-bg, #e9e9ec);
+}
+.pdf-pages {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: max-content;
+	min-width: 100%;
+	padding: 12px 0;
+	gap: 10px;
+	transform-origin: 0 0;
+}
+.pdf-page {
+	position: relative;
+	flex: none;
+	background: #fff;
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+	--user-unit: 1;
+}
+.pdf-page canvas {
+	display: block;
+	/* A stale canvas stays correctly sized while a new zoom level is still rendering. */
+	width: 100%;
+	height: 100%;
+}
+.pdf-page .textLayer {
+	position: absolute;
+	inset: 0;
+}
+.pdf-scroller[data-theme='dark'] {
+	--pdf-bg: #0e0e11;
+}
+.pdf-scroller[data-theme='dark'] .pdf-page {
+	background: #222;
+	box-shadow: none;
+}
+.pdf-scroller[data-theme='dark'] .pdf-page canvas {
+	filter: invert(0.88) hue-rotate(180deg);
+}
+.pdf-scroller[data-theme='sepia'] {
+	--pdf-bg: #d8cdb4;
+}
+.pdf-scroller[data-theme='sepia'] .pdf-page canvas {
+	filter: sepia(0.35) brightness(0.97);
+}

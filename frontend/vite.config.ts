@@ -22,9 +22,10 @@ export default defineConfig({
 				directives: {
 					'default-src': ['self'],
 					'script-src': ['self', 'wasm-unsafe-eval'],
-					'style-src': ['self', 'unsafe-inline'],
+					// blob: because epub.js rewrites a book's own stylesheets and fonts into blob URLs.
+					'style-src': ['self', 'unsafe-inline', 'blob:'],
 					'img-src': ['self', 'data:', 'blob:'],
-					'font-src': ['self', 'data:'],
+					'font-src': ['self', 'data:', 'blob:'],
 					'connect-src': ['self'],
 					'worker-src': ['self', 'blob:'],
 					'frame-src': ['self', 'blob:'],
@@ -35,8 +36,7 @@ export default defineConfig({
 			}
 		})
 	],
-	server: {
-		// The browser talks to one origin (the Vite server); /api goes to FastAPI.
-		proxy: { '/api': 'http://localhost:8000' }
-	}
+	// The browser talks to one origin (the Vite server); /api goes to FastAPI.
+	server: { proxy: { '/api': 'http://localhost:8000' } },
+	preview: { proxy: { '/api': 'http://localhost:8000' } }
 });
