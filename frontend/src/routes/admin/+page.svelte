@@ -2,11 +2,17 @@
 	import { page } from '$app/state';
 	import Invites from '#lib/components/admin/Invites.svelte';
 	import Members from '#lib/components/admin/Members.svelte';
+	import Reports from '#lib/components/admin/Reports.svelte';
+	import Review from '#lib/components/admin/Review.svelte';
+	import Tags from '#lib/components/admin/Tags.svelte';
 	import { session } from '#lib/session.svelte.js';
 
 	const tabs = [
 		{ id: 'invites', label: 'Invites', view: Invites },
-		{ id: 'members', label: 'Members', view: Members }
+		{ id: 'members', label: 'Members', view: Members },
+		{ id: 'review', label: 'Review', view: Review },
+		{ id: 'reports', label: 'Reports', view: Reports },
+		{ id: 'tags', label: 'Tags', view: Tags }
 	];
 	const tab = $derived(tabs.find((t) => t.id === page.url.searchParams.get('tab')) ?? tabs[0]);
 </script>

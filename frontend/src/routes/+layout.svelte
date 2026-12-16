@@ -39,6 +39,7 @@
 		{#if session.user}
 			<nav aria-label="Main">
 				<a href="/library" aria-current={page.url.pathname.startsWith('/library') ? 'page' : undefined}>Library</a>
+				<a href="/catalog" aria-current={page.url.pathname.startsWith('/catalog') ? 'page' : undefined}>Catalog</a>
 				<a href="/upload" aria-current={page.url.pathname.startsWith('/upload') ? 'page' : undefined}>Upload</a>
 				<a href="/stats" aria-current={page.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
 				{#if session.user.role === 'admin'}

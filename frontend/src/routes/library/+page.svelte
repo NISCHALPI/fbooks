@@ -2,6 +2,9 @@
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/errors.js';
+	import { page } from '$app/state';
+	import TagTree from '#lib/components/TagTree.svelte';
+	import { fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
 
 	type Book = components['schemas']['BookOut'];
@@ -11,13 +14,26 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
+	let tags = $state.raw<Tag[] | null>(null);
+	const selected = $derived(tags ? fromParams(tags, page.url.searchParams) : []);
+	let request = 0;
+	let treeOpen = $state(false);
+	$effect(() => {
+		// Opens for a filtered link, and stays open when the last filter is removed.
+		if (selected.length) treeOpen = true;
+	});
 
 	async function load(more = false) {
+		const mine = ++request;
 		loading = true;
 		failed = false;
-		const { data } = await api.GET('/api/books', {
-			params: { query: { limit: PAGE, offset: more ? books.length : 0 } }
-		});
+		const res = await api
+			.GET('/api/books', {
+				params: { query: { limit: PAGE, offset: more ? books.length : 0, tag: selected } }
+			})
+			.catch(() => null);
+		if (mine !== request) return;
+		const data = res?.data;
 		if (data) {
 			books = more ? [...books, ...data.items] : data.items;
 			total = data.total;
@@ -27,7 +43,17 @@
 		loading = false;
 	}
 
-	onMount(() => load());
+	onMount(() => {
+		loadTags('personal')
+			.then((t) => (tags = t))
+			.catch(() => (tags = []));
+	});
+
+	$effect(() => {
+		if (!tags) return;
+		void selected;
+		void load();
+	});
 </script>
 
 <svelte:head><title>Library · fbooks</title></svelte:head>
@@ -38,10 +64,20 @@
 	<a class="btn" href="/upload">Upload books</a>
 </div>
 
+{#if tags?.length}
+	<details class="filter" bind:open={treeOpen}>
+		<summary>Filter by my tags</summary>
+		<TagTree {tags} {selected} base="/library" />
+		<p><a href="/library/tags">Manage my tags</a></p>
+	</details>
+{/if}
+
 {#if failed}
 	<p class="alert" role="alert">
 		Couldn't load your library. <button class="link" onclick={() => load()}>Try again</button>
 	</p>
+{:else if !loading && books.length === 0 && selected.length}
+	<p class="muted">No books in your library have all of these tags.</p>
 {:else if !loading && books.length === 0}
 	<div class="card empty">
 		<h2>Nothing here yet</h2>
@@ -74,6 +110,7 @@
 						{#if b.progress_percent}{Math.round(b.progress_percent)}% read{/if}
 					</span>
 				</a>
+				<a class="details" href="/book/{b.id}">Details</a>
 			</li>
 		{/each}
 	</ul>
@@ -171,6 +208,20 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.filter {
+		max-width: 20rem;
+		margin-bottom: 1.25rem;
+	}
+	.filter summary {
+		min-height: 36px;
+		cursor: pointer;
+	}
+	.details {
+		display: inline-flex;
+		align-items: center;
+		min-height: 36px;
+		font-size: 0.85rem;
 	}
 	.more {
 		text-align: center;
