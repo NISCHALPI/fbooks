@@ -86,7 +86,9 @@
 			.catch(() => null);
 		if (mine !== request) return; // a newer search has started
 		if (res?.data) {
-			items = more ? [...items, ...res.data.items] : res.data.items;
+			// The order can shift between pages (a book was just added), so skip any already shown.
+			const seen = new Set(items.map((i) => i.book.id));
+			items = more ? [...items, ...res.data.items.filter((i) => !seen.has(i.book.id))] : res.data.items;
 			total = res.data.total;
 		} else failed = true;
 		loading = false;
