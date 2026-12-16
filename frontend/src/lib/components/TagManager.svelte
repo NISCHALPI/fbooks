@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Select from '#lib/ui/Select.svelte';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
@@ -9,6 +10,8 @@
 
 	let tags = $state.raw<Tag[]>([]);
 	let error = $state('');
+	// Where the last error belongs: the page, the new-tag form, or the tag being edited.
+	let errorAt = $state<'top' | 'create' | 'edit'>('top');
 	let busy = $state(false);
 	let name = $state('');
 	let parent = $state('');
@@ -43,9 +46,13 @@
 		refresh().catch(() => (error = 'Couldn’t load tags.'));
 	});
 
-	async function run(call: () => Promise<{ error?: unknown; response: Response }>) {
+	async function run(
+		call: () => Promise<{ error?: unknown; response: Response }>,
+		at: 'top' | 'create' | 'edit' = 'top'
+	) {
 		busy = true;
 		error = '';
+		errorAt = at;
 		try {
 			const res = await call();
 			if (!res.response.ok) {
@@ -66,7 +73,7 @@
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
 		const body = { scope, name: name.trim(), parent_id: parent || null };
-		if (await run(() => api.POST('/api/tags', { body }))) name = '';
+		if (await run(() => api.POST('/api/tags', { body }), 'create')) name = '';
 	}
 
 	function edit(t: Tag) {
@@ -86,7 +93,7 @@
 				.filter(Boolean)
 		};
 		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.PATCH('/api/tags/{tag_id}', { params, body }))) editing = null;
+		if (await run(() => api.PATCH('/api/tags/{tag_id}', { params, body }), 'edit')) editing = null;
 	}
 
 	async function merge(t: Tag) {
@@ -125,12 +132,24 @@
 	}
 </script>
 
-{#if error}<p class="alert" role="alert">{error}</p>{/if}
+{#if error && errorAt === 'top'}<p class="alert" role="alert">{error}</p>{/if}
 
 <form class="new" onsubmit={create}>
-	<input bind:value={name} placeholder="New tag" aria-label="New tag name" required maxlength="100" />
+	<input
+		bind:value={name}
+		oninput={() => errorAt === 'create' && (error = '')}
+		placeholder="New tag"
+		aria-label="New tag name"
+		required
+		maxlength="100"
+		aria-invalid={error && errorAt === 'create' ? 'true' : undefined}
+		aria-describedby={error && errorAt === 'create' ? 'new-tag-error' : undefined}
+	/>
 	<Select bind:value={parent} options={places()} label="New tag goes under" />
-	<button class="btn" disabled={busy}>Add tag</button>
+	<button class="btn" aria-busy={busy}>Add tag</button>
+	{#if error && errorAt === 'create'}
+		<p class="field-error w-full" id="new-tag-error" role="alert"><CircleAlert size={14} /> {error}</p>
+	{/if}
 </form>
 
 <ul>
@@ -138,7 +157,8 @@
 		<li style="margin-left:{depth}rem" data-testid="tag-row">
 			{#if editing === t.id}
 				<form class="card edit" onsubmit={(e) => save(e, t)}>
-					<label>Name <input bind:value={form.name} required maxlength="100" /></label>
+					<label>Name <input bind:value={form.name} required maxlength="100" aria-invalid={error && errorAt === 'edit' ? 'true' : undefined} /></label>
+					{#if error && errorAt === 'edit'}<p class="field-error" role="alert"><CircleAlert size={14} /> {error}</p>{/if}
 					<div class="field">
 						<span>Inside</span>
 						<Select bind:value={form.parent} options={places(t.id)} label="Inside" full />

@@ -75,17 +75,20 @@
 	<h2>New invite</h2>
 	<label>
 		Only for this email (optional)
-		<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" />
+		<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" aria-describedby="invite-email-help" />
+		<span class="help" id="invite-email-help">Leave empty and anyone with the link can join.</span>
 	</label>
 	<label>
 		How many people can use it
-		<input type="number" bind:value={uses} min="1" max="100" required />
+		<input type="number" bind:value={uses} min="1" max="100" required aria-describedby="invite-uses-help" />
+		<span class="help" id="invite-uses-help">From 1 to 100.</span>
 	</label>
 	<label>
 		Expires after (days)
-		<input type="number" bind:value={expires} min="1" max="90" required />
+		<input type="number" bind:value={expires} min="1" max="90" required aria-describedby="invite-expires-help" />
+		<span class="help" id="invite-expires-help">At most 90 days.</span>
 	</label>
-	<div><button class="btn" disabled={busy}>Create invite link</button></div>
+	<div><button class="btn" aria-busy={busy}>Create invite link</button></div>
 </form>
 
 {#if link}
