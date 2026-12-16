@@ -56,16 +56,17 @@
 		gap: 0.5rem;
 		min-height: 36px;
 		padding: 0.2rem 0.5rem;
-		border-radius: var(--radius);
+		border-radius: 8px;
 		color: var(--ink);
+		font-size: 0.925rem;
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
 	nav a:hover {
-		background: var(--surface);
+		background: var(--sunken);
 	}
 	nav a.on {
-		background: var(--surface);
+		background: var(--accent-soft);
 		color: var(--accent);
 		font-weight: 600;
 	}
@@ -80,10 +81,12 @@
 		margin-bottom: 0.6rem;
 	}
 	.chip {
-		padding: 0.25rem 0.6rem;
-		border: 1px solid var(--accent);
+		padding: 0.25rem 0.7rem;
+		border: 1px solid transparent;
 		border-radius: 999px;
+		background: var(--accent-soft);
 		color: var(--accent);
+		font-weight: 500;
 		text-decoration: none;
 		font-size: 0.85rem;
 	}

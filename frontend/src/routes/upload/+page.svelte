@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { formatBytes } from '#lib/errors.js';
-	import { UploadQueue } from '#lib/upload.svelte.js';
-
-	const queue = new UploadQueue();
+	import { uploads as queue } from '#lib/upload.svelte.js';
+	import FileUp from '@lucide/svelte/icons/file-up';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
 	let dragging = $state(false);
 	let input: HTMLInputElement;
 
@@ -22,6 +24,7 @@
 
 <svelte:head><title>Upload · fbooks</title></svelte:head>
 
+<div class="mx-auto max-w-2xl">
 <h1>Upload books</h1>
 <p class="muted">PDF and EPUB. Uploads are private to you until you choose to share one.</p>
 
@@ -36,7 +39,9 @@
 	ondragleave={() => (dragging = false)}
 	ondrop={onDrop}
 >
-	<p><strong>Drag files here</strong> or</p>
+	<div class="drop-icon"><FileUp size={28} strokeWidth={1.6} /></div>
+	<p class="font-medium text-ink">Drag files here</p>
+	<p class="muted mb-2 text-sm">or</p>
 	<button class="btn" onclick={() => input.click()}>Choose files</button>
 	<input
 		bind:this={input}
@@ -53,7 +58,10 @@
 {#if queue.items.length}
 	<ul class="list" aria-live="polite">
 		{#each queue.items as item (item)}
-			<li class="card row" data-status={item.status}>
+			<li class="row" data-status={item.status}>
+				<span class="file-icon" aria-hidden="true">
+					{#if item.status === 'done'}<Check size={18} strokeWidth={2.5} />{:else if item.status === 'error'}<X size={18} strokeWidth={2.5} />{:else}<FileText size={18} />{/if}
+				</span>
 				<div class="info">
 					<span class="name">{item.file.name}</span>
 					<span class="muted small">{formatBytes(item.file.size)}</span>
@@ -84,62 +92,116 @@
 		{#if anyFinished}<button class="btn secondary" onclick={() => queue.clearFinished()}>Clear finished</button>{/if}
 	</div>
 {/if}
+</div>
 
 <style>
 	.drop {
 		display: grid;
 		justify-items: center;
-		gap: 0.5rem;
-		padding: 2.5rem 1rem;
-		margin: 1.25rem 0;
-		border: 2px dashed var(--border);
-		border-radius: var(--radius);
+		padding: 2.75rem 1rem;
+		margin: 1.5rem 0;
+		border: 1.5px dashed var(--border-strong);
+		border-radius: 16px;
 		background: var(--surface);
 		text-align: center;
+		transition:
+			border-color 0.15s,
+			background-color 0.15s;
 	}
 	.drop.dragging {
 		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+		background: var(--accent-soft);
 	}
 	.drop p {
 		margin: 0;
+	}
+	.drop-icon {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 56px;
+		margin-bottom: 0.9rem;
+		border-radius: 14px;
+		background: var(--accent-soft);
+		color: var(--accent);
 	}
 	.list {
 		list-style: none;
 		padding: 0;
 		margin: 0 0 1rem;
-		display: grid;
-		gap: 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface);
+		overflow: hidden;
 	}
 	.row {
 		display: flex;
-		gap: 1rem;
+		gap: 0.75rem 1rem;
 		align-items: center;
-		justify-content: space-between;
 		flex-wrap: wrap;
 		padding: 0.75rem 1rem;
 	}
+	.row + .row {
+		border-top: 1px solid var(--border);
+	}
+	.file-icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+		background: var(--sunken);
+		color: var(--muted);
+	}
+	[data-status='done'] .file-icon {
+		background: color-mix(in srgb, var(--ok) 14%, transparent);
+		color: var(--ok);
+	}
+	[data-status='error'] .file-icon {
+		background: color-mix(in srgb, var(--danger) 12%, transparent);
+		color: var(--danger);
+	}
 	.info {
 		display: grid;
+		flex: 1;
 		min-width: 0;
 	}
 	.name {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		max-width: 38ch;
+		font-weight: 500;
 	}
 	.state {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+		font-size: 0.9rem;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 	}
 	progress {
-		width: 9rem;
-		accent-color: var(--accent);
+		width: 8rem;
+		height: 6px;
+		appearance: none;
+		border: 0;
+		border-radius: 999px;
+		background: var(--sunken);
+		overflow: hidden;
+	}
+	progress::-webkit-progress-bar {
+		background: var(--sunken);
+	}
+	progress::-webkit-progress-value {
+		background: var(--accent);
+		border-radius: 999px;
+		transition: width 0.2s;
+	}
+	progress::-moz-progress-bar {
+		background: var(--accent);
+		border-radius: 999px;
 	}
 	.ok {
 		color: var(--ok);
@@ -149,7 +211,7 @@
 		color: var(--danger);
 	}
 	.tiny {
-		min-height: 32px;
+		min-height: 30px;
 		padding: 0.15rem 0.7rem;
 		font-size: 0.85rem;
 	}
