@@ -37,6 +37,9 @@
 	"overrides": {
 		"openapi-typescript": {
 			"typescript": "$typescript"
+		},
+		"epubjs": {
+			"@xmldom/xmldom": "^0.9.12"
 		}
 	}
 }
