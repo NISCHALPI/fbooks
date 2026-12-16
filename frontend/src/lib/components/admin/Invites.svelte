@@ -24,6 +24,7 @@
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
+		if (busy) return; // Enter in a field still submits while the button shows its spinner
 		busy = true;
 		error = '';
 		link = '';

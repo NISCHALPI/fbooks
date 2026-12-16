@@ -72,6 +72,7 @@
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
+		if (busy) return; // Enter in the field still submits while the button shows its spinner
 		const body = { scope, name: name.trim(), parent_id: parent || null };
 		if (await run(() => api.POST('/api/tags', { body }), 'create')) name = '';
 	}
@@ -84,6 +85,7 @@
 
 	async function save(e: SubmitEvent, t: Tag) {
 		e.preventDefault();
+		if (busy) return;
 		const body = {
 			name: form.name.trim(),
 			parent_id: form.parent || null,
