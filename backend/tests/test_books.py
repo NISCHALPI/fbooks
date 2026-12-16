@@ -10,7 +10,7 @@ from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models import User
 from app.storage import get_storage, tmp_dir
-from tests.conftest import join, upload
+from tests.conftest import join, make_client, upload
 from tests.samples import (
     make_epub,
     make_scanned_pdf,
@@ -346,3 +346,66 @@ async def test_cannot_delete_a_book_other_members_still_use(alice, bob) -> None:
     assert r.status_code == 409 and r.json()["detail"]["code"] == "in_use_by_others"
     assert (await bob.get(f"/api/books/{bid}/file")).status_code == 200  # bob keeps access
     assert (await bob.get("/api/books")).json()["total"] == 1
+
+
+# ---- reading progress -----------------------------------------------------------------
+
+
+async def test_progress_roundtrip_and_library_percent(alice) -> None:
+    book = (await upload(alice, make_text_pdf("pg1", pages=5))).json()
+    url = f"/api/books/{book['id']}/progress"
+
+    empty = (await alice.get(url)).json()
+    assert empty == {"locator": None, "percent": 0, "updated_at": None}
+
+    r = await alice.put(url, json={"locator": "p3@0.5", "percent": 50})
+    assert r.status_code == 200 and r.json()["locator"] == "p3@0.5"
+    assert (await alice.get(url)).json()["percent"] == 50
+
+    # last write wins, and it is an update of the same row
+    await alice.put(url, json={"locator": "p4@0", "percent": 60})
+    got = (await alice.get(url)).json()
+    assert (got["locator"], got["percent"]) == ("p4@0", 60)
+    listed = (await alice.get("/api/books")).json()["items"][0]
+    assert listed["progress_percent"] == 60
+
+
+async def test_progress_rejects_bad_input(alice) -> None:
+    book = (await upload(alice, make_text_pdf("pg2"))).json()
+    url = f"/api/books/{book['id']}/progress"
+    for body in (
+        {"locator": "", "percent": 1},
+        {"locator": "x", "percent": -1},
+        {"locator": "x", "percent": 101},
+        {"locator": "x" * 2001, "percent": 1},
+        {"percent": 1},
+    ):
+        assert (await alice.put(url, json=body)).status_code == 422, body
+
+
+async def test_progress_is_private_to_the_reader(alice, bob) -> None:
+    book = (await upload(alice, make_text_pdf("pg3"))).json()
+    url = f"/api/books/{book['id']}/progress"
+    await alice.put(url, json={"locator": "p1@0", "percent": 10})
+    # bob cannot read or write progress on a book he cannot access
+    assert (await bob.get(url)).status_code == 404
+    assert (await bob.put(url, json={"locator": "p9@0", "percent": 90})).status_code == 404
+    assert (await alice.get(url)).json()["percent"] == 10
+
+
+async def test_progress_needs_a_session_and_same_origin(alice) -> None:
+    book = (await upload(alice, make_text_pdf("pg4"))).json()
+    url = f"/api/books/{book['id']}/progress"
+    async with make_client() as anon:
+        assert (await anon.put(url, json={"locator": "x", "percent": 1})).status_code == 401
+    r = await alice.put(
+        url, json={"locator": "x", "percent": 1}, headers={"Origin": "https://evil.example"}
+    )
+    assert r.status_code == 403
+
+
+async def test_multi_page_samples_are_valid(alice) -> None:
+    pdf = (await upload(alice, make_text_pdf("pg5", pages=7))).json()
+    assert pdf["format"] == "pdf" and pdf["has_text_layer"] is True
+    epub = (await upload(alice, make_epub("pg5", chapters=4), "b.epub")).json()
+    assert epub["format"] == "epub" and epub["title"] == "Functional Analysis"

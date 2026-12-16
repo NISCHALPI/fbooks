@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser, require_user
@@ -207,3 +208,46 @@ async def book_cover(book_id: uuid.UUID, db: DB, user: CurrentUser) -> FileRespo
         media_type="image/webp",
         headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"},
     )
+
+
+class ProgressIn(BaseModel):
+    # An EPUB CFI or a PDF position; opaque to the server.
+    locator: Annotated[str, Field(min_length=1, max_length=2000)]
+    percent: Annotated[float, Field(ge=0, le=100)]
+
+
+class ProgressOut(BaseModel):
+    locator: str | None
+    percent: float
+    updated_at: datetime | None
+
+
+@router.get("/{book_id}/progress")
+async def get_progress(book_id: uuid.UUID, db: DB, user: CurrentUser) -> ProgressOut:
+    await _accessible(db, user, book_id)
+    row = await db.get(ReadingProgress, (user.id, book_id))
+    if row is None:
+        return ProgressOut(locator=None, percent=0, updated_at=None)
+    return ProgressOut(locator=row.locator, percent=row.percent, updated_at=row.updated_at)
+
+
+@router.put("/{book_id}/progress")
+async def put_progress(
+    book_id: uuid.UUID, body: ProgressIn, db: DB, user: CurrentUser
+) -> ProgressOut:
+    """Last write wins. One atomic upsert, so two devices saving at once cannot error out."""
+    await _accessible(db, user, book_id)
+    stmt = pg_insert(ReadingProgress).values(
+        user_id=user.id, book_id=book_id, locator=body.locator, percent=body.percent
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["user_id", "book_id"],
+        set_={
+            "locator": stmt.excluded.locator,
+            "percent": stmt.excluded.percent,
+            "updated_at": func.now(),
+        },
+    ).returning(ReadingProgress.locator, ReadingProgress.percent, ReadingProgress.updated_at)
+    row = (await db.execute(stmt)).one()
+    await db.commit()
+    return ProgressOut(locator=row.locator, percent=row.percent, updated_at=row.updated_at)
