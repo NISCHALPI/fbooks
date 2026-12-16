@@ -89,7 +89,8 @@ docker compose up -d --build
 ./backup.sh /mnt/disk/fbooks     # or wherever you like
 ```
 
-It's safe while the app is running. Each run writes a new database dump (kept 14 days; set
+The script runs `docker`, so it needs root or a user in the `docker` group, from cron too. It's safe
+while the app is running. Each run writes a new database dump (kept 14 days; set
 `KEEP_DAYS` to change that) and copies over any new book files. For a nightly backup, add this to
 `crontab -e`, with your own path:
 
@@ -128,7 +129,7 @@ under another name, and the script prints how to remove it once you're happy.
 | New tags per member | 300 an hour | `FBOOKS_RATE_LIMIT_NEW_TAGS` |
 | Sign-in attempts and invite checks, per IP | 120 per 10 minutes | `FBOOKS_RATE_LIMIT_PUBLIC` |
 
-`FBOOKS_*` variables are set under `api: environment:` in `deploy/docker-compose.yml`.
+Add any of the `FBOOKS_*` variables to `deploy/.env` and run `docker compose up -d` to apply it.
 
 Rate limits are counted in memory, which assumes the API runs as a single process (as the image
 does). They reset when it restarts.

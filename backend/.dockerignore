@@ -8,3 +8,4 @@ tests
 .ruff_cache
 data
 .data
+.e2e-data
