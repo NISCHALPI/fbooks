@@ -24,6 +24,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Tags from '@lucide/svelte/icons/tags';
 	import FileUp from '@lucide/svelte/icons/file-up';
+	import { portal } from '#lib/ui/portal.js';
 
 	type Book = components['schemas']['BookOut'];
 	type Sort = 'added' | 'recent' | 'title' | 'author' | 'progress';
@@ -377,7 +378,7 @@
 {/if}
 
 {#if dragDepth > 0}
-	<div class="dropzone" aria-hidden="true">
+	<div class="dropzone" aria-hidden="true" use:portal>
 		<div>
 			<FileUp size={36} strokeWidth={1.6} />
 			<p class="mt-3 font-serif text-xl font-semibold">Drop to add to your library</p>

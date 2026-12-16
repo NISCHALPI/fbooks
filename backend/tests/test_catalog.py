@@ -175,6 +175,19 @@ async def test_add_and_remove_a_catalog_book(admin, alice, bob, science):
     assert (await alice.delete(f"/api/books/{book}/library")).status_code == 409
 
 
+async def test_removing_and_adding_back_keeps_progress_and_bookmarks(admin, alice, bob, science):
+    # The library page removes without asking and offers Undo, which adds the book back.
+    book = await published(alice, admin, science)
+    await bob.post(f"/api/books/{book}/library")
+    await bob.put(f"/api/books/{book}/progress", json={"locator": "p2", "percent": 40})
+    mark = {"kind": "bookmark", "locator": "p2@0.100", "percent": 40, "label": "Page 2"}
+    assert (await bob.post(f"/api/books/{book}/annotations", json=mark)).status_code == 201
+    assert (await bob.delete(f"/api/books/{book}/library")).status_code == 204
+    assert (await bob.post(f"/api/books/{book}/library")).status_code == 204
+    assert (await bob.get(f"/api/books/{book}/progress")).json()["percent"] == 40
+    assert len((await bob.get(f"/api/books/{book}/annotations")).json()) == 1
+
+
 async def test_only_public_books_can_be_added(alice, bob):
     book = await new_book(alice)
     assert (await bob.post(f"/api/books/{book}/library")).status_code == 404

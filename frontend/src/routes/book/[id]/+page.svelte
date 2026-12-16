@@ -304,6 +304,11 @@
 {/if}
 
 <style>
+	/* Keeps the backdrop's z-index: -1 above the page background. Only on this page: on others the
+	   isolation would trap fixed overlays (the library's drop zone) under the top and tab bars. */
+	:global(.content:has(> .backdrop)) {
+		isolation: isolate;
+	}
 	.backdrop {
 		position: absolute;
 		z-index: -1;
