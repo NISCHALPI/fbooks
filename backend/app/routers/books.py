@@ -8,12 +8,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import get_settings
 from app.deps import DB, CurrentUser, require_user
-from app.models import Book, LibraryItem, ReadingProgress, User
+from app.models import Book, LibraryItem, LibraryItemTag, ReadingProgress, User
+from app.services import tags as tag_service
 from app.services.books import (
     IngestError,
     delete_book,
@@ -113,7 +114,20 @@ async def list_library(
     user: CurrentUser,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    tag: Annotated[list[uuid.UUID], Query(max_length=10)] = [],  # noqa: B006
 ) -> LibraryPage:
+    where = [LibraryItem.user_id == user.id]
+    if tag:
+        tree = await tag_service.load(db, user.id)
+        for t in tag:  # each selected tag must match, itself or through a tag below it
+            ids = tree.subtree(t) if t in tree.by_id else set()
+            where.append(
+                exists().where(
+                    LibraryItemTag.user_id == user.id,
+                    LibraryItemTag.book_id == LibraryItem.book_id,
+                    LibraryItemTag.tag_id.in_(ids),
+                )
+            )
     base = (
         select(Book, ReadingProgress.percent)
         .join(LibraryItem, LibraryItem.book_id == Book.id)
@@ -121,11 +135,9 @@ async def list_library(
             ReadingProgress,
             (ReadingProgress.book_id == Book.id) & (ReadingProgress.user_id == user.id),
         )
-        .where(LibraryItem.user_id == user.id)
+        .where(*where)
     )
-    total = await db.scalar(
-        select(func.count()).select_from(LibraryItem).where(LibraryItem.user_id == user.id)
-    )
+    total = await db.scalar(select(func.count()).select_from(LibraryItem).where(*where))
     rows = (
         await db.execute(
             base.order_by(LibraryItem.added_at.desc(), Book.id).limit(limit).offset(offset)

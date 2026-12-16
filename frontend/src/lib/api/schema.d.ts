@@ -1678,6 +1678,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                tag?: string[];
             };
             header?: never;
             path?: never;

@@ -175,3 +175,14 @@ async def test_a_root_personal_tag_in_use_can_be_deleted(alice):
 async def test_bad_names(admin, name):
     r = await admin.post("/api/tags", json={"scope": "catalog", "name": name})
     assert r.status_code == 422
+
+
+async def test_seed_loads_the_example_tree_once(admin):
+    from app.seed import seed
+
+    created = await seed()
+    assert created > 5
+    got = await tags(admin)
+    assert got["Physics"]["parent_id"] == got["Science"]["id"]
+    assert got["Machine learning"]["aliases"] == ["ML"]
+    assert await seed() == 0

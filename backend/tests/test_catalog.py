@@ -301,3 +301,27 @@ async def test_review_flags_a_file_that_was_taken_down_before(admin, alice, bob,
     await submit(bob, again, science)
     queue = (await admin.get("/api/admin/review")).json()
     assert [(i["owner_name"], i["matches_takedown"]) for i in queue] == [("bob", True)]
+
+
+async def test_library_filters_by_personal_tag_including_children(alice, bob):
+    async def personal(name: str, parent: str | None = None) -> str:
+        body = {"scope": "personal", "name": name, "parent_id": parent}
+        return (await alice.post("/api/tags", json=body)).json()["id"]
+
+    course = await personal("Course")
+    week = await personal("Week 1", course)
+    other = await personal("Other")
+    a = await new_book(alice, "a", "Tagged")
+    await new_book(alice, "b", "Untagged")
+    await alice.put(f"/api/books/{a}/personal-tags", json={"tag_ids": [week]})
+
+    async def library(c, *tags: str) -> list[str]:
+        r = await c.get("/api/books", params={"tag": list(tags)})
+        assert r.status_code == 200, r.text
+        assert r.json()["total"] == len(r.json()["items"])
+        return sorted(b["title"] for b in r.json()["items"])
+
+    assert await library(alice, course) == ["Tagged"]
+    assert await library(alice, course, other) == []
+    assert await library(alice) == ["Tagged", "Untagged"]
+    assert await library(bob, course) == []
