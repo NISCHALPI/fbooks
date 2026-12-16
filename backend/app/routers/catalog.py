@@ -10,7 +10,7 @@ so two people acting at once (an owner withdrawing while an admin approves) can'
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -218,6 +218,14 @@ class CatalogItem(BaseModel):
     book: BookOut
     owner_name: str
     in_library: bool
+    readers: int = 0  # members who have it in their library, the owner included
+
+
+class Shelf(BaseModel):
+    tag_id: uuid.UUID
+    name: str
+    total: int
+    items: list[CatalogItem]
 
 
 class CatalogPage(BaseModel):
@@ -230,16 +238,54 @@ def _like(q: str) -> str:
     return f"%{escaped}%"
 
 
+def _readers():
+    return (
+        select(func.count()).where(LibraryItem.book_id == Book.id).correlate(Book).scalar_subquery()
+    )
+
+
+async def _items(db, user, where, order, limit: int, offset: int = 0) -> list[CatalogItem]:
+    mine = exists().where(LibraryItem.user_id == user.id, LibraryItem.book_id == Book.id)
+    readers = _readers()
+    rows = (
+        await db.execute(
+            select(Book, User.name, mine, readers)
+            .join(User, User.id == Book.owner_id)
+            .where(*where)
+            .order_by(*order(readers), Book.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return [
+        CatalogItem(book=to_out(b, user), owner_name=n, in_library=m, readers=r)
+        for b, n, m, r in rows
+    ]
+
+
+CatalogSort = Literal["newest", "title", "author", "popular"]
+_ORDERS = {
+    "newest": lambda _: [Book.published_at.desc().nulls_last()],
+    "title": lambda _: [func.lower(Book.title)],
+    "author": lambda _: [func.lower(Book.author).nulls_last(), func.lower(Book.title)],
+    "popular": lambda r: [r.desc(), Book.published_at.desc().nulls_last()],
+}
+
+
 @router.get("/catalog")
 async def browse(
     db: DB,
     user: CurrentUser,
     q: Annotated[str, Query(max_length=200, pattern=r"^[^\x00]*$")] = "",
     tag: Annotated[list[uuid.UUID], Query(max_length=10)] = [],  # noqa: B006
+    sort: CatalogSort = "newest",
+    format: Literal["epub", "pdf"] | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 48,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> CatalogPage:
     where = [Book.visibility == "public"]
+    if format:
+        where.append(Book.format == format)
     if tag:
         tree = await tag_service.load(db, None)
         for t in tag:  # each selected tag must match, itself or through a tag below it
@@ -264,21 +310,64 @@ async def browse(
             )
         )
     total = await db.scalar(select(func.count()).select_from(Book).where(*where))
-    mine = exists().where(LibraryItem.user_id == user.id, LibraryItem.book_id == Book.id)
-    rows = (
-        await db.execute(
-            select(Book, User.name, mine)
-            .join(User, User.id == Book.owner_id)
-            .where(*where)
-            .order_by(Book.published_at.desc().nulls_last(), Book.id)
-            .limit(limit)
-            .offset(offset)
-        )
-    ).all()
     return CatalogPage(
-        items=[CatalogItem(book=to_out(b, user), owner_name=n, in_library=m) for b, n, m in rows],
-        total=total or 0,
+        items=await _items(db, user, where, _ORDERS[sort], limit, offset), total=total or 0
     )
+
+
+@router.get("/catalog/shelves")
+async def shelves(
+    db: DB,
+    user: CurrentUser,
+    count: Annotated[int, Query(ge=1, le=8)] = 4,
+    per_shelf: Annotated[int, Query(ge=1, le=24)] = 12,
+) -> list[Shelf]:
+    """The catalog tags with the most books, each with its newest books.
+
+    A tag counts the books tagged with it or anything below it. Once a tag is picked, the tags
+    above and below it are skipped, so the shelves don't repeat each other.
+    """
+    tree = await tag_service.load(db, None)
+    tagged: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for book_id, tag_id in (
+        await db.execute(
+            select(BookTag.book_id, BookTag.tag_id)
+            .join(Book, Book.id == BookTag.book_id)
+            .where(Book.visibility == "public")
+        )
+    ).all():
+        tagged.setdefault(tag_id, set()).add(book_id)
+    sizes = {
+        t: len(set().union(*(tagged.get(s, set()) for s in tree.subtree(t)))) for t in tree.by_id
+    }
+    picked: list[uuid.UUID] = []
+    taken: set[uuid.UUID] = set()
+    for t in sorted(sizes, key=lambda t: (-sizes[t], tree.by_id[t].name.lower())):
+        if sizes[t] < 2 or len(picked) == count:
+            break
+        if t in taken:
+            continue
+        picked.append(t)
+        taken |= tree.subtree(t)
+        parent = tree.by_id[t].parent_id
+        while parent is not None:
+            taken.add(parent)
+            parent = tree.by_id[parent].parent_id
+    out = []
+    for t in picked:
+        where = [
+            Book.visibility == "public",
+            exists().where(BookTag.book_id == Book.id, BookTag.tag_id.in_(tree.subtree(t))),
+        ]
+        out.append(
+            Shelf(
+                tag_id=t,
+                name=tree.by_id[t].name,
+                total=sizes[t],
+                items=await _items(db, user, where, _ORDERS["newest"], per_shelf),
+            )
+        )
+    return out
 
 
 # ---- moderation -----------------------------------------------------------------------
