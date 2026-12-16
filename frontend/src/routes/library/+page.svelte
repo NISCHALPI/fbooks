@@ -285,8 +285,7 @@
 					</span>
 				</a>
 				<div class="foot">
-					<span>{b.format.toUpperCase()}</span>
-					<span>{formatBytes(b.size_bytes)}</span>
+					<span title={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
 					{#if b.has_text_layer === false}<span>scanned</span>{/if}
 					<a class="details" href="/book/{b.id}">Details</a>
 				</div>
