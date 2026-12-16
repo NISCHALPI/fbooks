@@ -21,3 +21,6 @@ data/
 .data/
 .e2e-data/
 .fixtures/
+
+# Backups made by deploy/backup.sh
+deploy/backups/
