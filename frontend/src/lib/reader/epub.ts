@@ -1,4 +1,5 @@
 import ePub, { EpubCFI } from 'epubjs';
+import { excerpt, findMatches } from './match.js';
 import {
 	HIGHLIGHT_COLORS,
 	THEMES,
@@ -6,6 +7,7 @@ import {
 	type HighlightColor,
 	type ReaderEngine,
 	type ReaderSettings,
+	type SearchHit,
 	type TocItem
 } from './types.js';
 
@@ -14,6 +16,7 @@ import {
 const SWIPE_MIN_PX = 50;
 const TAP_MAX_MS = 450;
 const TAP_MAX_MOVE_PX = 10;
+const FLASH_MS = 4000;
 
 /**
  * EPUB content is untrusted HTML. epub.js renders it in an iframe; with
@@ -31,6 +34,7 @@ export class EpubEngine implements ReaderEngine {
 	private highlights = new Map<string, HighlightColor>();
 	private wanted: { locator: string; color: HighlightColor }[] = [];
 	private selectedIn: any = null;
+	private flashed: { cfi: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
 	constructor(
 		private el: HTMLElement,
@@ -169,6 +173,79 @@ export class EpubEngine implements ReaderEngine {
 		}
 	}
 
+	/**
+	 * epub.js has a search of its own, but it reports one match per text node and misses some near
+	 * the end of a chapter, so this walks each chapter's text itself.
+	 */
+	async *search(query: string, signal: AbortSignal): AsyncGenerator<SearchHit[]> {
+		const sections: any[] = [];
+		this.book.spine.each((s: any) => sections.push(s));
+		for (const section of sections) {
+			if (signal.aborted || this.destroyed) return;
+			let doc: Document;
+			try {
+				// A separate copy, so searching never touches the chapter that is on screen.
+				doc = await this.book.load(section.url);
+			} catch {
+				continue; // one unreadable chapter shouldn't end the search
+			}
+			if (signal.aborted || this.destroyed) return;
+			const root = doc.querySelector('body') ?? doc.documentElement;
+			const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			const nodes: { node: Text; start: number }[] = [];
+			let text = '';
+			while (walker.nextNode()) {
+				const node = walker.currentNode as Text;
+				if (node.parentElement?.closest('script, style')) continue;
+				nodes.push({ node, start: text.length });
+				text += node.data;
+			}
+			let n = 0;
+			const at = (offset: number) => {
+				if (nodes[n].start > offset) n = 0;
+				while (n + 1 < nodes.length && nodes[n + 1].start <= offset) n++;
+				return nodes[n];
+			};
+			const hits: SearchHit[] = [];
+			const label = this.labelFor(section.href);
+			for (const m of findMatches(text, query)) {
+				const range = doc.createRange();
+				const a = at(m.start);
+				range.setStart(a.node, m.start - a.start);
+				const b = at(m.end - 1);
+				range.setEnd(b.node, m.end - b.start);
+				hits.push({
+					locator: section.cfiFromRange(range),
+					label,
+					...excerpt(text, m.start, m.end)
+				});
+			}
+			yield hits;
+			await new Promise((r) => setTimeout(r, 0));
+		}
+	}
+
+	flash(hit: SearchHit) {
+		this.unflash();
+		try {
+			this.rendition.annotations.underline(hit.locator, {}, undefined, 'fb-search-hit', {
+				stroke: '#e11d48',
+				'stroke-opacity': '0.9',
+				'stroke-width': '2'
+			});
+		} catch {
+			return;
+		}
+		this.flashed = { cfi: hit.locator, timer: setTimeout(() => this.unflash(), FLASH_MS) };
+	}
+
+	private unflash() {
+		if (!this.flashed) return;
+		clearTimeout(this.flashed.timer);
+		if (!this.destroyed) this.rendition.annotations.remove(this.flashed.cfi, 'underline');
+		this.flashed = null;
+	}
+
 	isHere(locator: string): boolean {
 		const loc = this.current;
 		if (!loc?.start?.cfi || !loc?.end?.cfi) return false;
@@ -304,6 +381,7 @@ export class EpubEngine implements ReaderEngine {
 
 	destroy() {
 		this.destroyed = true;
+		if (this.flashed) clearTimeout(this.flashed.timer);
 		try {
 			this.rendition?.destroy();
 			this.book?.destroy();

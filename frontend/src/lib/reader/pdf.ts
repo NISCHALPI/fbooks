@@ -3,12 +3,14 @@ import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import './pdf.css';
+import { excerpt, findMatches } from './match.js';
 import {
 	ZOOM,
 	type EngineHost,
 	type HighlightColor,
 	type ReaderEngine,
 	type ReaderSettings,
+	type SearchHit,
 	type TocItem
 } from './types.js';
 
@@ -23,6 +25,13 @@ const PAGES_AHEAD = '150%'; // render this far beyond the viewport
 const KEEP_RENDERED = 4; // pages kept beyond the rendered window before freeing their canvases
 const MAX_CANVAS_PIXELS = 16_000_000;
 const MAX_PARALLEL_RENDERS = 2;
+const FLASH_MS = 4000;
+
+/** A page's text, with where each run of it is drawn (as a fraction of the page height). */
+interface PageText {
+	text: string;
+	runs: { start: number; y: number }[];
+}
 
 interface Slot {
 	i: number; // zero-based
@@ -60,6 +69,9 @@ export class PdfEngine implements ReaderEngine {
 	private dests = new Map<string, any>();
 	private zoomTimer: ReturnType<typeof setTimeout> | null = null;
 	private lastWidth = 0;
+	private texts = new Map<number, PageText>();
+	private flashed: { i: number; el: HTMLDivElement; timer: ReturnType<typeof setTimeout> } | null =
+		null;
 
 	constructor(
 		private el: HTMLElement,
@@ -289,6 +301,7 @@ export class PdfEngine implements ReaderEngine {
 			s.el.style.setProperty('--total-scale-factor', String(scale));
 			s.el.style.setProperty('--scale-factor', String(scale));
 			s.el.replaceChildren(canvas, text);
+			if (this.flashed?.i === s.i) s.el.append(this.flashed.el);
 			s.renderedKey = key;
 			void new pdfjs.TextLayer({
 				textContentSource: page.streamTextContent(),
@@ -341,6 +354,68 @@ export class PdfEngine implements ReaderEngine {
 	isHere(locator: string): boolean {
 		const m = LOCATOR.exec(locator);
 		return !!m && this.slots.length > 0 && Number(m[1]) === this.anchor().i + 1;
+	}
+
+	private async pageText(i: number): Promise<PageText> {
+		const cached = this.texts.get(i);
+		if (cached) return cached;
+		const page = await this.pdf.getPage(i + 1);
+		const viewport = page.getViewport({ scale: 1 });
+		const content = await page.getTextContent();
+		const out: PageText = { text: '', runs: [] };
+		for (const item of content.items) {
+			if (!('str' in item)) continue;
+			const [, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+			out.runs.push({ start: out.text.length, y: Math.min(1, Math.max(0, y / viewport.height)) });
+			out.text += item.str + (item.hasEOL ? '\n' : '');
+		}
+		// Not while it is being drawn: cleanup would pull resources out from under the render.
+		if (!this.slots[i].busy) page.cleanup();
+		this.texts.set(i, out);
+		return out;
+	}
+
+	async *search(query: string, signal: AbortSignal): AsyncGenerator<SearchHit[]> {
+		const n = this.slots.length;
+		for (let i = 0; i < n; i++) {
+			if (signal.aborted || this.destroyed) return;
+			let page: PageText;
+			try {
+				page = await this.pageText(i);
+			} catch {
+				continue; // one unreadable page shouldn't end the search
+			}
+			const hits: SearchHit[] = findMatches(page.text, query).map((m) => {
+				const run = page.runs.findLast((r) => r.start <= m.start);
+				const y = run?.y ?? 0;
+				return {
+					// A little above the match, so it doesn't land under the toolbar.
+					locator: `p${i + 1}@${Math.min(0.999, Math.max(0, y - 0.15)).toFixed(3)}`,
+					label: `Page ${i + 1}`,
+					...excerpt(page.text, m.start, m.end)
+				};
+			});
+			yield hits;
+		}
+	}
+
+	flash(hit: SearchHit) {
+		this.unflash();
+		const m = LOCATOR.exec(hit.locator);
+		const slot = m && this.slots[Number(m[1]) - 1];
+		if (!m || !slot) return;
+		const el = document.createElement('div');
+		el.className = 'pdf-flash';
+		el.style.top = `${Math.min(97, (Number(m[2]) + (Number(m[2]) > 0 ? 0.15 : 0.05)) * 100)}%`;
+		slot.el.append(el);
+		this.flashed = { i: slot.i, el, timer: setTimeout(() => this.unflash(), FLASH_MS) };
+	}
+
+	private unflash() {
+		if (!this.flashed) return;
+		clearTimeout(this.flashed.timer);
+		this.flashed.el.remove();
+		this.flashed = null;
 	}
 
 	// Highlighting is EPUB-only for now.
@@ -493,6 +568,7 @@ export class PdfEngine implements ReaderEngine {
 	destroy() {
 		this.destroyed = true;
 		if (this.zoomTimer) clearTimeout(this.zoomTimer);
+		this.unflash();
 		this.io?.disconnect();
 		this.ro?.disconnect();
 		for (const s of this.slots) s.task?.cancel();

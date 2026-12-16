@@ -37,6 +37,15 @@ export interface TextSelection extends Position {
 	quote: string;
 }
 
+export interface SearchHit {
+	/** Where to jump to show this match. */
+	locator: string;
+	label: string;
+	before: string;
+	match: string;
+	after: string;
+}
+
 /** What an engine needs from the shell around it. */
 export interface EngineHost {
 	position(p: Position): void;
@@ -58,6 +67,10 @@ export interface ReaderEngine {
 	isHere(locator: string): boolean;
 	setHighlights(list: { locator: string; color: HighlightColor }[]): void;
 	clearSelection(): void;
+	/** Matches in reading order, in batches as they are found. */
+	search(query: string, signal: AbortSignal): AsyncGenerator<SearchHit[]>;
+	/** Briefly point out a search result, after jumping to it. */
+	flash(hit: SearchHit): void;
 	next(): void;
 	prev(): void;
 	goToPercent(percent: number): void;

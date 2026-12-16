@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
 	import MarksList from '#lib/components/MarksList.svelte';
+	import SearchPanel from '#lib/components/SearchPanel.svelte';
 	import { Annotations } from '#lib/reader/annotations.svelte.js';
+	import { BookSearch } from '#lib/reader/search.svelte.js';
 	import { ProgressSync, decideStart, type OtherDevice } from '#lib/reader/progress.js';
 	import { ReaderPrefs } from '#lib/reader/settings.svelte.js';
 	import {
@@ -13,6 +15,7 @@
 		type HighlightColor,
 		type Position,
 		type ReaderEngine,
+		type SearchHit,
 		type TextSelection,
 		type Theme,
 		type TocItem
@@ -28,6 +31,7 @@
 	const sync = new ProgressSync(book.id);
 	// svelte-ignore state_referenced_locally
 	const marks = new Annotations(book.id);
+	const search = new BookSearch();
 
 	let root: HTMLDivElement;
 	let stage: HTMLDivElement;
@@ -37,7 +41,7 @@
 	let errorText = $state('');
 	let toc = $state<TocItem[]>([]);
 	let pos = $state<Position>({ locator: '', percent: 0, label: '' });
-	let sheet = $state<null | 'toc' | 'marks' | 'settings' | 'goto'>(null);
+	let sheet = $state<null | 'toc' | 'marks' | 'search' | 'settings' | 'goto'>(null);
 	let selection = $state.raw<TextSelection | null>(null);
 	// Set while the reader is looking at a bookmark or search result: where they were before they
 	// jumped. Their place is not saved until they either go back or choose to read from here.
@@ -97,6 +101,7 @@
 
 	onDestroy(() => {
 		sync.destroy();
+		search.cancel();
 		engine?.destroy();
 		engine = null;
 	});
@@ -139,11 +144,16 @@
 	}
 
 	/** Go and look at another place without giving up the saved reading position. */
-	function jump(locator: string) {
+	async function jump(locator: string) {
 		if (!engine) return;
 		if (!peek) peek = { ...pos };
 		sheet = null;
-		void engine.goToLocator(locator);
+		await engine.goToLocator(locator);
+	}
+
+	async function jumpToHit(hit: SearchHit) {
+		await jump(hit.locator);
+		engine?.flash(hit);
 	}
 
 	async function backFromPeek() {
@@ -237,7 +247,7 @@
 		}
 		if (sheet) {
 			// A sheet is open: only the toggles below apply, not page turns.
-			if (!['t', 's', 'g', 'm'].includes(e.key.toLowerCase())) return false;
+			if (!['t', 's', 'g', 'm', '/'].includes(e.key.toLowerCase())) return false;
 		}
 		switch (e.key) {
 			case 'ArrowRight':
@@ -279,6 +289,9 @@
 			case 'm':
 				toggle('marks');
 				return true;
+			case '/':
+				toggle('search');
+				return true;
 			case 'b':
 				void toggleBookmark();
 				return true;
@@ -304,7 +317,7 @@
 
 	// ---- actions ----------------------------------------------------------------------
 
-	function toggle(name: 'toc' | 'marks' | 'settings' | 'goto') {
+	function toggle(name: 'toc' | 'marks' | 'search' | 'settings' | 'goto') {
 		sheet = sheet === name ? null : name;
 		if (sheet === 'goto') gotoValue = isPdf ? String(pageNow()) : String(Math.round(pos.percent));
 	}
@@ -358,6 +371,7 @@
 		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library">←</a>
 		<h1 class="title" title={book.title}>{book.title}</h1>
 		<div class="tools">
+			<button class="icon" onclick={() => toggle('search')} disabled={status !== 'ready'} aria-label="Search" aria-keyshortcuts="/" aria-expanded={sheet === 'search'} title="Search (/)">⌕</button>
 			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" title="Bookmark (b)">{bookmarkHere ? '★' : '☆'}</button>
 			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" title="Go to (g)">⌖</button>
 			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} title="Contents (t)">☰</button>
@@ -442,7 +456,7 @@
 	{#if sheet}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="scrim" onclick={() => (sheet = null)}></div>
-		<div class="sheet" role="dialog" aria-modal="true" aria-label={sheet === 'toc' ? 'Contents' : sheet === 'marks' ? 'Bookmarks and highlights' : sheet === 'goto' ? 'Go to' : 'Display settings'}>
+		<div class="sheet" role="dialog" aria-modal="true" aria-label={{ toc: 'Contents', marks: 'Bookmarks and highlights', search: 'Search', goto: 'Go to', settings: 'Display settings' }[sheet]}>
 			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close">✕</button>
 
 			{#if sheet === 'toc' || sheet === 'marks'}
@@ -452,7 +466,9 @@
 				</div>
 			{/if}
 
-			{#if sheet === 'marks'}
+			{#if sheet === 'search'}
+				<SearchPanel {search} {engine} scanned={book.has_text_layer === false} onjump={jumpToHit} onclose={() => (sheet = null)} />
+			{:else if sheet === 'marks'}
 				<MarksList {marks} onjump={jump} />
 			{:else if sheet === 'toc'}
 				{#if toc.length === 0}
@@ -515,6 +531,7 @@
 						<dt>← →</dt><dd>Previous / next {isPdf ? 'page' : 'page'}</dd>
 						{#if !isPdf}<dt>Space, Page Up/Down</dt><dd>Scroll by page</dd>{/if}
 						<dt>t</dt><dd>Contents</dd>
+						<dt>/</dt><dd>Search this book</dd>
 						<dt>b</dt><dd>Bookmark this page</dd>
 						<dt>m</dt><dd>Bookmarks and highlights</dd>
 						<dt>g</dt><dd>Go to {isPdf ? 'page' : 'percent'}</dd>

@@ -72,7 +72,7 @@ test.describe.serial('reader', () => {
 	test.beforeAll(async ({ browser }) => {
 		({ ctx, page } = await signIn(browser));
 		watchCsp(page, csp);
-		for (const f of ['long.pdf', 'topology.epub', 'evil.epub']) await upload(page, f);
+		for (const f of ['long.pdf', 'topology.epub', 'evil.epub', 'scan.pdf']) await upload(page, f);
 	});
 
 	test.afterAll(async () => ctx.close());
@@ -470,6 +470,57 @@ test.describe.serial('reader', () => {
 		await page.getByRole('button', { name: /Chapter 2/ }).click();
 		await expect(where(page)).toContainText('Chapter 2');
 		await expect(star()).toHaveAttribute('aria-pressed', 'false');
+	});
+
+	// ---- search ----------------------------------------------------------------------
+
+	test('PDF: search finds text on a far page and jumping there keeps your place', async () => {
+		await arrange('p3@0.000', 6.7, 'in-sync');
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 3 / 30');
+		await page.keyboard.press('/');
+		const box = page.getByRole('searchbox', { name: 'Search this book' });
+		await expect(box).toBeFocused();
+		await box.fill('page 17 OF');
+		const hits = page.getByTestId('hit');
+		await expect(page.getByRole('dialog').getByRole('status')).toHaveText('1 result');
+		await expect(hits).toContainText('Page 17 of 30');
+		await hits.click();
+		await expect(where(page)).toHaveText('Page 17 / 30');
+		await expect(page.locator('.pdf-flash')).toBeVisible();
+		await page.waitForTimeout(3000);
+		expect((await savedProgress(page, 'Long Notes')).locator).toBe('p3@0.000');
+		await page.getByRole('button', { name: 'Back to Page 3 / 30' }).click();
+		await expect(where(page)).toHaveText('Page 3 / 30');
+	});
+
+	test('EPUB: search finds every match in every chapter and jumps to one', async () => {
+		await openBook(page, 'Topology Notes');
+		await page.keyboard.press('/');
+		const box = page.getByRole('searchbox', { name: 'Search this book' });
+		const status = page.getByRole('dialog').getByRole('status');
+		await box.fill('LAZY   dog'); // six chapters of thirty paragraphs, one match in each
+		await expect(status).toHaveText('180 results');
+
+		await box.fill('Chapter 4, paragraph 27');
+		await expect(status).toHaveText('1 result');
+		await page.getByTestId('hit').click();
+		await expect(where(page)).toContainText('Chapter 4');
+		await expect(page.locator('.fb-search-hit')).not.toHaveCount(0);
+		await expect(page.getByTestId('peek')).toBeVisible();
+
+		await page.keyboard.press('/');
+		await page.getByRole('searchbox').fill('zzzz-not-in-the-book');
+		await expect(status).toHaveText('No results.');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toBeHidden();
+	});
+
+	test('a scanned PDF says why it cannot be searched', async () => {
+		await openBook(page, 'scan');
+		await page.getByRole('button', { name: 'Search', exact: true }).click();
+		await expect(page.getByRole('dialog')).toContainText('can’t be searched');
+		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 
 	// ---- phones ----------------------------------------------------------------------
