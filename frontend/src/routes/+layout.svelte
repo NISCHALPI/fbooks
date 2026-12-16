@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Logo from '#lib/components/Logo.svelte';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { goto, onNavigate } from '$app/navigation';
@@ -86,7 +87,7 @@
 	<main id="main">{@render children()}</main>
 {:else if !session.loaded || (!session.user && !isPublic)}
 	<div class="grid min-h-dvh place-items-center" aria-live="polite">
-		<span class="brand-mark text-2xl opacity-60">fbooks</span>
+		<span class="text-2xl opacity-60"><Logo /></span>
 	</div>
 {:else if !session.user}
 	<!-- Sign-in and invite pages: no navigation. -->
@@ -99,7 +100,7 @@
 {:else}
 	<div class="shell">
 		<aside class="sidebar" aria-label="Main">
-			<a class="brand-mark px-3 text-[1.45rem]" href="/library">fbooks</a>
+			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
 			<nav class="mt-6 grid gap-0.5">
 				{#each nav as item (item.href)}
 					<a class="side-link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
@@ -119,7 +120,7 @@
 		</aside>
 
 		<header class="topbar">
-			<a class="brand-mark text-[1.3rem]" href="/library">fbooks</a>
+			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
 			<div class="ml-auto flex items-center gap-1">
 				{@render themeButton('icon-btn')}
 				<button class="icon-btn" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
@@ -142,6 +143,9 @@
 {/if}
 
 <style>
+	.brand-link {
+		text-decoration: none;
+	}
 	:global(.brand-mark) {
 		font-family: var(--serif);
 		font-weight: 650;
