@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
@@ -48,7 +50,7 @@
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if loaded && !reports.length}
-	<p class="muted">No open reports.</p>
+	<EmptyState icon={ShieldCheck} title="All clear" compact>No open reports.</EmptyState>
 {/if}
 <ul>
 	{#each reports as r (r.id)}

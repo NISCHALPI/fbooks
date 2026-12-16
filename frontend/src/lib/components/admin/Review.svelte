@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
@@ -60,7 +62,7 @@
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if loaded && !items.length}
-	<p class="muted">Nothing is waiting for review.</p>
+	<EmptyState icon={Inbox} title="All caught up" compact>Nothing is waiting for review.</EmptyState>
 {/if}
 <ul>
 	{#each items as i (i.book.id)}

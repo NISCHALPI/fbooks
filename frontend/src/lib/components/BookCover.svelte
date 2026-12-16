@@ -39,7 +39,7 @@
 	const pct = $derived(progress == null ? null : Math.max(0, Math.min(100, Math.round(progress))));
 </script>
 
-<div class="cover" class:loaded={loaded || !hasCover || failed}>
+<div class="cover" class:loaded={loaded || !hasCover || failed} style="--h:{hue}">
 	{#if hasCover && !failed}
 		<img
 			bind:this={img}
@@ -51,7 +51,7 @@
 			onerror={() => (failed = true)}
 		/>
 	{:else}
-		<div class="plain" style="--h:{hue}" aria-hidden="true">
+		<div class="plain" aria-hidden="true">
 			<span class="t">{title}</span>
 			{#if author}<span class="a">{author}</span>{/if}
 			{#if format}<span class="f">{format.toUpperCase()}</span>{/if}
@@ -81,7 +81,11 @@
 		background: linear-gradient(90deg, rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.08) 60%, transparent);
 		pointer-events: none;
 	}
+	/* While a cover loads: a soft wash in the book's own colour, gently breathing. */
 	.cover:not(.loaded) {
+		background:
+			radial-gradient(120% 80% at 30% 20%, hsl(var(--h) 30% 75% / 0.55), transparent 70%),
+			hsl(var(--h) 18% 55% / 0.35);
 		animation: pulse 1.2s ease-in-out infinite alternate;
 	}
 	img {
@@ -89,10 +93,17 @@
 		height: 100%;
 		object-fit: cover;
 		opacity: 0;
-		transition: opacity 0.25s ease;
+		filter: blur(8px);
+		scale: 1.04;
+		transition:
+			opacity 0.35s ease,
+			filter 0.45s ease,
+			scale 0.45s ease;
 	}
 	.loaded img {
 		opacity: 1;
+		filter: none;
+		scale: 1;
 	}
 	.plain {
 		height: 100%;

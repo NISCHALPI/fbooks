@@ -1,4 +1,9 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import BookPlus from '@lucide/svelte/icons/book-plus';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/errors.js';
@@ -282,9 +287,10 @@
 {/if}
 
 {#if failed}
-	<p class="alert" role="alert">
-		Couldn't load your library. <button class="link" onclick={() => load()}>Try again</button>
-	</p>
+	<EmptyState icon={CloudOff} title="Couldn’t load your library" tone="error">
+		Check your connection, then try again.
+		{#snippet actions()}<button class="btn secondary" onclick={() => load()}><RotateCw size={16} /> Try again</button>{/snippet}
+	</EmptyState>
 {:else if !loadedOnce}
 	<ul class="grid-books" aria-busy="true" aria-label="Loading books">
 		{#each { length: 12 } as _, i (i)}
@@ -296,19 +302,18 @@
 		{/each}
 	</ul>
 {:else if !loading && books.length === 0 && filtered}
-	<div class="py-12 text-center">
-		<p class="muted">
-			No books match{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}.
-		</p>
-		<a class="btn secondary" href="/library">Clear filters</a>
-	</div>
+	<EmptyState icon={SearchX} title="No books match">
+		Nothing in your library matches{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}. Try other words, or fewer tags.
+		{#snippet actions()}<a class="btn secondary" href="/library">Clear filters</a>{/snippet}
+	</EmptyState>
 {:else if !loading && books.length === 0}
-	<div class="empty">
-		<div class="empty-icon"><FileUp size={28} strokeWidth={1.6} /></div>
-		<h2>Nothing here yet</h2>
-		<p class="muted">Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.</p>
-		<a class="btn" href="/upload">Upload your first book</a>
-	</div>
+	<EmptyState icon={BookPlus} title="Nothing here yet">
+		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.
+		{#snippet actions()}
+			<a class="btn" href="/upload"><FileUp size={17} /> Upload your first book</a>
+			<a class="btn secondary" href="/catalog">Browse the catalog</a>
+		{/snippet}
+	</EmptyState>
 {:else if view === 'list'}
 	<ul class="rows" aria-busy={loading}>
 		{#each books as b (b.id)}
@@ -646,27 +651,6 @@
 	.details:hover {
 		color: var(--accent);
 		text-decoration: underline;
-	}
-	.empty {
-		display: grid;
-		justify-items: center;
-		gap: 0.25rem;
-		max-width: 28rem;
-		margin: 3rem auto;
-		padding: 2.5rem 1.5rem;
-		text-align: center;
-		border: 1.5px dashed var(--border-strong);
-		border-radius: 16px;
-	}
-	.empty-icon {
-		display: grid;
-		place-items: center;
-		width: 56px;
-		height: 56px;
-		margin-bottom: 0.75rem;
-		border-radius: 14px;
-		background: var(--accent-soft);
-		color: var(--accent);
 	}
 	.dropzone {
 		position: fixed;

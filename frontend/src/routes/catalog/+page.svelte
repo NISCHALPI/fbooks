@@ -1,4 +1,9 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import Compass from '@lucide/svelte/icons/compass';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.js';
@@ -204,7 +209,10 @@
 
 	<div class="results">
 		{#if failed}
-			<p class="alert" role="alert">Couldn’t load the catalog. Reload the page to try again.</p>
+			<EmptyState icon={CloudOff} title="Couldn’t load the catalog" tone="error">
+				Check your connection, then reload the page.
+				{#snippet actions()}<button class="btn secondary" onclick={() => location.reload()}><RotateCw size={16} /> Reload</button>{/snippet}
+			</EmptyState>
 		{:else if !loadedOnce}
 			<ul class="grid" aria-busy="true" aria-label="Loading books">
 				{#each { length: 10 } as _, i (i)}
@@ -216,13 +224,17 @@
 				{/each}
 			</ul>
 		{:else if !loading && !items.length}
-			<div class="empty">
-				<p class="muted">
-					{q || selected.length || format
-						? 'No books match. Try fewer words or tags.'
-						: 'The catalog is empty. You can submit one of your books from its Details page.'}
-				</p>
-			</div>
+			{#if q || selected.length || format}
+				<EmptyState icon={SearchX} title="No books match">
+					No books match. Try fewer words or tags.
+					{#snippet actions()}<a class="btn secondary" href="/catalog">Clear filters</a>{/snippet}
+				</EmptyState>
+			{:else}
+				<EmptyState icon={Compass} title="Nothing shared yet">
+					The catalog is empty. You can submit one of your books from its Details page.
+					{#snippet actions()}<a class="btn secondary" href="/library">Go to your library</a>{/snippet}
+				</EmptyState>
+			{/if}
 		{:else}
 			{#if showShelves}
 				{#each shelves as shelf (shelf.tag_id)}
@@ -418,14 +430,5 @@
 			grid-template-columns: repeat(2, 1fr);
 			gap: 1.5rem 1rem;
 		}
-	}
-	.empty {
-		padding: 3rem 1rem;
-		text-align: center;
-		border: 1.5px dashed var(--border-strong);
-		border-radius: 16px;
-	}
-	.empty p {
-		margin: 0;
 	}
 </style>
