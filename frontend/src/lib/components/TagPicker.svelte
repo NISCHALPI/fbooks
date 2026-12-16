@@ -106,13 +106,6 @@
 		max-width: 28rem;
 	}
 	input {
-		min-height: 44px;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
 		min-width: 0;
 	}
 	.chips {
@@ -126,10 +119,13 @@
 	.chips li {
 		display: flex;
 		align-items: center;
-		padding-left: 0.6rem;
-		border: 1px solid var(--border);
+		padding-left: 0.7rem;
+		border: 1px solid transparent;
 		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
 		font-size: 0.85rem;
+		font-weight: 500;
 	}
 	.chips button {
 		background: none;
@@ -145,8 +141,9 @@
 		max-height: 14rem;
 		overflow-y: auto;
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: 8px;
 		background: var(--surface);
+		box-shadow: var(--shadow);
 	}
 	.options button {
 		text-align: left;
@@ -160,6 +157,6 @@
 	}
 	.options button:hover,
 	.options button:focus-visible {
-		background: var(--bg);
+		background: var(--sunken);
 	}
 </style>

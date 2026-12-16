@@ -173,15 +173,16 @@
 	}
 	input,
 	select {
-		min-height: 44px;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
 		min-width: 0;
 		max-width: 100%;
+	}
+	.new input {
+		flex: 2 1 14rem;
+		width: auto;
+	}
+	.new select {
+		flex: 1 1 10rem;
+		width: auto;
 	}
 	ul {
 		list-style: none;

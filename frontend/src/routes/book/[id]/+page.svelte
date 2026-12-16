@@ -8,6 +8,9 @@
 	import { session } from '#lib/session.svelte.js';
 	import { filterUrl, label, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import BookOpen from '@lucide/svelte/icons/book-open';
 
 	type Details = components['schemas']['BookDetails'];
 
@@ -120,56 +123,64 @@
 
 <svelte:head><title>{d?.book.title ?? 'Book'} · fbooks</title></svelte:head>
 
+<a class="back" href="/library"><ChevronLeft size={17} /> Library</a>
+
 {#if missing}
-	<h1>Book not found</h1>
-	<p class="muted">It may have been removed, or it isn’t shared with you.</p>
-	<p><a href="/library">Back to your library</a></p>
+	<div class="py-10">
+		<h1>Book not found</h1>
+		<p class="muted">It may have been removed, or it isn’t shared with you.</p>
+		<a class="btn secondary" href="/library">Back to your library</a>
+	</div>
 {:else if d}
 	{@const b = d.book}
 	<div class="layout">
-		<div class="cover">
-			{#if b.has_cover}
-				<img src="/api/books/{b.id}/cover" alt="" />
-			{:else}
-				<span aria-hidden="true">{b.format.toUpperCase()}</span>
-			{/if}
+		<div class="side">
+			<div class="cover-wrap">
+				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} eager />
+			</div>
+			<a class="btn read" href="/read/{b.id}"><BookOpen size={18} /> Read</a>
 		</div>
 		<div class="body">
-			<div>
+			<header>
 				<h1>{b.title}</h1>
-				<div class="muted">{b.author ?? 'Unknown author'}</div>
-				<div class="muted small">
-					{b.format.toUpperCase()} · {formatBytes(b.size_bytes)} · uploaded by {b.is_owner ? 'you' : d.owner_name}
+				<p class="author">{b.author ?? 'Unknown author'}</p>
+				<div class="facts">
+					<span class="chip">{b.format.toUpperCase()}</span>
+					<span class="chip">{formatBytes(b.size_bytes)}</span>
+					{#if b.has_text_layer === false}<span class="chip">Scanned</span>{/if}
+					{#if b.visibility === 'public'}<span class="chip pub">In the catalog</span>{/if}
+					<span class="muted text-sm">Uploaded by {b.is_owner ? 'you' : d.owner_name}</span>
 				</div>
-			</div>
+			</header>
 			{#if b.description}<p class="desc">{b.description}</p>{/if}
 
 			{#if error}<p class="alert" role="alert">{error}</p>{/if}
-			{#if notice}<p class="muted" role="status">{notice}</p>{/if}
+			{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 
-			<div class="actions">
-				<a class="btn" href="/read/{b.id}">Read</a>
-				{#if d.in_library}
-					{#if !b.is_owner}
-						<button class="btn secondary" disabled={busy} onclick={removeFromLibrary}>Remove from my library</button>
+			{#if (d.in_library && !b.is_owner) || (!d.in_library && b.visibility === 'public') || (!b.is_owner && b.visibility === 'public') || (session.user?.role === 'admin' && b.visibility === 'public')}
+				<div class="actions">
+					{#if d.in_library}
+						{#if !b.is_owner}
+							<button class="btn secondary" disabled={busy} onclick={removeFromLibrary}>Remove from my library</button>
+						{/if}
+					{:else if b.visibility === 'public'}
+						<button class="btn" disabled={busy} onclick={add}>Add to my library</button>
 					{/if}
-				{:else if b.visibility === 'public'}
-					<button class="btn secondary" disabled={busy} onclick={add}>Add to my library</button>
-				{/if}
-				{#if !b.is_owner && b.visibility === 'public'}
-					<button class="btn secondary" disabled={busy} onclick={report}>Report</button>
-				{/if}
-				{#if session.user?.role === 'admin' && b.visibility === 'public'}
-					<button class="btn secondary danger" disabled={busy} onclick={takeDown}>Take down</button>
-				{/if}
-			</div>
+					{#if !b.is_owner && b.visibility === 'public'}
+						<button class="btn ghost" disabled={busy} onclick={report}>Report</button>
+					{/if}
+					{#if session.user?.role === 'admin' && b.visibility === 'public'}
+						<button class="btn danger" disabled={busy} onclick={takeDown}>Take down</button>
+					{/if}
+				</div>
+			{/if}
 
 			{#if b.visibility === 'public' && d.catalog_tags.length}
 				<section>
 					<h2>Catalog tags</h2>
-					<div class="chips">
+					<div class="flex flex-wrap gap-2">
 						{#each d.catalog_tags as t (t)}
-							<a href={filterUrl('/catalog', catalog, [t])}>{label(catalog, t)}</a>
+							<a class="tag" href={filterUrl('/catalog', catalog, [t])}>{label(catalog, t)}</a>
 						{/each}
 					</div>
 				</section>
@@ -208,94 +219,150 @@
 			{#if d.in_library}
 				<section data-testid="my-tags">
 					<h2>My tags</h2>
-					<p class="muted small">Only you can see these. <a href="/library/tags">Manage my tags</a></p>
+					<p class="muted text-sm">Only you can see these. <a href="/library/tags">Manage my tags</a></p>
 					<TagPicker tags={personal} value={d.personal_tags} disabled={busy} onchange={setPersonal} oncreate={createPersonal} />
 				</section>
 			{/if}
 
 			{#if b.is_owner && b.visibility !== 'public'}
-				<div><button class="btn secondary danger" disabled={busy} onclick={deleteBook}>Delete book</button></div>
+				<section>
+					<h2>Delete</h2>
+					<p class="muted text-sm">Removes the book and its file for good. Your notes and highlights on it go too.</p>
+					<div><button class="btn danger" disabled={busy} onclick={deleteBook}>Delete book</button></div>
+				</section>
 			{/if}
 		</div>
 	</div>
 {:else if error}
 	<p class="alert" role="alert">{error}</p>
 {:else}
-	<p class="muted">Loading…</p>
+	<div class="layout" aria-busy="true">
+		<div class="side"><div class="skeleton aspect-[2/3]"></div></div>
+		<div class="body">
+			<div class="skeleton h-9 w-2/3"></div>
+			<div class="skeleton h-5 w-1/3"></div>
+			<div class="skeleton h-24 w-full"></div>
+		</div>
+	</div>
 {/if}
 
 <style>
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		margin: -0.25rem 0 1.25rem -0.3rem;
+		padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+		border-radius: 6px;
+		color: var(--muted);
+		font-size: 0.9rem;
+		font-weight: 500;
+		text-decoration: none;
+	}
+	.back:hover {
+		color: var(--ink);
+		background: var(--sunken);
+	}
 	.layout {
 		display: grid;
-		gap: 1.5rem;
+		gap: 1.75rem;
 	}
-	@media (min-width: 640px) {
+	.side {
+		display: grid;
+		gap: 1rem;
+		width: min(11rem, 50%);
+	}
+	@media (min-width: 720px) {
 		.layout {
-			grid-template-columns: 12rem minmax(0, 1fr);
+			grid-template-columns: 14rem minmax(0, 1fr);
+			gap: 3rem;
 			align-items: start;
 		}
+		.side {
+			width: auto;
+			position: sticky;
+			top: 2rem;
+		}
 	}
-	.cover {
+	.read {
 		width: 100%;
-		max-width: 12rem;
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		display: grid;
-		place-items: center;
-		font-family: var(--serif);
-		font-size: 1.6rem;
-		color: var(--muted);
-	}
-	.cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
+		min-height: 44px;
 	}
 	.body {
 		display: grid;
-		gap: 1.25rem;
+		gap: 1.5rem;
 		min-width: 0;
+		max-width: 44rem;
 		overflow-wrap: anywhere;
 	}
 	h1 {
-		margin: 0 0 0.25rem;
-	}
-	h2 {
 		margin: 0;
-		font-size: 1.05rem;
+		font-size: clamp(1.7rem, 4vw, 2.4rem);
 	}
-	section {
-		display: grid;
-		gap: 0.6rem;
+	.author {
+		margin: 0.35rem 0 0.9rem;
+		font-size: 1.1rem;
+		color: var(--muted);
 	}
-	section p,
-	.desc,
-	.body :global(.alert) {
-		margin: 0;
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.5rem;
+	}
+	.chip.pub {
+		background: var(--accent-soft);
+		border-color: transparent;
+		color: var(--accent);
 	}
 	.desc {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 1.02rem;
+		line-height: 1.7;
 		white-space: pre-wrap;
+		max-width: 65ch;
 	}
-	.small {
-		font-size: 0.85rem;
+	.notice {
+		margin: 0;
+		padding: 0.65rem 1rem;
+		border-radius: 8px;
+		background: var(--accent-soft);
+		color: var(--accent);
 	}
-	.actions,
-	.chips {
+	.actions {
 		display: flex;
 		gap: 0.5rem;
 		flex-wrap: wrap;
 	}
-	.chips a {
-		padding: 0.25rem 0.6rem;
-		border: 1px solid var(--border);
+	section {
+		display: grid;
+		gap: 0.65rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--border);
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--sans);
+		font-size: 0.95rem;
+		font-weight: 650;
+		letter-spacing: 0;
+	}
+	section p,
+	.body :global(.alert) {
+		margin: 0;
+	}
+	.tag {
+		padding: 0.3rem 0.75rem;
 		border-radius: 999px;
+		background: var(--sunken);
+		border: 1px solid var(--border);
+		color: var(--ink);
 		font-size: 0.85rem;
 		text-decoration: none;
 	}
-	.danger {
-		color: var(--danger);
+	.tag:hover {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 </style>

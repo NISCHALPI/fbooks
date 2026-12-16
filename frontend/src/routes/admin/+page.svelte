@@ -23,7 +23,7 @@
 	<h1>Page not found</h1>
 	<p><a href="/library">Back to your library</a></p>
 {:else}
-	<h1>Admin</h1>
+	<div class="page-head"><h1>Admin</h1></div>
 	<nav aria-label="Admin sections">
 		{#each tabs as t (t.id)}
 			<a href="/admin?tab={t.id}" aria-current={t === tab ? 'page' : undefined}>{t.label}</a>
@@ -37,19 +37,33 @@
 <style>
 	nav {
 		display: flex;
-		gap: 0.25rem 1.25rem;
+		gap: 0.25rem;
 		flex-wrap: wrap;
-		border-bottom: 1px solid var(--border);
-		margin-bottom: 1.25rem;
+		width: fit-content;
+		max-width: 100%;
+		padding: 0.25rem;
+		margin-bottom: 1.5rem;
+		border-radius: 10px;
+		background: var(--sunken);
+		border: 1px solid var(--border);
 	}
 	a {
+		padding: 0.4rem 0.9rem;
+		border-radius: 7px;
 		color: var(--muted);
+		font-size: 0.9rem;
+		font-weight: 500;
 		text-decoration: none;
-		padding: 0.5rem 0;
-		border-bottom: 2px solid transparent;
+		transition:
+			background-color 0.12s,
+			color 0.12s;
+	}
+	a:hover {
+		color: var(--ink);
 	}
 	a[aria-current='page'] {
+		background: var(--surface);
 		color: var(--ink);
-		border-color: var(--accent);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 	}
 </style>

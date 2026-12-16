@@ -307,7 +307,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Library */
+        /**
+         * List Library
+         * @description `sort`: added (newest first), recent (last read first), title, author, progress (most
+         *     read first). `reading` keeps only books that are started but not finished.
+         */
         get: operations["list_library_api_books_get"];
         put?: never;
         /**
@@ -1679,6 +1683,9 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 tag?: string[];
+                q?: string;
+                sort?: "added" | "recent" | "title" | "author" | "progress";
+                reading?: boolean;
             };
             header?: never;
             path?: never;

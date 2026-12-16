@@ -2,6 +2,7 @@
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
 
 	type Stats = components['schemas']['StatsOut'];
 
@@ -36,14 +37,16 @@
 
 <svelte:head><title>Reading stats · fbooks</title></svelte:head>
 
-<h1>Reading</h1>
+<div class="page-head"><h1>Reading</h1></div>
 
 {#if failed}
 	<p class="alert" role="alert">
 		Couldn't load your stats. <button class="link" onclick={load}>Try again</button>
 	</p>
 {:else if !stats}
-	<p class="muted" aria-live="polite">Loading…</p>
+	<div class="grid gap-3 sm:grid-cols-3" aria-busy="true" aria-label="Loading stats">
+		{#each { length: 3 } as _, i (i)}<div class="skeleton h-20"></div>{/each}
+	</div>
 {:else}
 	<section aria-labelledby="continue">
 		<h2 id="continue">Continue reading</h2>
@@ -54,12 +57,8 @@
 				{#each stats.continue_reading as b (b.id)}
 					<li>
 						<a class="book" href="/read/{b.id}">
-							<span class="cover">
-								{#if b.has_cover}
-									<img src="/api/books/{b.id}/cover" alt="" loading="lazy" decoding="async" />
-								{:else}
-									<span class="fallback" aria-hidden="true">{b.format.toUpperCase()}</span>
-								{/if}
+							<span class="block transition-transform duration-200 hover:-translate-y-1">
+								<BookCover id={b.id} title={b.title} hasCover={b.has_cover} format={b.format} />
 							</span>
 							<span class="title">{b.title}</span>
 							<span class="track" aria-hidden="true"><span style:width="{b.progress_percent ?? 0}%"></span></span>
@@ -128,39 +127,24 @@
 	}
 	.shelf {
 		list-style: none;
-		margin: 0;
-		padding: 0 0 0.5rem;
+		margin: 0 -1rem;
+		padding: 0.5rem 1rem 0.75rem;
 		display: flex;
-		gap: 1rem;
+		gap: 1.25rem;
 		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.shelf li {
 		flex: 0 0 130px;
 	}
 	.book {
 		display: grid;
-		gap: 0.3rem;
+		gap: 0.35rem;
 		color: inherit;
 		text-decoration: none;
 	}
-	.cover {
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		display: grid;
-		place-items: center;
-	}
-	.cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.fallback {
-		font-family: var(--serif);
-		font-size: 1.4rem;
-		color: var(--muted);
+	.book .title {
+		margin-top: 0.4rem;
 	}
 	.title {
 		font-family: var(--serif);
@@ -173,15 +157,16 @@
 		overflow: hidden;
 	}
 	.track {
-		height: 5px;
-		border-radius: 3px;
-		background: var(--border);
+		height: 4px;
+		border-radius: 999px;
+		background: var(--sunken);
 		overflow: hidden;
 	}
 	.track span {
 		display: block;
 		height: 100%;
-		background: var(--accent);
+		background: var(--brass);
+		border-radius: 999px;
 	}
 	.tiles {
 		display: grid;
@@ -190,16 +175,20 @@
 		margin: 0 0 1.5rem;
 	}
 	.tiles .card {
-		padding: 0.9rem 1rem;
+		padding: 1rem 1.1rem;
 	}
 	dt {
 		font-size: 0.8rem;
+		font-weight: 500;
 		color: var(--muted);
 	}
 	dd {
-		margin: 0.2rem 0 0;
-		font-size: 1.35rem;
+		margin: 0.35rem 0 0;
+		font-family: var(--serif);
+		font-size: 1.5rem;
 		font-weight: 600;
+		letter-spacing: -0.01em;
+		font-variant-numeric: tabular-nums;
 	}
 	.chart-head {
 		display: flex;
@@ -214,8 +203,9 @@
 	}
 	.chart {
 		display: flex;
-		gap: 2px;
-		height: 140px;
+		gap: 3px;
+		height: 160px;
+		margin-top: 1rem;
 		border-bottom: 1px solid var(--border);
 	}
 	.col {

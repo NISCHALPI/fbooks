@@ -9,6 +9,7 @@
 <svelte:head><title>Sign in · fbooks</title></svelte:head>
 
 <section class="narrow">
+	<span class="brand-mark text-4xl" aria-hidden="true">fbooks</span>
 	<h1>Welcome to fbooks</h1>
 	<p class="muted">A private library for our group. Membership is by invitation.</p>
 	{#if message}<p class="alert" role="alert">{message}</p>{/if}
@@ -17,9 +18,14 @@
 
 <style>
 	.narrow {
-		max-width: 26rem;
-		margin: 8vh auto 0;
 		display: grid;
-		gap: 1rem;
+		gap: 0.75rem;
+	}
+	h1 {
+		margin: 1.5rem 0 0;
+		font-size: 1.6rem;
+	}
+	p {
+		margin: 0 0 0.75rem;
 	}
 </style>

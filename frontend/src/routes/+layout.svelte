@@ -1,15 +1,44 @@
 <script lang="ts">
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.js';
+	import { theme } from '#lib/theme.svelte.js';
 	import { onMount } from 'svelte';
+	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import Compass from '@lucide/svelte/icons/compass';
+	import Upload from '@lucide/svelte/icons/upload';
+	import ChartColumn from '@lucide/svelte/icons/chart-no-axes-column';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import SunMoon from '@lucide/svelte/icons/sun-moon';
+	import LogOut from '@lucide/svelte/icons/log-out';
 
 	let { children } = $props();
 
-	const isPublic = $derived(
-		page.url.pathname.startsWith('/login') || page.url.pathname.startsWith('/invite/')
+	const path = $derived(page.url.pathname);
+	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
+	// The reader covers the whole screen and brings its own toolbars.
+	const bare = $derived(path.startsWith('/read/'));
+
+	const nav = $derived([
+		{ href: '/library', label: 'Library', icon: LibraryBig },
+		{ href: '/catalog', label: 'Catalog', icon: Compass },
+		{ href: '/upload', label: 'Upload', icon: Upload },
+		{ href: '/stats', label: 'Stats', icon: ChartColumn },
+		...(session.user?.role === 'admin'
+			? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }]
+			: [])
+	]);
+	const current = (href: string) =>
+		path === href ||
+		path.startsWith(href + '/') ||
+		(href === '/library' && path.startsWith('/book/'));
+
+	const themeLabel = $derived(
+		theme.value === 'system' ? 'System theme' : theme.value === 'light' ? 'Light theme' : 'Dark theme'
 	);
 
 	onMount(() => session.load());
@@ -20,10 +49,24 @@
 		else if (session.user && isPublic) goto('/library', { replace: true });
 	});
 
+	// A quick cross-fade between pages where the browser supports it.
+	onNavigate((nav) => {
+		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await nav.complete;
+			});
+		});
+	});
+
 	async function signOut() {
 		await session.logout();
 		await goto('/login');
 	}
+
+	const initial = $derived((session.user?.name ?? '?').trim().charAt(0).toUpperCase());
 </script>
 
 <svelte:head>
@@ -33,89 +76,212 @@
 
 <a class="skip sr-only" href="#main">Skip to content</a>
 
-<header>
-	<div class="container bar">
-		<a class="brand" href={session.user ? '/library' : '/login'}>fbooks</a>
-		{#if session.user}
-			<nav aria-label="Main">
-				<a href="/library" aria-current={page.url.pathname.startsWith('/library') ? 'page' : undefined}>Library</a>
-				<a href="/catalog" aria-current={page.url.pathname.startsWith('/catalog') ? 'page' : undefined}>Catalog</a>
-				<a href="/upload" aria-current={page.url.pathname.startsWith('/upload') ? 'page' : undefined}>Upload</a>
-				<a href="/stats" aria-current={page.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
-				{#if session.user.role === 'admin'}
-					<a href="/admin" aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}>Admin</a>
-				{/if}
-			</nav>
-			<div class="who">
-				<span class="muted name">{session.user.name}</span>
-				<button class="btn secondary small" onclick={signOut}>Sign out</button>
-			</div>
-		{/if}
-	</div>
-</header>
+{#snippet themeButton(cls: string)}
+	<button class={cls} onclick={() => theme.cycle()} title="{themeLabel} (click to change)" aria-label="{themeLabel}. Change theme">
+		{#if theme.value === 'light'}<Sun size={18} />{:else if theme.value === 'dark'}<Moon size={18} />{:else}<SunMoon size={18} />{/if}
+	</button>
+{/snippet}
 
-<main id="main" class="container">
-	{#if !session.loaded || (!session.user && !isPublic)}
-		<p class="muted" aria-live="polite">Loading…</p>
-	{:else}
-		{@render children()}
-	{/if}
-</main>
+{#if bare && session.user}
+	<main id="main">{@render children()}</main>
+{:else if !session.loaded || (!session.user && !isPublic)}
+	<div class="grid min-h-dvh place-items-center" aria-live="polite">
+		<span class="brand-mark text-2xl opacity-60">fbooks</span>
+	</div>
+{:else if !session.user}
+	<!-- Sign-in and invite pages: no navigation. -->
+	<div class="relative min-h-dvh">
+		<div class="absolute top-3 right-3">{@render themeButton('icon-btn')}</div>
+		<main id="main" class="mx-auto grid min-h-dvh w-[min(26rem,100%-2rem)] content-center py-12">
+			{@render children()}
+		</main>
+	</div>
+{:else}
+	<div class="shell">
+		<aside class="sidebar" aria-label="Main">
+			<a class="brand-mark px-3 text-[1.45rem]" href="/library">fbooks</a>
+			<nav class="mt-6 grid gap-0.5">
+				{#each nav as item (item.href)}
+					<a class="side-link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
+						<item.icon size={18} strokeWidth={1.9} />
+						{item.label}
+					</a>
+				{/each}
+			</nav>
+			<div class="mt-auto grid gap-1 border-t border-line pt-3">
+				<div class="flex items-center gap-2.5 px-2 py-1.5">
+					<span class="avatar" aria-hidden="true">{initial}</span>
+					<span class="min-w-0 flex-1 truncate text-sm font-medium">{session.user.name}</span>
+					{@render themeButton('icon-btn')}
+				</div>
+				<button class="side-link" onclick={signOut}><LogOut size={18} strokeWidth={1.9} /> Sign out</button>
+			</div>
+		</aside>
+
+		<header class="topbar">
+			<a class="brand-mark text-[1.3rem]" href="/library">fbooks</a>
+			<div class="ml-auto flex items-center gap-1">
+				{@render themeButton('icon-btn')}
+				<button class="icon-btn" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
+			</div>
+		</header>
+
+		<main id="main" class="content">
+			{@render children()}
+		</main>
+
+		<nav class="tabbar" aria-label="Main">
+			{#each nav as item (item.href)}
+				<a href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
+					<item.icon size={21} strokeWidth={current(item.href) ? 2.2 : 1.8} />
+					<span>{item.label}</span>
+				</a>
+			{/each}
+		</nav>
+	</div>
+{/if}
 
 <style>
-	header {
-		border-bottom: 1px solid var(--border);
-		background: var(--surface);
+	:global(.brand-mark) {
+		font-family: var(--serif);
+		font-weight: 650;
+		font-style: italic;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+		text-decoration: none;
+	}
+	:global(.icon-btn) {
+		display: inline-grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s;
+	}
+	:global(.icon-btn:hover) {
+		background: var(--sunken);
+		color: var(--ink);
+	}
+	.shell {
+		min-height: 100dvh;
+	}
+	.content {
+		view-transition-name: main;
+		width: min(1180px, 100% - 2rem);
+		margin-inline: auto;
+		padding-block: 1.25rem calc(5.5rem + env(safe-area-inset-bottom));
+	}
+	.sidebar {
+		display: none;
+	}
+	.topbar {
 		position: sticky;
 		top: 0;
-		z-index: 5;
-	}
-	.bar {
+		z-index: 10;
 		display: flex;
 		align-items: center;
-		gap: 1.5rem;
-		min-height: 56px;
+		height: 52px;
+		padding: 0 0.5rem 0 1rem;
+		background: color-mix(in srgb, var(--bg) 85%, transparent);
+		backdrop-filter: saturate(1.4) blur(12px);
+		border-bottom: 1px solid var(--border);
 	}
-	.brand {
-		font-family: var(--serif);
-		font-size: 1.35rem;
-		font-weight: 700;
-		color: var(--ink);
-		text-decoration: none;
-	}
-	nav {
+	.tabbar {
+		position: fixed;
+		inset: auto 0 0 0;
+		z-index: 10;
 		display: flex;
-		gap: 1rem;
-		flex: 1;
+		justify-content: space-around;
+		padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+		background: color-mix(in srgb, var(--surface) 88%, transparent);
+		backdrop-filter: saturate(1.4) blur(14px);
+		border-top: 1px solid var(--border);
 	}
-	nav a {
+	.tabbar a {
+		flex: 1;
+		display: grid;
+		justify-items: center;
+		gap: 0.1rem;
+		min-height: 48px;
+		padding-top: 0.3rem;
+		font-size: 0.7rem;
+		font-weight: 500;
 		color: var(--muted);
 		text-decoration: none;
-		padding: 0.5rem 0;
-		border-bottom: 2px solid transparent;
+		border-radius: 10px;
 	}
-	nav a[aria-current='page'] {
-		color: var(--ink);
-		border-color: var(--accent);
+	.tabbar a[aria-current='page'] {
+		color: var(--accent);
 	}
-	.who {
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		flex: none;
+		border-radius: 50%;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 0.8rem;
+		font-weight: 700;
+	}
+	.side-link {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		margin-left: auto;
+		gap: 0.7rem;
+		min-height: 38px;
+		padding: 0 0.75rem;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.925rem;
+		font-weight: 500;
+		text-decoration: none;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			background-color 0.12s,
+			color 0.12s;
 	}
-	.name {
-		max-width: 12ch;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.side-link:hover {
+		background: var(--sunken);
+		color: var(--ink);
 	}
-	.small {
-		min-height: 36px;
-		padding: 0.25rem 0.8rem;
+	.side-link[aria-current='page'] {
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-weight: 600;
 	}
-	main {
-		padding-block: 1.5rem 4rem;
+	@media (min-width: 900px) {
+		.shell {
+			display: grid;
+			grid-template-columns: 232px 1fr;
+		}
+		.sidebar {
+			position: sticky;
+			top: 0;
+			height: 100dvh;
+			display: flex;
+			flex-direction: column;
+			padding: 1.25rem 0.75rem 0.75rem;
+			border-right: 1px solid var(--border);
+			background: var(--surface);
+		}
+		.topbar,
+		.tabbar {
+			display: none;
+		}
+		.content {
+			width: min(1180px, 100% - 4rem);
+			padding-block: 2rem 4rem;
+		}
 	}
 	.skip:focus {
 		position: fixed;
@@ -126,24 +292,6 @@
 		clip: auto;
 		padding: 0.5rem 1rem;
 		background: var(--surface);
-		z-index: 10;
-	}
-	@media (max-width: 520px) {
-		.name {
-			display: none;
-		}
-		.bar {
-			gap: 0.75rem;
-		}
-		.bar {
-			flex-wrap: wrap;
-			row-gap: 0;
-		}
-		nav {
-			order: 3;
-			flex-basis: 100%;
-			gap: 0.25rem 1rem;
-			flex-wrap: wrap;
-		}
+		z-index: 30;
 	}
 </style>
