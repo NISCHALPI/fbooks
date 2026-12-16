@@ -20,6 +20,11 @@
 
 	let failed = $state(false);
 	let loaded = $state(false);
+	let img = $state<HTMLImageElement>();
+	// A cached image can finish before the load handler is attached.
+	$effect(() => {
+		if (img?.complete && img.naturalWidth) loaded = true;
+	});
 
 	// A stable, muted cloth colour per title.
 	const hue = $derived.by(() => {
@@ -33,6 +38,7 @@
 <div class="cover" class:loaded={loaded || !hasCover || failed}>
 	{#if hasCover && !failed}
 		<img
+			bind:this={img}
 			src="/api/books/{id}/cover"
 			alt=""
 			loading={eager ? 'eager' : 'lazy'}
