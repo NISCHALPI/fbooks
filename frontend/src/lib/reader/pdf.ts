@@ -425,17 +425,25 @@ export class PdfEngine implements ReaderEngine {
 		);
 
 		let pinch: { d0: number; z0: number; k: number } | null = null;
+		// A short, still, one-finger touch toggles the toolbars. Touch only: mouse clicks don't.
+		let tap: { x: number; y: number; t: number } | null = null;
 		const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 		this.scroller.addEventListener(
 			'touchstart',
 			(e) => {
 				if (e.touches.length === 2) pinch = { d0: dist(e.touches), z0: this.zoom, k: 1 };
+				tap =
+					e.touches.length === 1
+						? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+						: null;
 			},
 			{ passive: true }
 		);
 		this.scroller.addEventListener(
 			'touchmove',
 			(e) => {
+				if (tap && Math.hypot(e.touches[0].clientX - tap.x, e.touches[0].clientY - tap.y) > 10)
+					tap = null;
 				if (!pinch || e.touches.length !== 2) return;
 				e.preventDefault();
 				// Live feedback is a cheap CSS scale; the real re-layout happens when fingers lift.
@@ -457,7 +465,17 @@ export class PdfEngine implements ReaderEngine {
 			if (Math.abs(k - 1) > 0.02) this.setZoom(z0 * k);
 		};
 		this.scroller.addEventListener('touchend', end);
-		this.scroller.addEventListener('touchcancel', end);
+		this.scroller.addEventListener('touchend', (e) => {
+			const t = tap;
+			tap = null;
+			if (!t || e.touches.length || Date.now() - t.t > 450) return;
+			if (window.getSelection()?.toString()) return;
+			this.host.tap('center');
+		});
+		this.scroller.addEventListener('touchcancel', (e) => {
+			tap = null;
+			end(e);
+		});
 	}
 
 	destroy() {

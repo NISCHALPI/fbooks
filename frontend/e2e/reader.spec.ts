@@ -393,11 +393,16 @@ test.describe.serial('reader', () => {
 		await m.ctx.close();
 	});
 
-	test('on a phone: pinching a PDF zooms it', async ({ browser }) => {
+	test('on a phone: tapping a PDF hides and shows the toolbars; pinching zooms it', async ({ browser }) => {
 		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 		await openBook(m.page, 'Long Notes');
 		await expect(m.page.locator('.pdf-page canvas').first()).toBeVisible();
 		const w0 = (await m.page.locator('.pdf-page').first().boundingBox())!.width;
+
+		await m.page.touchscreen.tap(195, 400);
+		await expect(m.page.locator('.bar.top')).toHaveClass(/hidden/);
+		await m.page.touchscreen.tap(195, 400);
+		await expect(m.page.locator('.bar.top')).not.toHaveClass(/hidden/);
 
 		const cdp = await m.ctx.newCDPSession(m.page);
 		const pts = (d: number) => [
@@ -414,6 +419,7 @@ test.describe.serial('reader', () => {
 			const w = (await m.page.locator('.pdf-page').first().boundingBox())!.width;
 			expect(w).toBeGreaterThan(w0 * 1.8);
 		}).toPass();
+		await expect(m.page.locator('.bar.top')).not.toHaveClass(/hidden/); // a pinch is not a tap
 		await m.ctx.close();
 	});
 
