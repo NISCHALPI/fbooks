@@ -40,7 +40,7 @@ When idle, all three use about 150 MB of memory together.
 
 - **A Raspberry Pi 5 or Pi 4 with 4 GB of memory or more.**
   - A 2 GB model runs the app fine but is tight for building it. Use [option B in step 7](#option-b-build-on-another-computer) for it.
-  - Older models can't run it: the app needs a 64-bit ARM CPU.
+  - A Pi 3 or Pi Zero 2 W won't do: they have only 1 GB of memory.
 - **A USB 3 SSD, or an NVMe drive on a Pi 5.** Run the whole system from it, not from a microSD card.
   - A database writes constantly, and SD cards wear out and corrupt under that.
   - 128 GB or more leaves plenty of room. The software takes about 3 GB; the rest is for books.
@@ -321,8 +321,12 @@ sudo chown $USER /mnt/backup
 **Run it nightly.** Add this to `crontab -e`, with your own paths:
 
 ```cron
-15 3 * * * /home/you/fbooks/deploy/backup.sh /mnt/backup/fbooks >> /home/you/fbooks-backup.log 2>&1
+15 3 * * * mountpoint -q /mnt/backup && /home/you/fbooks/deploy/backup.sh /mnt/backup/fbooks >> /home/you/fbooks-backup.log 2>&1
 ```
+
+`mountpoint -q /mnt/backup` skips the run when the drive isn't mounted. Without it, the backup
+would quietly go to the SSD it's meant to protect. Check the log now and then to see that
+backups are still being made.
 
 **Keep a copy away from home** too, against theft, fire or a power surge that takes both drives:
 
