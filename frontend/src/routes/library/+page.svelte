@@ -2,26 +2,71 @@
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { formatBytes } from '#lib/errors.js';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
 	import { fromParams, loadTags, type Tag } from '#lib/tags.js';
-	import { onMount } from 'svelte';
+	import { uploads } from '#lib/upload.svelte.js';
+	import { onMount, untrack } from 'svelte';
+	import Search from '@lucide/svelte/icons/search';
+	import X from '@lucide/svelte/icons/x';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Tags from '@lucide/svelte/icons/tags';
+	import FileUp from '@lucide/svelte/icons/file-up';
 
 	type Book = components['schemas']['BookOut'];
+	type Sort = 'added' | 'recent' | 'title' | 'author' | 'progress';
 	const PAGE = 48;
+	const SORTS: { value: Sort; label: string }[] = [
+		{ value: 'added', label: 'Recently added' },
+		{ value: 'recent', label: 'Recently read' },
+		{ value: 'title', label: 'Title' },
+		{ value: 'author', label: 'Author' },
+		{ value: 'progress', label: 'Most read' }
+	];
 
 	let books = $state<Book[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
+	let loadedOnce = $state(false);
 	let failed = $state(false);
+	let shelf = $state<Book[]>([]);
 	let tags = $state.raw<Tag[] | null>(null);
-	const selected = $derived(tags ? fromParams(tags, page.url.searchParams) : []);
 	let request = 0;
-	let treeOpen = $state(false);
+
+	// Search, sort and tags live in the URL, so a filtered view can be bookmarked and Back works.
+	const params = $derived(page.url.searchParams);
+	const q = $derived(params.get('q') ?? '');
+	const sort = $derived<Sort>(
+		(SORTS.some((s) => s.value === params.get('sort')) ? params.get('sort') : 'added') as Sort
+	);
+	const selected = $derived(tags ? fromParams(tags, params) : []);
+	const filtered = $derived(q !== '' || selected.length > 0);
+
+	let typed = $state(untrack(() => q));
+	let tagsOpen = $state(false);
 	$effect(() => {
-		// Opens for a filtered link, and stays open when the last filter is removed.
-		if (selected.length) treeOpen = true;
+		if (selected.length) tagsOpen = true;
 	});
+
+	function setParam(name: string, value: string | null) {
+		const url = new URL(page.url.href);
+		if (value) url.searchParams.set(name, value);
+		else url.searchParams.delete(name);
+		void goto(url, { replace: true, reset: false });
+	}
+
+	let debounce: ReturnType<typeof setTimeout> | undefined;
+	function onType() {
+		clearTimeout(debounce);
+		debounce = setTimeout(() => setParam('q', typed.trim() || null), 200);
+	}
+	function clearSearch() {
+		typed = '';
+		clearTimeout(debounce);
+		setParam('q', null);
+	}
 
 	async function load(more = false) {
 		const mine = ++request;
@@ -29,7 +74,15 @@
 		failed = false;
 		const res = await api
 			.GET('/api/books', {
-				params: { query: { limit: PAGE, offset: more ? books.length : 0, tag: selected } }
+				params: {
+					query: {
+						limit: PAGE,
+						offset: more ? books.length : 0,
+						tag: selected,
+						q: q || undefined,
+						sort
+					}
+				}
 			})
 			.catch(() => null);
 		if (mine !== request) return;
@@ -41,162 +94,334 @@
 			failed = true;
 		}
 		loading = false;
+		loadedOnce = true;
+	}
+
+	async function loadShelf() {
+		const res = await api
+			.GET('/api/books', { params: { query: { reading: true, sort: 'recent', limit: 12 } } })
+			.catch(() => null);
+		if (res?.data) shelf = res.data.items;
 	}
 
 	onMount(() => {
 		loadTags('personal')
 			.then((t) => (tags = t))
 			.catch(() => (tags = []));
+		void loadShelf();
 	});
 
 	$effect(() => {
 		if (!tags) return;
 		void selected;
-		void load();
+		void q;
+		void sort;
+		untrack(() => load());
 	});
+
+	// New uploads appear without a manual refresh.
+	let seenAdded = uploads.added;
+	let refresh: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		if (uploads.added === seenAdded) return;
+		seenAdded = uploads.added;
+		clearTimeout(refresh);
+		refresh = setTimeout(() => untrack(() => load()), 400);
+	});
+
+	// Infinite scroll: load the next page as the end of the grid comes near.
+	let sentinel = $state<HTMLElement>();
+	$effect(() => {
+		if (!sentinel) return;
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries[0].isIntersecting && !loading && books.length < total) void load(true);
+			},
+			{ rootMargin: '800px 0px' }
+		);
+		io.observe(sentinel);
+		return () => io.disconnect();
+	});
+
+	// Drop files anywhere on the page to upload them.
+	let dragDepth = $state(0);
+	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+	function onDragEnter(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		dragDepth++;
+	}
+	function onDragOver(e: DragEvent) {
+		if (hasFiles(e)) e.preventDefault();
+	}
+	function onDragLeave(e: DragEvent) {
+		if (hasFiles(e)) dragDepth = Math.max(0, dragDepth - 1);
+	}
+	function onDrop(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		dragDepth = 0;
+		if (e.dataTransfer?.files.length) uploads.add(Array.from(e.dataTransfer.files));
+	}
+	let picker: HTMLInputElement;
 </script>
 
+<svelte:window ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} />
 <svelte:head><title>Library · fbooks</title></svelte:head>
 
-<div class="head">
-	<h1>Your library</h1>
-	{#if total > 0}<span class="muted">{total} {total === 1 ? 'book' : 'books'}</span>{/if}
-	<a class="btn" href="/upload">Upload books</a>
+<div class="page-head">
+	<h1>Library</h1>
+	{#if total > 0 && !filtered}<span class="muted text-sm">{total} {total === 1 ? 'book' : 'books'}</span>{/if}
+	<button class="btn ml-auto" onclick={() => picker.click()}><Plus size={18} /> Add books</button>
+	<input
+		bind:this={picker}
+		class="sr-only"
+		type="file"
+		multiple
+		accept=".pdf,.epub,application/pdf,application/epub+zip"
+		aria-label="Choose PDF or EPUB files to add"
+		tabindex="-1"
+		onchange={() => {
+			if (picker.files) uploads.add(Array.from(picker.files));
+			picker.value = '';
+		}}
+	/>
 </div>
 
-{#if tags?.length}
-	<details class="filter" bind:open={treeOpen}>
-		<summary>Filter by my tags</summary>
-		<TagTree {tags} {selected} base="/library" />
-		<p><a href="/library/tags">Manage my tags</a></p>
-	</details>
+{#if !filtered && shelf.length}
+	<section class="mb-10" aria-labelledby="shelf-h">
+		<h2 id="shelf-h" class="mb-3 text-lg">Continue reading</h2>
+		<ul class="shelf">
+			{#each shelf as b (b.id)}
+				<li>
+					<a href="/read/{b.id}" class="group block no-underline" data-sveltekit-preload-code="hover">
+						<div class="transition-transform duration-200 group-hover:-translate-y-1">
+							<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} eager />
+						</div>
+						<span class="mt-2.5 line-clamp-1 font-serif text-[0.95rem] font-semibold text-ink">{b.title}</span>
+						<span class="text-xs font-medium text-brass">{Math.round(b.progress_percent ?? 0)}% read</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#if loadedOnce && (total > 0 || filtered)}
+	<div class="toolbar">
+		<label class="search">
+			<span class="sr-only">Search your library</span>
+			<Search size={17} class="icon" aria-hidden="true" />
+			<input type="search" placeholder="Search by title or author" bind:value={typed} oninput={onType} autocomplete="off" />
+			{#if typed}
+				<button class="clear" onclick={clearSearch} aria-label="Clear search"><X size={16} /></button>
+			{/if}
+		</label>
+		<label class="sort">
+			<span class="sr-only">Sort by</span>
+			<select value={sort} onchange={(e) => setParam('sort', e.currentTarget.value === 'added' ? null : e.currentTarget.value)}>
+				{#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+			</select>
+		</label>
+		{#if tags?.length}
+			<button class="btn secondary" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
+				<Tags size={17} /> Tags{#if selected.length}<span class="count">{selected.length}</span>{/if}
+			</button>
+		{/if}
+	</div>
+	{#if tagsOpen && tags?.length}
+		<div class="card tag-panel">
+			<TagTree {tags} {selected} base="/library" {q} />
+			<a class="text-sm" href="/library/tags">Manage my tags</a>
+		</div>
+	{/if}
+	{#if filtered && loadedOnce}
+		<p class="muted mb-4 text-sm" aria-live="polite">
+			{total} {total === 1 ? 'match' : 'matches'}
+		</p>
+	{/if}
 {/if}
 
 {#if failed}
 	<p class="alert" role="alert">
 		Couldn't load your library. <button class="link" onclick={() => load()}>Try again</button>
 	</p>
-{:else if !loading && books.length === 0 && selected.length}
-	<p class="muted">No books in your library have all of these tags.</p>
+{:else if !loadedOnce}
+	<ul class="grid-books" aria-busy="true" aria-label="Loading books">
+		{#each { length: 12 } as _, i (i)}
+			<li>
+				<div class="skeleton aspect-[2/3]"></div>
+				<div class="skeleton mt-3 h-4 w-4/5"></div>
+				<div class="skeleton mt-1.5 h-3 w-1/2"></div>
+			</li>
+		{/each}
+	</ul>
+{:else if !loading && books.length === 0 && filtered}
+	<div class="py-12 text-center">
+		<p class="muted">
+			No books match{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}.
+		</p>
+		<a class="btn secondary" href="/library">Clear filters</a>
+	</div>
 {:else if !loading && books.length === 0}
-	<div class="card empty">
+	<div class="empty">
+		<div class="empty-icon"><FileUp size={28} strokeWidth={1.6} /></div>
 		<h2>Nothing here yet</h2>
-		<p class="muted">Upload a PDF or EPUB to start your library. Only you can see your uploads.</p>
+		<p class="muted">Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.</p>
 		<a class="btn" href="/upload">Upload your first book</a>
 	</div>
 {:else}
-	<ul class="grid" aria-busy={loading}>
+	<ul class="grid-books" aria-busy={loading}>
 		{#each books as b (b.id)}
 			<li>
-				<a class="book" href="/read/{b.id}">
-					<div class="cover">
-						{#if b.has_cover}
-							<img src="/api/books/{b.id}/cover" alt="" loading="lazy" decoding="async" />
-						{:else}
-							<span class="fallback" aria-hidden="true">{b.format.toUpperCase()}</span>
-						{/if}
-						{#if b.progress_percent}
-							<span class="bar" aria-hidden="true"><span style="width:{Math.round(b.progress_percent)}%"></span></span>
-						{/if}
+				<a class="book group" href="/read/{b.id}" data-sveltekit-preload-code="hover">
+					<div class="transition-transform duration-200 group-hover:-translate-y-1">
+						<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} />
 					</div>
 					<span class="title">{b.title}</span>
-					<span class="meta muted">
-						{b.author ?? 'Unknown author'}
-					</span>
-					<span class="meta muted">
-						{b.format.toUpperCase()} · {formatBytes(b.size_bytes)}{#if b.has_text_layer === false} · scanned{/if}
-					</span>
+					<span class="meta">{b.author ?? 'Unknown author'}</span>
 					<span class="sr-only">
 						{#if b.progress_percent}{Math.round(b.progress_percent)}% read{/if}
 					</span>
 				</a>
-				<a class="details" href="/book/{b.id}">Details</a>
+				<div class="foot">
+					<span>{b.format.toUpperCase()}</span>
+					<span>{formatBytes(b.size_bytes)}</span>
+					{#if b.has_text_layer === false}<span>scanned</span>{/if}
+					<a class="details" href="/book/{b.id}">Details</a>
+				</div>
 			</li>
 		{/each}
 	</ul>
-
 	{#if books.length < total}
-		<p class="more"><button class="btn secondary" disabled={loading} onclick={() => load(true)}>Show more</button></p>
+		<div bind:this={sentinel} class="flex justify-center py-8">
+			<button class="btn secondary" disabled={loading} onclick={() => load(true)}>
+				{loading ? 'Loading…' : 'Show more'}
+			</button>
+		</div>
 	{/if}
 {/if}
 
+{#if dragDepth > 0}
+	<div class="dropzone" aria-hidden="true">
+		<div>
+			<FileUp size={36} strokeWidth={1.6} />
+			<p class="mt-3 font-serif text-xl font-semibold">Drop to add to your library</p>
+			<p class="muted text-sm">PDF and EPUB</p>
+		</div>
+	</div>
+{/if}
+
 <style>
-	.head {
+	.shelf {
+		list-style: none;
+		margin: 0 -1rem;
+		padding: 0.5rem 1rem 1rem;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: clamp(118px, 30vw, 150px);
+		gap: 1.25rem;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scrollbar-width: thin;
+	}
+	.shelf li {
+		scroll-snap-align: start;
+	}
+	.toolbar {
 		display: flex;
-		align-items: baseline;
-		gap: 1rem;
 		flex-wrap: wrap;
+		gap: 0.6rem;
 		margin-bottom: 1rem;
 	}
-	.head h1 {
-		margin: 0;
+	.search {
+		position: relative;
+		flex: 1 1 16rem;
+		display: block;
 	}
-	.head .btn {
-		margin-left: auto;
+	.search :global(.icon) {
+		position: absolute;
+		left: 0.75rem;
+		top: 50%;
+		translate: 0 -50%;
+		color: var(--muted);
+		pointer-events: none;
 	}
-	.empty {
+	.search input {
+		padding-left: 2.3rem;
+		padding-right: 2.3rem;
+	}
+	.search input::-webkit-search-cancel-button {
+		display: none;
+	}
+	.clear {
+		position: absolute;
+		right: 0.35rem;
+		top: 50%;
+		translate: 0 -50%;
 		display: grid;
-		gap: 0.5rem;
-		justify-items: start;
-		max-width: 32rem;
+		place-items: center;
+		width: 30px;
+		height: 30px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
 	}
-	.grid {
+	.clear:hover {
+		background: var(--sunken);
+		color: var(--ink);
+	}
+	.sort {
+		flex: 0 0 auto;
+		display: block;
+	}
+	.sort select {
+		width: auto;
+		padding-right: 2rem;
+	}
+	.count {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.3rem;
+		height: 1.3rem;
+		padding: 0 0.3rem;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: 0.75rem;
+	}
+	.tag-panel {
+		margin-bottom: 1.25rem;
+		padding: 1rem 1.25rem;
+		max-width: 28rem;
+	}
+	.grid-books {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 1.5rem 1.25rem;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: 2rem 1.25rem;
+	}
+	@media (max-width: 520px) {
+		.grid-books {
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1.5rem 1rem;
+		}
 	}
 	.book {
 		display: grid;
-		gap: 0.2rem;
 		color: inherit;
 		text-decoration: none;
 	}
-	.cover {
-		position: relative;
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-		display: grid;
-		place-items: center;
-		transition: transform 0.12s ease;
-	}
-	.book:hover .cover,
-	.book:focus-visible .cover {
-		transform: translateY(-2px);
-	}
-	.cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.fallback {
-		font-family: var(--serif);
-		font-size: 1.6rem;
-		letter-spacing: 0.1em;
-		color: var(--muted);
-	}
-	.bar {
-		position: absolute;
-		inset: auto 0 0 0;
-		height: 5px;
-		background: rgb(0 0 0 / 0.25);
-	}
-	.bar span {
-		display: block;
-		height: 100%;
-		background: var(--accent);
-	}
 	.title {
-		margin-top: 0.4rem;
+		margin-top: 0.7rem;
 		font-family: var(--serif);
 		font-weight: 600;
-		line-height: 1.25;
+		font-size: 0.95rem;
+		line-height: 1.3;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -204,36 +429,84 @@
 		overflow: hidden;
 	}
 	.meta {
+		margin-top: 0.15rem;
 		font-size: 0.85rem;
+		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.filter {
-		max-width: 20rem;
-		margin-bottom: 1.25rem;
-	}
-	.filter summary {
-		min-height: 36px;
-		cursor: pointer;
+	.foot {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.25rem;
+		font-size: 0.75rem;
+		color: var(--muted);
+		opacity: 0.85;
 	}
 	.details {
-		display: inline-flex;
-		align-items: center;
-		min-height: 36px;
-		font-size: 0.85rem;
+		margin-left: auto;
+		padding: 0.35rem 0 0.35rem 0.5rem;
+		color: var(--muted);
+		font-weight: 500;
+		text-decoration: none;
 	}
-	.more {
-		text-align: center;
-		margin-top: 2rem;
-	}
-	.link {
-		background: none;
-		border: 0;
-		padding: 0;
+	.details:hover {
 		color: var(--accent);
 		text-decoration: underline;
-		cursor: pointer;
-		font: inherit;
+	}
+	.empty {
+		display: grid;
+		justify-items: center;
+		gap: 0.25rem;
+		max-width: 28rem;
+		margin: 3rem auto;
+		padding: 2.5rem 1.5rem;
+		text-align: center;
+		border: 1.5px dashed var(--border-strong);
+		border-radius: 16px;
+	}
+	.empty-icon {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 56px;
+		margin-bottom: 0.75rem;
+		border-radius: 14px;
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+	.dropzone {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		background: color-mix(in srgb, var(--bg) 80%, transparent);
+		backdrop-filter: blur(4px);
+		pointer-events: none;
+		animation: fade 0.12s ease-out;
+	}
+	.dropzone > div {
+		display: grid;
+		justify-items: center;
+		width: min(30rem, 100%);
+		padding: 3rem 1.5rem;
+		border: 2px dashed var(--accent);
+		border-radius: 20px;
+		background: var(--surface);
+		color: var(--accent);
+		text-align: center;
+		box-shadow: var(--shadow);
+	}
+	.dropzone p {
+		margin: 0;
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
 	}
 </style>
