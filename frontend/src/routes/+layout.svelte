@@ -374,7 +374,8 @@
 	@media (min-width: 900px) {
 		.shell {
 			display: grid;
-			grid-template-columns: 232px 1fr;
+			/* minmax(0, …) so wide content (the heatmap, shelves) scrolls inside itself, not the page. */
+			grid-template-columns: 232px minmax(0, 1fr);
 		}
 		.sidebar {
 			position: sticky;
