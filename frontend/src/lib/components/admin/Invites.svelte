@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
@@ -50,7 +51,13 @@
 	}
 
 	async function revoke(i: Invite) {
-		if (!confirm('Revoke this invite? Anyone who has the link won’t be able to use it.')) return;
+		const ok = await dialogs.ask({
+			title: 'Revoke this invite?',
+			body: 'Anyone who has the link won’t be able to use it.',
+			confirm: 'Revoke invite',
+			danger: true
+		});
+		if (!ok) return;
 		error = '';
 		const res = await api
 			.POST('/api/admin/invites/{invite_id}/revoke', { params: { path: { invite_id: i.id } } })

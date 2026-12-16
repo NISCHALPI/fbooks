@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tip } from '#lib/ui/tooltip.js';
 	import type { components } from '#lib/api/schema.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import Check from '@lucide/svelte/icons/check';
@@ -41,7 +42,7 @@
 		{#if owned}<span class="sr-only">In your library</span>{/if}
 	</a>
 	{#if owned}
-		<span class="add done" title="In your library"><Check size={15} strokeWidth={3} /></span>
+		<span class="add done" use:tip={'In your library'}><Check size={15} strokeWidth={3} /></span>
 	{:else}
 		<button
 			class="add"
@@ -49,7 +50,7 @@
 			disabled={adding}
 			onclick={() => onadd(item)}
 			aria-label="Add {item.book.title} to my library"
-			title="Add to my library"
+			use:tip={'Add to my library'}
 		>
 			{#if adding}<LoaderCircle size={16} class="animate-spin" />{:else}<Plus size={17} strokeWidth={2.5} />{/if}
 		</button>

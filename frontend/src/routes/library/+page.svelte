@@ -6,6 +6,8 @@
 	import { page } from '$app/state';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import { tip } from '#lib/ui/tooltip.js';
 	import { fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { uploads } from '#lib/upload.svelte.js';
 	import { onMount, untrack } from 'svelte';
@@ -230,15 +232,10 @@
 			<Search size={17} class="icon" aria-hidden="true" />
 			<input type="search" placeholder="Search by title or author" bind:value={typed} oninput={onType} autocomplete="off" />
 			{#if typed}
-				<button class="clear" onclick={clearSearch} aria-label="Clear search"><X size={16} /></button>
+				<button class="clear" onclick={clearSearch} aria-label="Clear search" use:tip={'Clear search'}><X size={16} /></button>
 			{/if}
 		</label>
-		<label class="sort">
-			<span class="sr-only">Sort by</span>
-			<select value={sort} onchange={(e) => setParam('sort', e.currentTarget.value === 'added' ? null : e.currentTarget.value)}>
-				{#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
-			</select>
-		</label>
+		<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" align="end" onchange={(v) => setParam('sort', v === 'added' ? null : v)} />
 		{#if tags?.length}
 			<button class="btn secondary" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
 				<Tags size={17} /> Tags{#if selected.length}<span class="count">{selected.length}</span>{/if}
@@ -301,7 +298,7 @@
 					</span>
 				</a>
 				<div class="foot">
-					<span title={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
+					<span use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
 					{#if b.has_text_layer === false}<span>scanned</span>{/if}
 					<a class="details" href="/book/{b.id}">Details</a>
 				</div>
@@ -388,14 +385,6 @@
 	.clear:hover {
 		background: var(--sunken);
 		color: var(--ink);
-	}
-	.sort {
-		flex: 0 0 auto;
-		display: block;
-	}
-	.sort select {
-		width: auto;
-		padding-right: 2rem;
 	}
 	.count {
 		display: inline-grid;

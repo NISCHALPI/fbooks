@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Select from '#lib/ui/Select.svelte';
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import { label, loadTags, type Scope, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
@@ -89,17 +91,37 @@
 
 	async function merge(t: Tag) {
 		const into = form.into;
-		if (!into || !confirm(`Merge “${t.name}” into “${label(tags, into)}”? This can’t be undone.`))
-			return;
+		if (!into) return;
+		const ok = await dialogs.ask({
+			title: `Merge “${t.name}” into “${label(tags, into)}”?`,
+			body: `Books tagged “${t.name}” move to “${label(tags, into)}”, and “${t.name}” becomes one of its other names. This can’t be undone.`,
+			confirm: 'Merge tags',
+			danger: true
+		});
+		if (!ok) return;
 		const params = { path: { tag_id: t.id } };
 		if (await run(() => api.POST('/api/tags/{tag_id}/merge', { params, body: { into } })))
 			editing = null;
 	}
 
 	async function remove(t: Tag) {
-		if (!confirm(`Delete “${t.name}”? Its sub-tags move up a level. No books are deleted.`)) return;
+		const ok = await dialogs.ask({
+			title: `Delete the tag “${t.name}”?`,
+			body: 'Its sub-tags move up a level. No books are deleted.',
+			confirm: 'Delete tag',
+			danger: true
+		});
+		if (!ok) return;
 		const params = { path: { tag_id: t.id } };
 		if (await run(() => api.DELETE('/api/tags/{tag_id}', { params }))) editing = null;
+	}
+
+	/** Where a tag can go: the top level, or under any tag but `except`. */
+	function places(except?: string) {
+		return [
+			{ value: '', label: 'Top level' },
+			...ordered.filter(({ tag }) => tag.id !== except).map(({ tag }) => ({ value: tag.id, label: label(tags, tag.id) }))
+		];
 	}
 </script>
 
@@ -107,12 +129,7 @@
 
 <form class="new" onsubmit={create}>
 	<input bind:value={name} placeholder="New tag" aria-label="New tag name" required maxlength="100" />
-	<select bind:value={parent} aria-label="New tag goes under">
-		<option value="">Top level</option>
-		{#each ordered as { tag } (tag.id)}
-			<option value={tag.id}>{label(tags, tag.id)}</option>
-		{/each}
-	</select>
+	<Select bind:value={parent} options={places()} label="New tag goes under" />
 	<button class="btn" disabled={busy}>Add tag</button>
 </form>
 
@@ -122,15 +139,10 @@
 			{#if editing === t.id}
 				<form class="card edit" onsubmit={(e) => save(e, t)}>
 					<label>Name <input bind:value={form.name} required maxlength="100" /></label>
-					<label>
-						Inside
-						<select bind:value={form.parent}>
-							<option value="">Top level</option>
-							{#each ordered as { tag } (tag.id)}
-								{#if tag.id !== t.id}<option value={tag.id}>{label(tags, tag.id)}</option>{/if}
-							{/each}
-						</select>
-					</label>
+					<div class="field">
+						<span>Inside</span>
+						<Select bind:value={form.parent} options={places(t.id)} label="Inside" full />
+					</div>
 					<label>
 						Other names it can be found by, separated by commas
 						<input bind:value={form.aliases} />
@@ -140,15 +152,10 @@
 						<button type="button" class="btn secondary" onclick={() => (editing = null)}>Cancel</button>
 						<button type="button" class="btn secondary danger" disabled={busy} onclick={() => remove(t)}>Delete</button>
 					</div>
-					<label>
-						Or merge it into another tag
-						<select bind:value={form.into}>
-							<option value="">Choose a tag…</option>
-							{#each ordered as { tag } (tag.id)}
-								{#if tag.id !== t.id}<option value={tag.id}>{label(tags, tag.id)}</option>{/if}
-							{/each}
-						</select>
-					</label>
+					<div class="field">
+						<span>Or merge it into another tag</span>
+						<Select bind:value={form.into} options={[{ value: '', label: 'Choose a tag…' }, ...places(t.id).slice(1)]} label="Merge into" full />
+					</div>
 					<div><button type="button" class="btn secondary" disabled={busy || !form.into} onclick={() => merge(t)}>Merge</button></div>
 				</form>
 			{:else}
@@ -171,8 +178,7 @@
 		flex-wrap: wrap;
 		margin-bottom: 1rem;
 	}
-	input,
-	select {
+	input {
 		min-width: 0;
 		max-width: 100%;
 	}
@@ -180,9 +186,15 @@
 		flex: 2 1 14rem;
 		width: auto;
 	}
-	.new select {
+	.new :global(.select) {
 		flex: 1 1 10rem;
-		width: auto;
+	}
+	.field {
+		display: grid;
+		gap: 0.3rem;
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--muted);
 	}
 	ul {
 		list-style: none;

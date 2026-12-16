@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { session } from '#lib/session.svelte.js';
@@ -17,7 +18,16 @@
 	onMount(load);
 
 	async function setSuspended(m: Member, suspend: boolean) {
-		if (suspend && !confirm(`Suspend ${m.name}? They will be signed out immediately.`)) return;
+		if (
+			suspend &&
+			!(await dialogs.ask({
+				title: `Suspend ${m.name}?`,
+				body: 'They’re signed out at once and can’t sign in until you unsuspend them. Their books stay.',
+				confirm: 'Suspend',
+				danger: true
+			}))
+		)
+			return;
 		error = '';
 		const params = { path: { user_id: m.id } };
 		const res = await (

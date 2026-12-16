@@ -8,6 +8,7 @@
 	import { session } from '#lib/session.svelte.js';
 	import { filterUrl, label, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
+	import { dialogs, toasts } from '#lib/ui/overlays.svelte.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import BookOpen from '@lucide/svelte/icons/book-open';
@@ -63,23 +64,51 @@
 			api.POST('/api/books/{book_id}/submit', { params, body: { tag_ids: chosen } })
 		);
 	const withdraw = () => act(() => api.POST('/api/books/{book_id}/withdraw', { params }));
-	const unpublish = () => {
-		if (confirm('Remove this book from the catalog? Members who already added it will keep it.'))
-			void act(() => api.POST('/api/books/{book_id}/unpublish', { params }));
-	};
+	async function unpublish() {
+		const ok = await dialogs.ask({
+			title: 'Remove this book from the catalog?',
+			body: 'Members who already added it will keep it. You can submit it again later.',
+			confirm: 'Remove from catalog'
+		});
+		if (ok) void act(() => api.POST('/api/books/{book_id}/unpublish', { params }));
+	}
 	const add = () => act(() => api.POST('/api/books/{book_id}/library', { params }));
 
+	// No question first: the toast offers Undo, which puts the book and your tags on it back.
 	async function removeFromLibrary() {
-		if (!confirm('Remove this book from your library? Your tags on it will be removed.')) return;
-		await act(() => api.DELETE('/api/books/{book_id}/library', { params }));
+		const title = d?.book.title ?? 'This book';
+		const tags = d?.personal_tags ?? [];
+		const here = params;
+		if (!(await act(() => api.DELETE('/api/books/{book_id}/library', { params: here })))) return;
+		toasts.show(`Removed “${title}” from your library.`, {
+			action: {
+				label: 'Undo',
+				run: async () => {
+					const back = await api.POST('/api/books/{book_id}/library', { params: here }).catch(() => null);
+					if (!back?.response.ok) return void toasts.error(`Couldn’t put “${title}” back. It may have left the catalog.`);
+					if (tags.length) await api.PUT('/api/books/{book_id}/personal-tags', { params: here, body: { tag_ids: tags } }).catch(() => null);
+					toasts.show(`“${title}” is back in your library.`);
+					if (here.path.book_id === id) await load();
+				}
+			}
+		});
 	}
 
 	async function deleteBook() {
-		if (!confirm('Delete this book and its file for good?')) return;
+		const ok = await dialogs.ask({
+			title: `Delete “${d?.book.title ?? 'this book'}”?`,
+			body: 'The file, your reading progress, bookmarks and highlights are deleted for good. This can’t be undone.',
+			confirm: 'Delete book',
+			danger: true
+		});
+		if (!ok) return;
 		busy = true;
 		error = notice = '';
 		const res = await api.DELETE('/api/books/{book_id}', { params }).catch(() => null);
-		if (res?.response.ok) return void goto('/library', { replace: true });
+		if (res?.response.ok) {
+			toasts.show(`Deleted “${d?.book.title ?? 'the book'}”.`);
+			return void goto('/library', { replace: true });
+		}
 		error =
 			res?.response.status === 409
 				? 'This book can’t be deleted while it’s in the catalog or in another member’s library.'
@@ -87,8 +116,14 @@
 		busy = false;
 	}
 
-	function report() {
-		const reason = prompt('What’s wrong with this book? Only admins will see this.')?.trim();
+	async function report() {
+		const reason = await dialogs.prompt({
+			title: 'Report this book',
+			body: 'Only admins will see your report.',
+			label: 'What’s wrong with it?',
+			placeholder: 'For example: it’s a different book than the title says',
+			confirm: 'Send report'
+		});
 		if (!reason) return;
 		void act(
 			() => api.POST('/api/books/{book_id}/report', { params, body: { reason } }),
@@ -96,10 +131,14 @@
 		);
 	}
 
-	function takeDown() {
-		const reason = prompt(
-			'Take this book down? It leaves the catalog and every member’s library, and can’t be submitted again. Enter the reason the owner will see.'
-		)?.trim();
+	async function takeDown() {
+		const reason = await dialogs.prompt({
+			title: `Take down “${d?.book.title ?? 'this book'}”?`,
+			body: 'It leaves the catalog and every member’s library, and can’t be submitted again.',
+			label: 'Reason (the owner will see this)',
+			confirm: 'Take down',
+			danger: true
+		});
 		if (!reason) return;
 		void act(() => api.POST('/api/admin/books/{book_id}/takedown', { params, body: { reason } }));
 	}

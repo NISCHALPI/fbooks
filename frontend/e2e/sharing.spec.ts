@@ -62,8 +62,8 @@ test.describe.serial('admin and sharing', () => {
 		await admin.getByRole('button', { name: 'Create invite link' }).click();
 		const row = admin.getByTestId('invite').first();
 		await expect(row).toContainText('active');
-		admin.once('dialog', (d) => void d.accept());
 		await row.getByRole('button', { name: 'Revoke' }).click();
+		await admin.getByRole('dialog').getByRole('button', { name: 'Revoke invite' }).click();
 		await expect(row).toContainText('revoked');
 	});
 
@@ -71,8 +71,8 @@ test.describe.serial('admin and sharing', () => {
 		const erin = await signIn(browser, 'erin', 'erin@example.com');
 		await admin.getByRole('link', { name: 'Members' }).click();
 		const row = admin.getByTestId('member').filter({ hasText: 'erin@example.com' });
-		admin.once('dialog', (d) => void d.accept());
 		await row.getByRole('button', { name: 'Suspend' }).click();
+		await admin.getByRole('dialog').getByRole('button', { name: 'Suspend' }).click();
 		await expect(row).toContainText('suspended');
 		expect((await erin.page.request.get('/api/books')).status()).toBe(401);
 		await row.getByRole('button', { name: 'Unsuspend' }).click();
@@ -82,9 +82,17 @@ test.describe.serial('admin and sharing', () => {
 
 	let bookUrl = '';
 
+	/** Fills in the app's text dialog and presses its confirm button. */
+	async function answer(p: Page, text: string, button: string) {
+		const dialog = p.getByRole('dialog');
+		await dialog.getByRole('textbox').fill(text);
+		await dialog.getByRole('button', { name: button }).click();
+	}
+
 	async function addTag(name: string, parent?: string) {
 		await admin.getByLabel('New tag name').fill(name);
-		await admin.getByLabel('New tag goes under').selectOption({ label: parent ?? 'Top level' });
+		await admin.getByRole('button', { name: /^New tag goes under/ }).click();
+		await admin.getByRole('option', { name: parent ?? 'Top level', exact: true }).click();
 		await admin.getByRole('button', { name: 'Add tag' }).click();
 		await expect(admin.getByTestId('tag-row').filter({ hasText: name })).toBeVisible();
 	}
@@ -182,8 +190,8 @@ test.describe.serial('admin and sharing', () => {
 	test('unpublishing leaves the book with members who added it', async ({ browser }) => {
 		const erin = await signIn(browser, 'erin', 'erin@example.com');
 		await erin.page.goto(bookUrl);
-		erin.page.once('dialog', (d) => void d.accept());
 		await erin.page.getByRole('button', { name: 'Remove from the catalog' }).click();
+		await erin.page.getByRole('dialog').getByRole('button', { name: 'Remove from catalog' }).click();
 		await expect(erin.page.getByRole('button', { name: 'Submit to catalog' })).toBeVisible();
 		await erin.ctx.close();
 
@@ -204,8 +212,8 @@ test.describe.serial('admin and sharing', () => {
 		await expect(p.getByText('Waiting for an admin to review it')).toBeVisible();
 
 		await admin.goto('/admin?tab=review');
-		admin.once('dialog', (d) => void d.accept('Please add the author'));
 		await admin.getByTestId('review').getByRole('button', { name: 'Reject' }).click();
+		await answer(admin, 'Please add the author', 'Reject');
 		await expect(admin.getByText('Nothing is waiting for review.')).toBeVisible();
 
 		await p.reload();
@@ -221,15 +229,15 @@ test.describe.serial('admin and sharing', () => {
 	test('a report leads to a takedown that removes the book from other libraries', async ({ browser }) => {
 		const frank = await signIn(browser, 'frank', 'frank@example.com');
 		await frank.page.goto(bookUrl);
-		frank.page.once('dialog', (d) => void d.accept('This is not ours to share'));
 		await frank.page.getByRole('button', { name: 'Report' }).click();
+		await answer(frank.page, 'This is not ours to share', 'Send report');
 		await expect(frank.page.getByText('An admin will take a look.')).toBeVisible();
 
 		await admin.goto('/admin?tab=reports');
 		const report = admin.getByTestId('report');
 		await expect(report).toContainText('This is not ours to share');
-		admin.once('dialog', (d) => void d.accept('Copyright'));
 		await report.getByRole('button', { name: 'Take down' }).click();
+		await answer(admin, 'Copyright', 'Take down');
 		await expect(admin.getByText('No open reports.')).toBeVisible();
 
 		await frank.page.goto('/library');

@@ -21,6 +21,8 @@
 	import Book from '@lucide/svelte/icons/book';
 	import Tags from '@lucide/svelte/icons/tags';
 	import CornerDownLeft from '@lucide/svelte/icons/corner-down-left';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
 
 	type BookOut = components['schemas']['BookOut'];
 	type Entry = {
@@ -53,6 +55,14 @@
 		...(session.user?.role === 'admin'
 			? [{ id: 'p-admin', group: 'Go to', label: 'Admin', icon: ShieldCheck, run: to('/admin') }]
 			: []),
+		{
+			id: 'a-keys',
+			group: 'Settings',
+			label: 'Keyboard shortcuts',
+			hint: '?',
+			icon: Keyboard,
+			run: () => (shortcuts.open = true)
+		},
 		{
 			id: 'a-theme',
 			group: 'Settings',
@@ -185,6 +195,11 @@
 		// "/" jumps to the page's own search box, or opens the palette where there is none.
 		const target = e.target as HTMLElement | null;
 		const typing = target?.closest('input, textarea, select, [contenteditable="true"]');
+		if (e.key === '?' && !typing && !e.metaKey && !e.ctrlKey && !palette.open) {
+			e.preventDefault();
+			shortcuts.open = !shortcuts.open;
+			return;
+		}
 		if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !palette.open) {
 			e.preventDefault();
 			const box = document.querySelector<HTMLInputElement>('main input[type="search"]');

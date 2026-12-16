@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import TagPicker from '#lib/components/TagPicker.svelte';
@@ -43,8 +44,13 @@
 		return decide(() => api.POST('/api/admin/books/{book_id}/approve', { params, body }));
 	}
 
-	function reject(i: Item) {
-		const reason = prompt(`Why is “${i.book.title}” being rejected? The owner will see this.`)?.trim();
+	async function reject(i: Item) {
+		const reason = await dialogs.prompt({
+			title: `Reject “${i.book.title}”?`,
+			body: 'The owner can fix it and submit it again.',
+			label: 'Reason (the owner will see this)',
+			confirm: 'Reject'
+		});
 		if (!reason) return;
 		const params = { path: { book_id: i.book.id } };
 		return decide(() => api.POST('/api/admin/books/{book_id}/reject', { params, body: { reason } }));
