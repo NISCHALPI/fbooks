@@ -609,6 +609,18 @@ test.describe.serial('reader', () => {
 		await m.ctx.close();
 	});
 
+	test('on a phone: the library and stats pages fit the screen', async ({ browser }) => {
+		const m = await signIn(browser, { viewport: { width: 360, height: 700 }, hasTouch: true });
+		for (const path of ['/library', '/stats']) {
+			await m.page.goto(path);
+			await expect(m.page.getByRole('link', { name: 'Stats' })).toBeVisible();
+			await expect(m.page.locator('main h1')).toBeVisible();
+			const width = await m.page.evaluate(() => document.documentElement.scrollWidth);
+			expect(width, path).toBeLessThanOrEqual(360);
+		}
+		await m.ctx.close();
+	});
+
 	test('on a phone: tapping a PDF hides and shows the toolbars; pinching zooms it', async ({ browser }) => {
 		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 		await openBook(m.page, 'Long Notes');

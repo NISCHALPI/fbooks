@@ -128,5 +128,11 @@
 		.name {
 			display: none;
 		}
+		.bar {
+			gap: 0.75rem;
+		}
+		nav {
+			gap: 0.75rem;
+		}
 	}
 </style>

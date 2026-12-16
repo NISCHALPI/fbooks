@@ -613,6 +613,12 @@
 		display: flex;
 		gap: 0.15rem;
 	}
+	@media (max-width: 600px) {
+		/* No room for a title next to the buttons; half a letter of it is worse than none. */
+		.title {
+			visibility: hidden;
+		}
+	}
 	.icon {
 		min-width: 44px;
 		min-height: 44px;
