@@ -1,0 +1,12 @@
+# Only the frontend sources and the Caddyfile go into this image. In particular, not deploy/.env.
+*
+!frontend
+!deploy/Caddyfile
+frontend/node_modules
+frontend/build
+frontend/.svelte-kit
+frontend/test-results
+frontend/playwright-report
+frontend/e2e
+frontend/.env
+frontend/.env.*
