@@ -23,9 +23,24 @@ export interface Position {
 	label: string;
 }
 
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+export const HIGHLIGHT_COLORS: Record<HighlightColor, string> = {
+	yellow: '#f5c400',
+	green: '#3fb950',
+	blue: '#3b82f6',
+	pink: '#ec4899'
+};
+
+/** Text the reader has selected: where it is, plus the words themselves. */
+export interface TextSelection extends Position {
+	quote: string;
+}
+
 /** What an engine needs from the shell around it. */
 export interface EngineHost {
 	position(p: Position): void;
+	selection(sel: TextSelection | null): void;
 	tap(zone: 'prev' | 'center' | 'next'): void;
 	/** A key pressed inside an engine-owned frame. Return true if handled. */
 	key(e: KeyboardEvent): boolean;
@@ -36,8 +51,13 @@ export interface EngineHost {
 export interface ReaderEngine {
 	readonly kind: 'epub' | 'pdf';
 	open(initial: string | null): Promise<TocItem[]>;
-	goToLocator(locator: string): void;
+	/** Resolves once the book is showing that place. */
+	goToLocator(locator: string): Promise<void>;
 	goTo(tocId: string): void;
+	/** Is this saved position on the page currently shown? */
+	isHere(locator: string): boolean;
+	setHighlights(list: { locator: string; color: HighlightColor }[]): void;
+	clearSelection(): void;
 	next(): void;
 	prev(): void;
 	goToPercent(percent: number): void;

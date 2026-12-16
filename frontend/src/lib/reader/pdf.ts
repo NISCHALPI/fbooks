@@ -6,6 +6,7 @@ import './pdf.css';
 import {
 	ZOOM,
 	type EngineHost,
+	type HighlightColor,
 	type ReaderEngine,
 	type ReaderSettings,
 	type TocItem
@@ -330,10 +331,21 @@ export class PdfEngine implements ReaderEngine {
 		});
 	}
 
-	goToLocator(locator: string) {
+	async goToLocator(locator: string) {
 		const m = LOCATOR.exec(locator);
 		if (m) this.scrollToPage(Number(m[1]) - 1, Number(m[2]));
+		// Positions are reported from an animation frame after the scroll; wait for that.
+		await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 	}
+
+	isHere(locator: string): boolean {
+		const m = LOCATOR.exec(locator);
+		return !!m && this.slots.length > 0 && Number(m[1]) === this.anchor().i + 1;
+	}
+
+	// Highlighting is EPUB-only for now.
+	setHighlights(_list: { locator: string; color: HighlightColor }[]) {}
+	clearSelection() {}
 
 	goToPage(n: number) {
 		if (Number.isFinite(n)) this.scrollToPage(Math.round(n) - 1);

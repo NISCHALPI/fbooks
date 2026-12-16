@@ -1,14 +1,19 @@
 <script lang="ts">
 	import type { components } from '#lib/api/schema.js';
+	import MarksList from '#lib/components/MarksList.svelte';
+	import { Annotations } from '#lib/reader/annotations.svelte.js';
 	import { ProgressSync, decideStart, type OtherDevice } from '#lib/reader/progress.js';
 	import { ReaderPrefs } from '#lib/reader/settings.svelte.js';
 	import {
 		FONT_SCALE,
+		HIGHLIGHT_COLORS,
 		THEMES,
 		ZOOM,
 		type EngineHost,
+		type HighlightColor,
 		type Position,
 		type ReaderEngine,
+		type TextSelection,
 		type Theme,
 		type TocItem
 	} from '#lib/reader/types.js';
@@ -21,6 +26,8 @@
 	// The page keys this component by book id, so `book` never changes during its life.
 	// svelte-ignore state_referenced_locally
 	const sync = new ProgressSync(book.id);
+	// svelte-ignore state_referenced_locally
+	const marks = new Annotations(book.id);
 
 	let root: HTMLDivElement;
 	let stage: HTMLDivElement;
@@ -30,7 +37,11 @@
 	let errorText = $state('');
 	let toc = $state<TocItem[]>([]);
 	let pos = $state<Position>({ locator: '', percent: 0, label: '' });
-	let sheet = $state<null | 'toc' | 'settings' | 'goto'>(null);
+	let sheet = $state<null | 'toc' | 'marks' | 'settings' | 'goto'>(null);
+	let selection = $state.raw<TextSelection | null>(null);
+	// Set while the reader is looking at a bookmark or search result: where they were before they
+	// jumped. Their place is not saved until they either go back or choose to read from here.
+	let peek = $state.raw<Position | null>(null);
 	let chrome = $state(true);
 	let fullscreen = $state(false);
 	let canFullscreen = $state(false);
@@ -52,8 +63,12 @@
 				baseline = p.locator;
 				return;
 			}
+			if (peek) return;
 			if (p.locator !== baseline) baseline = ''; // the reader has moved: everything saves now
 			if (baseline === '') sync.record(p);
+		},
+		selection(sel) {
+			selection = sel;
 		},
 		tap(zone) {
 			if (zone === 'prev') engine?.prev();
@@ -86,6 +101,64 @@
 		engine = null;
 	});
 
+	$effect(() => {
+		engine?.setHighlights(
+			marks.highlights.map((h) => ({ locator: h.locator, color: h.color ?? 'yellow' }))
+		);
+	});
+
+	// The bookmark on the page being shown, if there is one. Reading `pos` makes it re-check
+	// after every page turn.
+	const bookmarkHere = $derived.by(() => {
+		const e = engine;
+		if (!e || !pos.locator) return null;
+		return marks.bookmarks.find((b) => e.isHere(b.locator)) ?? null;
+	});
+
+	let bookmarkBusy = false;
+	async function toggleBookmark() {
+		if (bookmarkBusy || status !== 'ready' || !pos.locator) return;
+		bookmarkBusy = true;
+		try {
+			const here = bookmarkHere;
+			if (!here) await marks.addBookmark(pos);
+			else if (!here.note || confirm('Remove this bookmark and its note?'))
+				await marks.remove(here.id);
+		} finally {
+			bookmarkBusy = false;
+		}
+	}
+
+	async function highlight(color: HighlightColor, withNote = false) {
+		const sel = selection;
+		if (!sel) return;
+		selection = null;
+		engine?.clearSelection();
+		const made = await marks.addHighlight(sel, color);
+		if (made && withNote) sheet = 'marks';
+	}
+
+	/** Go and look at another place without giving up the saved reading position. */
+	function jump(locator: string) {
+		if (!engine) return;
+		if (!peek) peek = { ...pos };
+		sheet = null;
+		void engine.goToLocator(locator);
+	}
+
+	async function backFromPeek() {
+		if (!peek || !engine) return;
+		const origin = peek;
+		await engine.goToLocator(origin.locator);
+		peek = null;
+	}
+
+	function readFromHere() {
+		peek = null;
+		baseline = '';
+		sync.record(pos);
+	}
+
 	// Push preference changes to the engine and remember them on this device.
 	$effect(() => {
 		const s = prefs.snapshot();
@@ -95,6 +168,7 @@
 
 	async function start() {
 		sync.onConflict = (other) => (otherDevice = other);
+		void marks.load();
 		try {
 			const remote = await sync.remote();
 			const decision = decideStart(sync.local(), remote);
@@ -135,7 +209,8 @@
 	function acceptOtherDevice() {
 		if (otherDevice) {
 			sync.adopt(otherDevice);
-			engine?.goToLocator(otherDevice.locator);
+			peek = null;
+			void engine?.goToLocator(otherDevice.locator);
 		}
 		otherDevice = null;
 	}
@@ -160,9 +235,9 @@
 			}
 			return false;
 		}
-		if (sheet === 'goto' || sheet === 'toc' || sheet === 'settings') {
+		if (sheet) {
 			// A sheet is open: only the toggles below apply, not page turns.
-			if (!['t', 's', 'g'].includes(e.key.toLowerCase())) return false;
+			if (!['t', 's', 'g', 'm'].includes(e.key.toLowerCase())) return false;
 		}
 		switch (e.key) {
 			case 'ArrowRight':
@@ -201,6 +276,12 @@
 			case 't':
 				toggle('toc');
 				return true;
+			case 'm':
+				toggle('marks');
+				return true;
+			case 'b':
+				void toggleBookmark();
+				return true;
 			case 's':
 				toggle('settings');
 				return true;
@@ -223,7 +304,7 @@
 
 	// ---- actions ----------------------------------------------------------------------
 
-	function toggle(name: 'toc' | 'settings' | 'goto') {
+	function toggle(name: 'toc' | 'marks' | 'settings' | 'goto') {
 		sheet = sheet === name ? null : name;
 		if (sheet === 'goto') gotoValue = isPdf ? String(pageNow()) : String(Math.round(pos.percent));
 	}
@@ -277,8 +358,9 @@
 		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library">←</a>
 		<h1 class="title" title={book.title}>{book.title}</h1>
 		<div class="tools">
+			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" title="Bookmark (b)">{bookmarkHere ? '★' : '☆'}</button>
 			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" title="Go to (g)">⌖</button>
-			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc'} title="Contents (t)">☰</button>
+			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} title="Contents (t)">☰</button>
 			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} title="Display (s)">Aa</button>
 			{#if canFullscreen}
 				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" title="Full screen (f)">{fullscreen ? '⤡' : '⤢'}</button>
@@ -303,6 +385,26 @@
 	{#if !isPdf && status === 'ready'}
 		<button class="edge prev" onclick={() => engine?.prev()} aria-label="Previous page" tabindex="-1">‹</button>
 		<button class="edge next" onclick={() => engine?.next()} aria-label="Next page" tabindex="-1">›</button>
+	{/if}
+
+	{#if marks.error}
+		<div class="banner" role="alert">
+			<span>{marks.error}</span>
+			<button class="btn secondary small" onclick={() => (marks.error = '')}>Dismiss</button>
+		</div>
+	{:else if selection && !otherDevice}
+		<div class="banner" role="toolbar" aria-label="Highlight selected text">
+			{#each Object.entries(HIGHLIGHT_COLORS) as [name, hex] (name)}
+				<button class="swatch" style:background={hex} onclick={() => highlight(name as HighlightColor)} aria-label="Highlight {name}"></button>
+			{/each}
+			<button class="btn secondary small" onclick={() => highlight('yellow', true)}>Highlight and add note</button>
+		</div>
+	{:else if peek && !otherDevice}
+		<div class="banner" role="status" data-testid="peek">
+			<span>Your place is kept while you look around.</span>
+			<button class="btn small" onclick={backFromPeek}>Back to {peek.label || `${Math.round(peek.percent)}%`}</button>
+			<button class="btn secondary small" onclick={readFromHere}>Read from here</button>
+		</div>
 	{/if}
 
 	{#if otherDevice}
@@ -340,11 +442,19 @@
 	{#if sheet}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="scrim" onclick={() => (sheet = null)}></div>
-		<div class="sheet" role="dialog" aria-modal="true" aria-label={sheet === 'toc' ? 'Contents' : sheet === 'goto' ? 'Go to' : 'Display settings'}>
+		<div class="sheet" role="dialog" aria-modal="true" aria-label={sheet === 'toc' ? 'Contents' : sheet === 'marks' ? 'Bookmarks and highlights' : sheet === 'goto' ? 'Go to' : 'Display settings'}>
 			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close">✕</button>
 
-			{#if sheet === 'toc'}
-				<h2>Contents</h2>
+			{#if sheet === 'toc' || sheet === 'marks'}
+				<div class="tabs" role="tablist">
+					<button role="tab" aria-selected={sheet === 'toc'} onclick={() => (sheet = 'toc')}>Contents</button>
+					<button role="tab" aria-selected={sheet === 'marks'} onclick={() => (sheet = 'marks')}>Bookmarks</button>
+				</div>
+			{/if}
+
+			{#if sheet === 'marks'}
+				<MarksList {marks} onjump={jump} />
+			{:else if sheet === 'toc'}
 				{#if toc.length === 0}
 					<p class="muted">This book has no table of contents.</p>
 				{:else}
@@ -405,6 +515,8 @@
 						<dt>← →</dt><dd>Previous / next {isPdf ? 'page' : 'page'}</dd>
 						{#if !isPdf}<dt>Space, Page Up/Down</dt><dd>Scroll by page</dd>{/if}
 						<dt>t</dt><dd>Contents</dd>
+						<dt>b</dt><dd>Bookmark this page</dd>
+						<dt>m</dt><dd>Bookmarks and highlights</dd>
 						<dt>g</dt><dd>Go to {isPdf ? 'page' : 'percent'}</dd>
 						<dt>s</dt><dd>Display settings</dd>
 						<dt>+ / −</dt><dd>{isPdf ? 'Zoom' : 'Text size'}</dd>
@@ -619,6 +731,41 @@
 		position: absolute;
 		top: 0.4rem;
 		right: 0.4rem;
+	}
+	.icon.on {
+		color: var(--accent, #8c2f39);
+	}
+	.icon:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.swatch {
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		border: 2px solid var(--bg);
+		cursor: pointer;
+	}
+	.tabs {
+		display: flex;
+		gap: 0.25rem;
+		margin: 0 2.75rem 0.8rem 0;
+	}
+	.tabs button {
+		min-height: 40px;
+		padding: 0.25rem 0.75rem;
+		background: none;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+		opacity: 0.7;
+	}
+	.tabs button[aria-selected='true'] {
+		border-color: var(--accent, #8c2f39);
+		opacity: 1;
+		font-weight: 600;
 	}
 	h2 {
 		margin: 0.2rem 0 0.8rem;

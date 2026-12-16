@@ -361,6 +361,117 @@ test.describe.serial('reader', () => {
 			.toMatch(/^p4@/);
 	});
 
+	// ---- bookmarks and highlights ----------------------------------------------------
+
+	const star = () => page.getByRole('button', { name: 'Bookmark this page' });
+
+	test('PDF: a bookmark persists, takes a note, and jumping to it keeps your place', async () => {
+		await arrange('p5@0.000', 13.3, 'in-sync');
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 5 / 30');
+		await expect(star()).toHaveAttribute('aria-pressed', 'false');
+		await page.keyboard.press('b');
+		await expect(star()).toHaveAttribute('aria-pressed', 'true');
+
+		await page.keyboard.press('m');
+		const mark = page.getByTestId('mark');
+		await expect(mark).toHaveCount(1);
+		await mark.getByRole('button', { name: 'Add note' }).click();
+		// Markup in a note must be shown as text, never interpreted.
+		const text = '<img src=x onerror="window.pwned=1"> check this proof';
+		await mark.getByLabel('Note').fill(text);
+		await mark.getByRole('button', { name: 'Save note' }).click();
+		await expect(mark.locator('.note')).toHaveText(text);
+		await expect(mark.locator('img')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await arrange('p12@0.000', 36.7, 'in-sync');
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 12 / 30');
+		await expect(star()).toHaveAttribute('aria-pressed', 'false');
+		await page.keyboard.press('m');
+		await expect(page.getByTestId('mark').locator('.note')).toHaveText(text);
+		await page.getByTestId('mark').locator('.jump').click();
+		await expect(where(page)).toHaveText('Page 5 / 30');
+		await expect(star()).toHaveAttribute('aria-pressed', 'true');
+
+		// Looking at the bookmark, and even turning a page there, must not move the saved place.
+		await expect(page.getByTestId('peek')).toBeVisible();
+		await page.keyboard.press('ArrowRight');
+		await expect(where(page)).toHaveText('Page 6 / 30');
+		await page.waitForTimeout(3000);
+		expect((await savedProgress(page, 'Long Notes')).locator).toBe('p12@0.000');
+
+		await page.getByRole('button', { name: 'Back to Page 12 / 30' }).click();
+		await expect(where(page)).toHaveText('Page 12 / 30');
+		await expect(page.getByTestId('peek')).toBeHidden();
+	});
+
+	test('PDF: "Read from here" makes the place you jumped to the saved one', async () => {
+		await page.keyboard.press('m');
+		await page.getByTestId('mark').locator('.jump').click();
+		await expect(where(page)).toHaveText('Page 5 / 30');
+		await page.getByRole('button', { name: 'Read from here' }).click();
+		await expect
+			.poll(async () => (await savedProgress(page, 'Long Notes')).locator, { timeout: 8000 })
+			.toMatch(/^p5@/);
+	});
+
+	test('PDF: a bookmark can be removed', async () => {
+		page.once('dialog', (d) => void d.accept()); // it has a note, so it asks first
+		await star().click();
+		await expect(star()).toHaveAttribute('aria-pressed', 'false');
+		await page.keyboard.press('m');
+		await expect(page.getByTestId('mark')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+	});
+
+	test('EPUB: selected text can be highlighted, survives a reload, and can be deleted', async () => {
+		await openBook(page, 'Topology Notes');
+		await page.keyboard.press('t');
+		await page.getByRole('button', { name: /Chapter 3/ }).click();
+		const frame = page.frameLocator('iframe');
+		await expect(frame.locator('h1', { hasText: 'Chapter 3' })).toBeVisible();
+
+		await frame.locator('h1').selectText();
+		const bar = page.getByRole('toolbar', { name: 'Highlight selected text' });
+		await bar.getByRole('button', { name: 'Highlight green' }).click();
+		await expect(bar).toBeHidden();
+		const drawn = page.locator('.fb-highlight');
+		await expect(drawn).not.toHaveCount(0);
+		await expect(drawn.first()).toHaveAttribute('fill', '#3fb950');
+
+		await page.reload();
+		await expect(where(page)).toHaveText(/\S/);
+		await page.keyboard.press('m');
+		const mark = page.getByTestId('mark');
+		await expect(mark).toHaveCount(1);
+		await expect(mark.locator('.quote')).toContainText('Chapter 3');
+		await mark.locator('.jump').click();
+		await expect(frame.locator('h1', { hasText: 'Chapter 3' })).toBeVisible();
+		await expect(page.locator('.fb-highlight')).not.toHaveCount(0);
+
+		await page.keyboard.press('m');
+		await mark.getByRole('button', { name: 'Delete' }).click();
+		await expect(mark).toHaveCount(0);
+		await expect(page.locator('.fb-highlight')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+	});
+
+	test('EPUB: bookmarking a page lights the star there and not elsewhere', async () => {
+		await openBook(page, 'Topology Notes');
+		await page.keyboard.press('t');
+		await page.getByRole('button', { name: /Chapter 5/ }).click();
+		await expect(page.frameLocator('iframe').locator('h1', { hasText: 'Chapter 5' })).toBeVisible();
+		await expect(where(page)).toContainText('Chapter 5');
+		await page.keyboard.press('b');
+		await expect(star()).toHaveAttribute('aria-pressed', 'true');
+		await page.keyboard.press('t');
+		await page.getByRole('button', { name: /Chapter 2/ }).click();
+		await expect(where(page)).toContainText('Chapter 2');
+		await expect(star()).toHaveAttribute('aria-pressed', 'false');
+	});
+
 	// ---- phones ----------------------------------------------------------------------
 
 	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {

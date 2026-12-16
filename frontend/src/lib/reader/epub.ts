@@ -1,7 +1,9 @@
-import ePub from 'epubjs';
+import ePub, { EpubCFI } from 'epubjs';
 import {
+	HIGHLIGHT_COLORS,
 	THEMES,
 	type EngineHost,
+	type HighlightColor,
 	type ReaderEngine,
 	type ReaderSettings,
 	type TocItem
@@ -26,6 +28,9 @@ export class EpubEngine implements ReaderEngine {
 	private tocHrefs = new Map<string, string>();
 	private destroyed = false;
 	private settings: ReaderSettings;
+	private highlights = new Map<string, HighlightColor>();
+	private wanted: { locator: string; color: HighlightColor }[] = [];
+	private selectedIn: any = null;
 
 	constructor(
 		private el: HTMLElement,
@@ -51,6 +56,8 @@ export class EpubEngine implements ReaderEngine {
 		this.applyNow();
 		this.rendition.hooks.content.register((contents: any) => this.wire(contents));
 		this.rendition.on('relocated', (loc: any) => this.relocated(loc));
+		this.rendition.on('selected', (cfi: string, contents: any) => this.selected(cfi, contents));
+		this.drawHighlights();
 
 		try {
 			await this.rendition.display(initial || undefined);
@@ -99,8 +106,84 @@ export class EpubEngine implements ReaderEngine {
 		if (this.current) this.relocated(this.current);
 	}
 
+	private selected(cfi: string, contents: any) {
+		if (this.destroyed || !this.current) return;
+		const quote = String(contents.window.getSelection()?.toString() ?? '')
+			.replace(/\s+/g, ' ')
+			.trim();
+		if (!quote) return;
+		this.selectedIn = contents;
+		let percent = 0;
+		if (this.locationsReady) percent = (this.book.locations.percentageFromCfi(cfi) ?? 0) * 100;
+		this.host.selection({
+			locator: cfi,
+			quote,
+			percent: Math.min(100, Math.max(0, percent)),
+			label: this.labelFor(this.current.start.href)
+		});
+	}
+
+	private labelFor(href: string): string {
+		try {
+			return String(this.book.navigation.get(href)?.label ?? '').trim();
+		} catch {
+			return ''; // section without a TOC entry
+		}
+	}
+
+	clearSelection() {
+		try {
+			this.selectedIn?.window?.getSelection()?.removeAllRanges();
+		} catch {
+			/* that chapter is no longer on screen */
+		}
+		this.selectedIn = null;
+	}
+
+	setHighlights(list: { locator: string; color: HighlightColor }[]) {
+		this.wanted = list;
+		this.drawHighlights();
+	}
+
+	private drawHighlights() {
+		if (!this.rendition || this.destroyed) return;
+		const next = new Map(this.wanted.map((h) => [h.locator, h.color]));
+		for (const [cfi, color] of this.highlights) {
+			if (next.get(cfi) !== color) {
+				this.rendition.annotations.remove(cfi, 'highlight');
+				this.highlights.delete(cfi);
+			}
+		}
+		for (const [cfi, color] of next) {
+			if (this.highlights.has(cfi)) continue;
+			try {
+				this.rendition.annotations.highlight(cfi, {}, undefined, 'fb-highlight', {
+					fill: HIGHLIGHT_COLORS[color],
+					'fill-opacity': '0.35',
+					'mix-blend-mode': 'normal'
+				});
+				this.highlights.set(cfi, color);
+			} catch {
+				/* a locator this copy of the book doesn't understand: it stays in the list only */
+			}
+		}
+	}
+
+	isHere(locator: string): boolean {
+		const loc = this.current;
+		if (!loc?.start?.cfi || !loc?.end?.cfi) return false;
+		if (locator === loc.start.cfi) return true;
+		try {
+			const cmp = new (EpubCFI as any)();
+			return cmp.compare(locator, loc.start.cfi) >= 0 && cmp.compare(locator, loc.end.cfi) < 0;
+		} catch {
+			return false;
+		}
+	}
+
 	private relocated(loc: any) {
 		if (this.destroyed || !loc?.start) return;
+		if (loc.start.cfi !== this.current?.start?.cfi) this.host.selection(null);
 		this.current = loc;
 		let percent: number;
 		if (loc.atEnd) percent = 100;
@@ -113,12 +196,7 @@ export class EpubEngine implements ReaderEngine {
 			const within = d?.total ? (d.page - 1) / d.total : 0;
 			percent = ((loc.start.index + within) / total) * 100;
 		}
-		let label = '';
-		try {
-			label = String(this.book.navigation.get(loc.start.href)?.label ?? '').trim();
-		} catch {
-			/* section without a TOC entry */
-		}
+		const label = this.labelFor(loc.start.href);
 		this.host.position({ locator: loc.start.cfi, percent: Math.min(100, percent), label });
 	}
 
@@ -127,6 +205,9 @@ export class EpubEngine implements ReaderEngine {
 		const doc: Document = contents.document;
 		doc.addEventListener('keydown', (e) => {
 			if (this.host.key(e)) e.preventDefault();
+		});
+		doc.addEventListener('selectionchange', () => {
+			if (contents.window.getSelection()?.isCollapsed) this.host.selection(null);
 		});
 
 		let start: { x: number; y: number; t: number } | null = null;
@@ -147,13 +228,14 @@ export class EpubEngine implements ReaderEngine {
 			const quick = Date.now() - start.t < TAP_MAX_MS;
 			const s = start;
 			start = null;
+			// Dragging a selection handle sideways is not a page turn.
+			if (contents.window.getSelection()?.toString()) return;
 			if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
 				this.host.tap(dx < 0 ? 'next' : 'prev');
 				return;
 			}
 			if (!quick || Math.hypot(dx, dy) > TAP_MAX_MOVE_PX) return;
 			if ((e.target as Element | null)?.closest?.('a')) return; // let links work
-			if (contents.window.getSelection()?.toString()) return;
 			// The book's iframe is as wide as all of the chapter's columns and is scrolled sideways
 			// inside the stage, so a position inside it must be mapped to the visible stage.
 			const frame = contents.window.frameElement as HTMLElement | null;
@@ -191,8 +273,8 @@ export class EpubEngine implements ReaderEngine {
 		if (sizeChanged && cfi) void this.rendition.display(cfi);
 	}
 
-	goToLocator(locator: string) {
-		void this.rendition.display(locator).catch(() => {});
+	async goToLocator(locator: string) {
+		await this.rendition.display(locator).catch(() => {});
 	}
 
 	goTo(tocId: string) {
