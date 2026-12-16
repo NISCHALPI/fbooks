@@ -270,6 +270,7 @@
 		color: var(--muted);
 		white-space: nowrap;
 	}
+	input:not([type]),
 	input[type='text'],
 	input[type='email'],
 	input[type='search'],
@@ -288,6 +289,7 @@
 			border-color 0.15s,
 			box-shadow 0.15s;
 	}
+	input:not([type]):focus,
 	input[type='text']:focus,
 	input[type='email']:focus,
 	input[type='search']:focus,

@@ -122,15 +122,6 @@
 		margin: 0;
 		font-size: 1.1rem;
 	}
-	input {
-		min-height: 44px;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-	}
 	code {
 		overflow-wrap: anywhere;
 		user-select: all;
