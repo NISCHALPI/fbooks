@@ -45,6 +45,16 @@
 	const filtered = $derived(q !== '' || selected.length > 0);
 
 	let typed = $state(untrack(() => q));
+	// Back, "Clear filters" and the Library link change the URL; the box follows. Changes the box made
+	// itself are skipped, so text typed while one is landing is not replaced.
+	let written: string | null = null; // the last q this box put in the URL
+	$effect(() => {
+		const v = q;
+		untrack(() => {
+			if (v !== written && typed.trim() !== v) typed = v;
+			written = null;
+		});
+	});
 	let tagsOpen = $state(false);
 	$effect(() => {
 		if (selected.length) tagsOpen = true;
@@ -60,11 +70,15 @@
 	let debounce: ReturnType<typeof setTimeout> | undefined;
 	function onType() {
 		clearTimeout(debounce);
-		debounce = setTimeout(() => setParam('q', typed.trim() || null), 200);
+		debounce = setTimeout(() => {
+			written = typed.trim();
+			setParam('q', written || null);
+		}, 200);
 	}
 	function clearSearch() {
 		typed = '';
 		clearTimeout(debounce);
+		written = '';
 		setParam('q', null);
 	}
 
