@@ -249,6 +249,7 @@ class Annotation(Base):
     note: Mapped[str | None] = mapped_column(Text)
     color: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
 
 
 class ReadingSession(Base):
