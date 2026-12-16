@@ -44,6 +44,9 @@ export class UploadQueue {
 	items = $state<UploadItem[]>([]);
 	/** Few parallel uploads keep each one fast and the server's connection pool free. */
 	readonly maxParallel = 2;
+	/** Goes up each time a book is added, so open pages can refresh. */
+	added = $state(0);
+	pending = $derived(this.items.filter((i) => i.status === 'queued' || i.status === 'uploading'));
 	#active = 0;
 
 	add(files: Iterable<File>) {
@@ -109,6 +112,7 @@ export class UploadQueue {
 				item.status = 'done';
 				item.progress = 1;
 				item.bookId = (body as { id: string }).id;
+				this.added++;
 			} else {
 				item.status = 'error';
 				item.message = describe(xhr.status, body);
@@ -127,3 +131,6 @@ export class UploadQueue {
 		xhr.send(item.file);
 	}
 }
+
+/** One queue for the whole app: uploads keep going while the person moves between pages. */
+export const uploads = new UploadQueue();

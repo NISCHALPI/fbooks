@@ -50,7 +50,8 @@ const locator = async (p: Page) => (await where(p).getAttribute('data-locator'))
 
 async function openBook(page: Page, title: string) {
 	await page.goto('/library');
-	await page.getByRole('link', { name: new RegExp(title) }).click();
+	// A book being read is on the Continue reading shelf too; the last link is the one in the grid.
+	await page.getByRole('link', { name: new RegExp(title) }).last().click();
 	await expect(page.getByTestId('stage')).toBeVisible();
 	await expect(where(page)).toHaveText(/\S/); // the book has opened: shortcuts are live
 }
@@ -123,7 +124,7 @@ test.describe.serial('reader', () => {
 		await expect(where(page)).toHaveText('Page 16 / 30');
 		await expect.poll(async () => (await savedProgress(page, 'Long Notes')).percent, { timeout: 8000 }).toBeGreaterThan(45);
 		await page.getByRole('link', { name: 'Back to library' }).click();
-		await expect(page.getByRole('link', { name: /Long Notes/ }).locator('.bar')).toBeVisible();
+		await expect(page.getByRole('link', { name: /Long Notes/ }).first().getByTestId('progress')).toBeVisible();
 	});
 
 	test('PDF: zoom (buttons and ctrl+wheel) re-lays out and keeps the page', async () => {
@@ -418,8 +419,9 @@ test.describe.serial('reader', () => {
 	});
 
 	test('PDF: a bookmark can be removed', async () => {
-		page.once('dialog', (d) => void d.accept()); // it has a note, so it asks first
 		await star().click();
+		// It has a note, so it asks first.
+		await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 		await expect(star()).toHaveAttribute('aria-pressed', 'false');
 		await page.keyboard.press('m');
 		await expect(page.getByTestId('mark')).toHaveCount(0);
@@ -621,6 +623,8 @@ test.describe.serial('reader', () => {
 
 		// The sheet rises from the bottom and fits the screen.
 		await m.page.getByRole('button', { name: 'Contents' }).click();
+		// Measure where the sheet comes to rest, not partway through its slide-in.
+		await m.page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 		const box = (await m.page.getByRole('dialog').boundingBox())!;
 		expect(box.width).toBeLessThanOrEqual(390);
 		expect(box.y + box.height).toBeCloseTo(780, -1);

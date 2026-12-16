@@ -1,9 +1,11 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
 	plugins: [
+		tailwindcss(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
@@ -21,7 +23,8 @@ export default defineConfig({
 				mode: 'hash',
 				directives: {
 					'default-src': ['self'],
-					'script-src': ['self', 'wasm-unsafe-eval'],
+					// The sha256 is app.html's theme script; change both together.
+					'script-src': ['self', 'wasm-unsafe-eval', 'sha256-Ofeqh2bB/Pzt8z/TQjV6JoLbAx1mnSfO6Dd9OuN7Rh4='],
 					// blob: because epub.js rewrites a book's own stylesheets and fonts into blob URLs.
 					'style-src': ['self', 'unsafe-inline', 'blob:'],
 					'img-src': ['self', 'data:', 'blob:'],

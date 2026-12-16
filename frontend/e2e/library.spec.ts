@@ -131,7 +131,9 @@ test.describe.serial('phase 3 frontend', () => {
 	});
 
 	test('sign out returns to the login page and protects the app again', async () => {
-		await adminPage.getByRole('button', { name: 'Sign out' }).click();
+		// Sign out lives in the account menu (the sidebar's, at desktop width).
+		await adminPage.getByRole('button', { name: /^Account menu/ }).first().click();
+		await adminPage.getByRole('menuitem', { name: 'Sign out' }).click();
 		await expect(adminPage).toHaveURL(/\/login$/);
 		await adminPage.goto('/library');
 		await expect(adminPage).toHaveURL(/\/login$/);

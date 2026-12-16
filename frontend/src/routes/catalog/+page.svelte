@@ -1,23 +1,69 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import Compass from '@lucide/svelte/icons/compass';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import { toasts } from '#lib/ui/overlays.svelte.js';
+	import CatalogCard from '#lib/components/CatalogCard.svelte';
+	import BookPreview from '#lib/components/BookPreview.svelte';
 	import { filterUrl, fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
+	import SearchIcon from '@lucide/svelte/icons/search';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Item = components['schemas']['CatalogItem'];
+	type Shelf = components['schemas']['Shelf'];
+	type Sort = 'newest' | 'title' | 'author' | 'popular';
+	type Format = 'epub' | 'pdf';
 	const PAGE = 48;
+	// Shelves only help once there is more than a screenful to browse.
+	const SHELVES_FROM = 8;
+	const SORTS: { value: Sort; label: string }[] = [
+		{ value: 'newest', label: 'Newest' },
+		{ value: 'popular', label: 'Most added' },
+		{ value: 'title', label: 'Title' },
+		{ value: 'author', label: 'Author' }
+	];
+	const FORMATS: { value: Format | null; label: string }[] = [
+		{ value: null, label: 'All' },
+		{ value: 'epub', label: 'EPUB' },
+		{ value: 'pdf', label: 'PDF' }
+	];
 
 	let tags = $state.raw<Tag[] | null>(null);
 	let items = $state.raw<Item[]>([]);
+	let shelves = $state.raw<Shelf[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
+	let loadedOnce = $state(false);
 	let failed = $state(false);
 
-	const q = $derived(page.url.searchParams.get('q') ?? '');
-	const selected = $derived(tags ? fromParams(tags, page.url.searchParams) : []);
+	// Books added from this page, and those being added right now.
+	let added = $state<Record<string, boolean>>({});
+	let adding = $state<Record<string, boolean>>({});
+	let previewing = $state.raw<Item | null>(null);
+
+	const params = $derived(page.url.searchParams);
+	const q = $derived(params.get('q') ?? '');
+	const sort = $derived<Sort>(SORTS.find((s) => s.value === params.get('sort'))?.value ?? 'newest');
+	const format = $derived<Format | null>(FORMATS.find((f) => f.value === params.get('format'))?.value ?? null);
+	const selected = $derived(tags ? fromParams(tags, params) : []);
+	const keep = $derived({
+		...(sort !== 'newest' && { sort }),
+		...(format && { format })
+	} as Record<string, string>);
+	const browsing = $derived(!q && !selected.length && !format && sort === 'newest');
+	const showShelves = $derived(browsing && total >= SHELVES_FROM && shelves.length > 0);
+
+	const owned = (i: Item) => i.in_library || !!added[i.book.id];
+
 	let request = 0;
 	let treeOpen = $state(false);
 	$effect(() => {
@@ -32,16 +78,41 @@
 		failed = false;
 		const res = await api
 			.GET('/api/catalog', {
-				params: { query: { q, tag: selected, limit: PAGE, offset: more ? items.length : 0 } }
+				params: {
+					query: {
+						q,
+						tag: selected,
+						sort,
+						format: format ?? undefined,
+						limit: PAGE,
+						offset: more ? items.length : 0
+					}
+				}
 			})
 			.catch(() => null);
 		if (mine !== request) return; // a newer search has started
 		if (res?.data) {
-			items = more ? [...items, ...res.data.items] : res.data.items;
+			// The order can shift between pages (a book was just added), so skip any already shown.
+			const seen = new Set(items.map((i) => i.book.id));
+			items = more ? [...items, ...res.data.items.filter((i) => !seen.has(i.book.id))] : res.data.items;
 			total = res.data.total;
 		} else failed = true;
 		loading = false;
+		loadedOnce = true;
 	}
+
+	let sentinel = $state<HTMLElement>();
+	$effect(() => {
+		if (!sentinel) return;
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries[0].isIntersecting && !loading && items.length < total) void load(true);
+			},
+			{ rootMargin: '800px 0px' }
+		);
+		io.observe(sentinel);
+		return () => io.disconnect();
+	});
 
 	onMount(() => {
 		loadTags('catalog')
@@ -50,6 +121,10 @@
 				failed = true;
 				loading = false;
 			});
+		api
+			.GET('/api/catalog/shelves')
+			.then((r) => (shelves = r.data ?? []))
+			.catch(() => {}); // shelves are extra; the grid still works without them
 		return () => clearTimeout(timer);
 	});
 
@@ -57,86 +132,173 @@
 		if (!tags) return;
 		void q;
 		void selected;
+		void sort;
+		void format;
 		void load();
 	});
 
+	function navigate(url: string) {
+		void goto(url, { replace: true, reset: false });
+	}
+
 	function search(value: string) {
 		clearTimeout(timer);
-		timer = setTimeout(() => {
-			void goto(filterUrl('/catalog', tags ?? [], selected, value.trim()), {
-				replace: true,
-				reset: false
+		timer = setTimeout(() => navigate(filterUrl('/catalog', tags ?? [], selected, value.trim(), keep)), 200);
+	}
+
+	function setKeep(name: 'sort' | 'format', value: string | null) {
+		const next = { ...keep };
+		if (value) next[name] = value;
+		else delete next[name];
+		navigate(filterUrl('/catalog', tags ?? [], selected, q, next));
+	}
+
+	async function add(item: Item) {
+		const id = item.book.id;
+		if (adding[id] || owned(item)) return;
+		adding[id] = true;
+		const res = await api
+			.POST('/api/books/{book_id}/library', { params: { path: { book_id: id } } })
+			.catch(() => null);
+		adding[id] = false;
+		if (res && !res.error) {
+			added[id] = true;
+			toasts.show(`Added “${item.book.title}” to your library.`, {
+				action: { label: 'Read now', run: () => void goto(`/read/${id}`) }
 			});
-		}, 250);
+		} else toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
 	}
 </script>
 
 <svelte:head><title>Catalog · fbooks</title></svelte:head>
 
-<h1>Catalog</h1>
+<div class="page-head">
+	<h1>Catalog</h1>
+	{#if loadedOnce && browsing && total}<span class="muted text-sm">{total} shared {total === 1 ? 'book' : 'books'}</span>{/if}
+</div>
 
 <div class="layout">
 	<aside>
-		<input
-			type="search"
-			placeholder="Search the catalog"
-			aria-label="Search the catalog"
-			maxlength="200"
-			value={q}
-			oninput={(e) => search(e.currentTarget.value)}
-		/>
+		<label class="search">
+			<SearchIcon size={17} class="icon" aria-hidden="true" />
+			<input
+				type="search"
+				placeholder="Search titles, authors, tags"
+				aria-label="Search the catalog"
+				maxlength="200"
+				value={q}
+				oninput={(e) => search(e.currentTarget.value)}
+				autocomplete="off"
+			/>
+		</label>
+		<div class="controls">
+			<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" full onchange={(v) => setKeep('sort', v === 'newest' ? null : v)} />
+			<div class="segmented" role="group" aria-label="Format">
+				{#each FORMATS as f (f.label)}
+					<button aria-pressed={format === f.value} onclick={() => setKeep('format', f.value)}>{f.label}</button>
+				{/each}
+			</div>
+		</div>
 		{#if tags?.length}
-			<details bind:open={treeOpen}>
+			<details class="browse" bind:open={treeOpen}>
 				<summary>Browse by tag</summary>
-				<TagTree {tags} {selected} {q} base="/catalog" />
+				<div class="pt-2"><TagTree {tags} {selected} {q} {keep} base="/catalog" /></div>
 			</details>
 		{/if}
 	</aside>
 
 	<div class="results">
 		{#if failed}
-			<p class="alert" role="alert">Couldn’t load the catalog. Reload the page to try again.</p>
+			<EmptyState icon={CloudOff} title="Couldn’t load the catalog" tone="error">
+				Check your connection, then reload the page.
+				{#snippet actions()}<button class="btn secondary" onclick={() => location.reload()}><RotateCw size={16} /> Reload</button>{/snippet}
+			</EmptyState>
+		{:else if !loadedOnce}
+			<ul class="grid" aria-busy="true" aria-label="Loading books">
+				{#each { length: 10 } as _, i (i)}
+					<li>
+						<div class="skeleton aspect-[2/3]"></div>
+						<div class="skeleton mt-3 h-4 w-4/5"></div>
+						<div class="skeleton mt-1.5 h-3 w-1/2"></div>
+					</li>
+				{/each}
+			</ul>
 		{:else if !loading && !items.length}
-			<p class="muted">
-				{q || selected.length
-					? 'No books match. Try fewer words or tags.'
-					: 'The catalog is empty. You can submit one of your books from its Details page.'}
-			</p>
+			{#if q || selected.length || format}
+				<EmptyState icon={SearchX} title="No books match">
+					No books match. Try fewer words or tags.
+					{#snippet actions()}<a class="btn secondary" href="/catalog">Clear filters</a>{/snippet}
+				</EmptyState>
+			{:else}
+				<EmptyState icon={Compass} title="Nothing shared yet">
+					The catalog is empty. You can submit one of your books from its Details page.
+					{#snippet actions()}<a class="btn secondary" href="/library">Go to your library</a>{/snippet}
+				</EmptyState>
+			{/if}
 		{:else}
+			{#if showShelves}
+				{#each shelves as shelf (shelf.tag_id)}
+					<section class="shelf-section" aria-labelledby="shelf-{shelf.tag_id}">
+						<div class="shelf-head">
+							<h2 id="shelf-{shelf.tag_id}">{shelf.name}</h2>
+							<a class="see-all" href={filterUrl('/catalog', tags ?? [], [shelf.tag_id])}>
+								See all {shelf.total}<ChevronRight size={16} />
+							</a>
+						</div>
+						<ul class="shelf">
+							{#each shelf.items as i (i.book.id)}
+								<li>
+									<CatalogCard item={i} owned={owned(i)} adding={!!adding[i.book.id]} testid="shelf-book" onopen={(it) => (previewing = it)} onadd={add} />
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/each}
+				<h2 class="all-head">All books</h2>
+			{:else if !browsing}
+				<p class="muted mb-4 text-sm" aria-live="polite">{total} {total === 1 ? 'match' : 'matches'}</p>
+			{/if}
 			<ul class="grid" aria-busy={loading}>
 				{#each items as i (i.book.id)}
 					<li>
-						<a class="book" href="/book/{i.book.id}" data-testid="catalog-book">
-							<div class="cover">
-								{#if i.book.has_cover}
-									<img src="/api/books/{i.book.id}/cover" alt="" loading="lazy" decoding="async" />
-								{:else}
-									<span class="fallback" aria-hidden="true">{i.book.format.toUpperCase()}</span>
-								{/if}
-							</div>
-							<span class="title">{i.book.title}</span>
-							<span class="meta muted">{i.book.author ?? 'Unknown author'}</span>
-							{#if i.in_library}<span class="meta muted">In your library</span>{/if}
-						</a>
+						<CatalogCard item={i} owned={owned(i)} adding={!!adding[i.book.id]} testid="catalog-book" onopen={(it) => (previewing = it)} onadd={add} />
 					</li>
 				{/each}
 			</ul>
 			{#if items.length < total}
-				<p class="more"><button class="btn secondary" disabled={loading} onclick={() => load(true)}>Show more</button></p>
+				<div bind:this={sentinel} class="flex justify-center py-8">
+					<button class="btn secondary" disabled={loading} onclick={() => load(true)}>{loading ? 'Loading…' : 'Show more'}</button>
+				</div>
 			{/if}
 		{/if}
 	</div>
 </div>
 
+<BookPreview
+	item={previewing}
+	tags={tags ?? []}
+	owned={previewing ? owned(previewing) : false}
+	adding={previewing ? !!adding[previewing.book.id] : false}
+	onadd={add}
+	onclose={() => (previewing = null)}
+/>
+
 <style>
 	.layout {
 		display: grid;
+		/* minmax(0, …) so the scrolling shelves can't widen the page. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.5rem;
 	}
-	@media (min-width: 760px) {
+	@media (min-width: 860px) {
 		.layout {
 			grid-template-columns: 15rem minmax(0, 1fr);
+			gap: 2.5rem;
 			align-items: start;
+		}
+		aside {
+			position: sticky;
+			top: 2rem;
 		}
 	}
 	aside {
@@ -144,20 +306,116 @@
 		gap: 0.75rem;
 		min-width: 0;
 	}
-	summary {
-		min-height: 36px;
+	.search {
+		position: relative;
+		display: block;
+	}
+	.search :global(.icon) {
+		position: absolute;
+		left: 0.75rem;
+		top: 50%;
+		translate: 0 -50%;
+		color: var(--muted);
+		pointer-events: none;
+	}
+	.search input {
+		padding-left: 2.3rem;
+	}
+	.controls {
+		display: grid;
+		gap: 0.5rem;
+	}
+	/* Side by side when there's room (phones, tablets); stacked in the narrow desktop sidebar. */
+	@media (max-width: 859px) {
+		.controls {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+	}
+	.segmented {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		padding: 3px;
+		border-radius: 10px;
+		background: var(--sunken);
+	}
+	.segmented button {
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0 0.6rem;
+		min-height: 32px;
+		border-radius: 7px;
 		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s;
+	}
+	.segmented button[aria-pressed='true'] {
+		background: var(--surface);
+		color: var(--ink);
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+	}
+	.browse summary {
+		min-height: 36px;
+		display: flex;
+		align-items: center;
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.shelf-section {
+		margin-bottom: 1.75rem;
+	}
+	.shelf-head {
+		display: flex;
+		align-items: baseline;
+		gap: 1rem;
+		margin-bottom: 0.25rem;
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 1.2rem;
 		font-weight: 600;
 	}
-	input {
-		min-height: 44px;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-		min-width: 0;
+	.see-all {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.see-all:hover {
+		text-decoration: underline;
+	}
+	.shelf {
+		list-style: none;
+		margin: 0 -1rem;
+		padding: 0.5rem 1rem 0.75rem;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: clamp(118px, 30vw, 140px);
+		gap: 1.25rem;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scroll-padding-inline: 1rem;
+		scrollbar-width: none;
+	}
+	.shelf::-webkit-scrollbar {
+		display: none;
+	}
+	.shelf li {
+		scroll-snap-align: start;
+	}
+	.all-head {
+		margin: 0.5rem 0 1rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--border);
 	}
 	.grid {
 		list-style: none;
@@ -165,46 +423,12 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-		gap: 1.5rem 1.25rem;
+		gap: 2rem 1.25rem;
 	}
-	.book {
-		display: grid;
-		gap: 0.2rem;
-		color: inherit;
-		text-decoration: none;
-	}
-	.cover {
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		display: grid;
-		place-items: center;
-	}
-	.cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.fallback {
-		font-family: var(--serif);
-		font-size: 1.6rem;
-		color: var(--muted);
-	}
-	.title {
-		margin-top: 0.4rem;
-		font-family: var(--serif);
-		font-weight: 600;
-		line-height: 1.25;
-		overflow-wrap: anywhere;
-	}
-	.meta {
-		font-size: 0.85rem;
-		overflow-wrap: anywhere;
-	}
-	.more {
-		text-align: center;
-		margin-top: 2rem;
+	@media (max-width: 520px) {
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1.5rem 1rem;
+		}
 	}
 </style>

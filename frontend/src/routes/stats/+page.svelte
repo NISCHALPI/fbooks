@@ -2,6 +2,8 @@
 	import { api } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
 	import { onMount } from 'svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
+	import ReadingHeatmap from '#lib/components/ReadingHeatmap.svelte';
 
 	type Stats = components['schemas']['StatsOut'];
 
@@ -36,14 +38,16 @@
 
 <svelte:head><title>Reading stats · fbooks</title></svelte:head>
 
-<h1>Reading</h1>
+<div class="page-head"><h1>Reading</h1></div>
 
 {#if failed}
 	<p class="alert" role="alert">
 		Couldn't load your stats. <button class="link" onclick={load}>Try again</button>
 	</p>
 {:else if !stats}
-	<p class="muted" aria-live="polite">Loading…</p>
+	<div class="grid gap-3 sm:grid-cols-3" aria-busy="true" aria-label="Loading stats">
+		{#each { length: 3 } as _, i (i)}<div class="skeleton h-20"></div>{/each}
+	</div>
 {:else}
 	<section aria-labelledby="continue">
 		<h2 id="continue">Continue reading</h2>
@@ -54,12 +58,8 @@
 				{#each stats.continue_reading as b (b.id)}
 					<li>
 						<a class="book" href="/read/{b.id}">
-							<span class="cover">
-								{#if b.has_cover}
-									<img src="/api/books/{b.id}/cover" alt="" loading="lazy" decoding="async" />
-								{:else}
-									<span class="fallback" aria-hidden="true">{b.format.toUpperCase()}</span>
-								{/if}
+							<span class="block transition-transform duration-200 hover:-translate-y-1">
+								<BookCover id={b.id} title={b.title} hasCover={b.has_cover} format={b.format} />
 							</span>
 							<span class="title">{b.title}</span>
 							<span class="track" aria-hidden="true"><span style:width="{b.progress_percent ?? 0}%"></span></span>
@@ -79,6 +79,10 @@
 		<div class="card"><dt>Books finished</dt><dd data-testid="finished">{stats.finished}</dd></div>
 	</dl>
 
+	<section class="card" aria-labelledby="year">
+		<ReadingHeatmap active={stats.year} today={stats.days[stats.days.length - 1].day} />
+	</section>
+
 	<section class="card" aria-labelledby="month">
 		<div class="chart-head">
 			<h2 id="month">Last 30 days</h2>
@@ -93,7 +97,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="chart" aria-hidden="true" onpointerleave={() => (hovered = null)}>
 			{#each stats.days as d, i (d.day)}
-				<div class="col" class:on={hovered === i} onpointerenter={() => (hovered = i)}>
+				<div class="col" class:on={hovered === i} class:last={i === stats.days.length - 1} onpointerenter={() => (hovered = i)}>
 					{#if d.seconds > 0}<span class="mark" style:height="{Math.max(2, (d.seconds / max) * 100)}%"></span>{/if}
 				</div>
 			{/each}
@@ -128,39 +132,24 @@
 	}
 	.shelf {
 		list-style: none;
-		margin: 0;
-		padding: 0 0 0.5rem;
+		margin: 0 -1rem;
+		padding: 0.5rem 1rem 0.75rem;
 		display: flex;
-		gap: 1rem;
+		gap: 1.25rem;
 		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.shelf li {
 		flex: 0 0 130px;
 	}
 	.book {
 		display: grid;
-		gap: 0.3rem;
+		gap: 0.35rem;
 		color: inherit;
 		text-decoration: none;
 	}
-	.cover {
-		aspect-ratio: 2 / 3;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		display: grid;
-		place-items: center;
-	}
-	.cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-	.fallback {
-		font-family: var(--serif);
-		font-size: 1.4rem;
-		color: var(--muted);
+	.book .title {
+		margin-top: 0.4rem;
 	}
 	.title {
 		font-family: var(--serif);
@@ -173,15 +162,16 @@
 		overflow: hidden;
 	}
 	.track {
-		height: 5px;
-		border-radius: 3px;
-		background: var(--border);
+		height: 4px;
+		border-radius: 999px;
+		background: var(--sunken);
 		overflow: hidden;
 	}
 	.track span {
 		display: block;
 		height: 100%;
-		background: var(--accent);
+		background: var(--brass);
+		border-radius: 999px;
 	}
 	.tiles {
 		display: grid;
@@ -190,16 +180,20 @@
 		margin: 0 0 1.5rem;
 	}
 	.tiles .card {
-		padding: 0.9rem 1rem;
+		padding: 1rem 1.1rem;
 	}
 	dt {
 		font-size: 0.8rem;
+		font-weight: 500;
 		color: var(--muted);
 	}
 	dd {
-		margin: 0.2rem 0 0;
-		font-size: 1.35rem;
+		margin: 0.35rem 0 0;
+		font-family: var(--serif);
+		font-size: 1.5rem;
 		font-weight: 600;
+		letter-spacing: -0.01em;
+		font-variant-numeric: tabular-nums;
 	}
 	.chart-head {
 		display: flex;
@@ -214,9 +208,14 @@
 	}
 	.chart {
 		display: flex;
-		gap: 2px;
-		height: 140px;
-		border-bottom: 1px solid var(--border);
+		gap: 3px;
+		height: 160px;
+		margin-top: 1rem;
+		border-bottom: 1px solid var(--border-strong);
+		/* Faint guide lines at a quarter, half and three quarters. */
+		background-image: linear-gradient(to top, var(--border) 1px, transparent 1px);
+		background-size: 100% 25%;
+		background-position: bottom;
 	}
 	.col {
 		flex: 1;
@@ -231,9 +230,16 @@
 	}
 	.mark {
 		width: 100%;
-		max-width: 24px;
-		background: var(--accent);
-		border-radius: 4px 4px 0 0;
+		max-width: 22px;
+		background: linear-gradient(to top, var(--accent), color-mix(in srgb, var(--accent) 75%, var(--surface)));
+		border-radius: 5px 5px 1px 1px;
+		transition: filter 0.12s;
+	}
+	.col.on .mark {
+		filter: brightness(1.12);
+	}
+	.col.last .mark {
+		background: var(--brass);
 	}
 	.axis {
 		display: flex;

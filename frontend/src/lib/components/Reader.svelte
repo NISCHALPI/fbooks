@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tip } from '#lib/ui/tooltip.js';
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import type { components } from '#lib/api/schema.js';
 	import MarksList from '#lib/components/MarksList.svelte';
 	import SearchPanel from '#lib/components/SearchPanel.svelte';
@@ -22,6 +24,17 @@
 		type TocItem
 	} from '#lib/reader/types.js';
 	import { onDestroy, onMount, tick } from 'svelte';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import SearchIcon from '@lucide/svelte/icons/search';
+	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
+	import LocateFixed from '@lucide/svelte/icons/locate-fixed';
+	import TableOfContents from '@lucide/svelte/icons/table-of-contents';
+	import TypeIcon from '@lucide/svelte/icons/type';
+	import Maximize from '@lucide/svelte/icons/maximize';
+	import Minimize from '@lucide/svelte/icons/minimize';
+	import XIcon from '@lucide/svelte/icons/x';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Book = components['schemas']['BookOut'];
 	let { book }: { book: Book } = $props();
@@ -133,7 +146,10 @@
 		try {
 			const here = bookmarkHere;
 			if (!here) await marks.addBookmark(pos);
-			else if (!here.note || confirm('Remove this bookmark and its note?'))
+			else if (
+				!here.note ||
+				(await dialogs.ask({ title: 'Remove this bookmark and its note?', body: 'The note can’t be recovered.', confirm: 'Remove', danger: true }))
+			)
 				await marks.remove(here.id);
 		} finally {
 			bookmarkBusy = false;
@@ -241,6 +257,7 @@
 
 	function onKey(e: KeyboardEvent): boolean {
 		if (e.ctrlKey || e.metaKey || e.altKey) return false;
+		if (dialogs.current) return false; // a confirm dialog is up: keys belong to it
 		const t = e.target as HTMLElement | null;
 		if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return false;
 		if (!engine || status !== 'ready') return false;
@@ -375,16 +392,16 @@
 
 <div class="reader" data-theme={prefs.theme} bind:this={root} style:--bg={THEMES[prefs.theme].bg} style:--fg={THEMES[prefs.theme].fg}>
 	<header class="bar top" class:hidden={!chrome}>
-		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library">←</a>
+		<a class="icon back" href="/library" onclick={exit} aria-label="Back to library"><ArrowLeft size={20} /></a>
 		<h1 class="title" title={book.title}>{book.title}</h1>
 		<div class="tools">
-			<button class="icon" onclick={() => toggle('search')} disabled={status !== 'ready'} aria-label="Search" aria-keyshortcuts="/" aria-expanded={sheet === 'search'} title="Search (/)">⌕</button>
-			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" title="Bookmark (b)">{bookmarkHere ? '★' : '☆'}</button>
-			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" title="Go to (g)">⌖</button>
-			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} title="Contents (t)">☰</button>
-			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} title="Display (s)">Aa</button>
+			<button class="icon" onclick={() => toggle('search')} disabled={status !== 'ready'} aria-label="Search" aria-keyshortcuts="/" aria-expanded={sheet === 'search'} use:tip={{ text: 'Search in book', keys: '/' }}><SearchIcon size={19} /></button>
+			<button class="icon" class:on={bookmarkHere} onclick={toggleBookmark} disabled={status !== 'ready'} aria-label="Bookmark this page" aria-pressed={!!bookmarkHere} aria-keyshortcuts="b" use:tip={{ text: 'Bookmark this page', keys: 'B' }}><BookmarkIcon size={19} fill={bookmarkHere ? 'currentColor' : 'none'} /></button>
+			<button class="icon" onclick={() => toggle('goto')} aria-label="Go to…" aria-keyshortcuts="g" use:tip={{ text: 'Go to', keys: 'G' }}><LocateFixed size={19} /></button>
+			<button class="icon" onclick={() => toggle('toc')} aria-label="Contents" aria-keyshortcuts="t" aria-expanded={sheet === 'toc' || sheet === 'marks'} use:tip={{ text: 'Contents', keys: 'T' }}><TableOfContents size={19} /></button>
+			<button class="icon" onclick={() => toggle('settings')} aria-label="Display settings" aria-keyshortcuts="s" aria-expanded={sheet === 'settings'} use:tip={{ text: 'Display settings', keys: 'S' }}><TypeIcon size={19} /></button>
 			{#if canFullscreen}
-				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" title="Full screen (f)">{fullscreen ? '⤡' : '⤢'}</button>
+				<button class="icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} aria-keyshortcuts="f" use:tip={{ text: 'Full screen', keys: 'F' }}>{#if fullscreen}<Minimize size={18} />{:else}<Maximize size={18} />{/if}</button>
 			{/if}
 		</div>
 	</header>
@@ -392,7 +409,7 @@
 	<div class="stage" class:epub={!isPdf} bind:this={stage} data-testid="stage"></div>
 
 	{#if status === 'loading'}
-		<p class="overlay" aria-live="polite">Opening…</p>
+		<div class="overlay" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span class="opening">Opening…</span></div>
 	{:else if status === 'error'}
 		<div class="overlay error" role="alert">
 			<p>{errorText}</p>
@@ -404,8 +421,8 @@
 	{/if}
 
 	{#if !isPdf && status === 'ready'}
-		<button class="edge prev" onclick={() => engine?.prev()} aria-label="Previous page" tabindex="-1">‹</button>
-		<button class="edge next" onclick={() => engine?.next()} aria-label="Next page" tabindex="-1">›</button>
+		<button class="edge prev" onclick={() => engine?.prev()} aria-label="Previous page" tabindex="-1"><ChevronLeft size={30} strokeWidth={1.5} /></button>
+		<button class="edge next" onclick={() => engine?.next()} aria-label="Next page" tabindex="-1"><ChevronRight size={30} strokeWidth={1.5} /></button>
 	{/if}
 
 	{#if marks.error}
@@ -464,7 +481,7 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="scrim" onclick={() => (sheet = null)}></div>
 		<div class="sheet" role="dialog" aria-modal="true" aria-label={{ toc: 'Contents', marks: 'Bookmarks and highlights', search: 'Search', goto: 'Go to', settings: 'Display settings' }[sheet]}>
-			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close">✕</button>
+			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close"><XIcon size={19} /></button>
 
 			{#if sheet === 'toc' || sheet === 'marks'}
 				<div class="tabs" role="tablist">
@@ -555,15 +572,56 @@
 
 <style>
 	.reader {
-		--bar-h: 48px;
-		--bar-bg: color-mix(in srgb, var(--bg) 92%, var(--fg));
-		--line: color-mix(in srgb, var(--fg) 18%, transparent);
+		--bar-h: 52px;
+		--bar-bg: color-mix(in srgb, var(--bg) 88%, transparent);
+		--line: color-mix(in srgb, var(--fg) 14%, transparent);
+		/* The app's shared controls read these; inside the reader they follow the page theme. */
+		--surface: var(--bg);
+		--ink: var(--fg);
+		--muted: color-mix(in srgb, var(--fg) 62%, var(--bg));
+		--sunken: color-mix(in srgb, var(--fg) 6%, var(--bg));
+		--border: var(--line);
+		--border-strong: color-mix(in srgb, var(--fg) 22%, transparent);
+		--accent: #2e5e4e;
+		--accent-hover: #244b3e;
+		--accent-ink: #ffffff;
+		--accent-soft: color-mix(in srgb, #2e5e4e 14%, var(--bg));
+		--shadow: 0 8px 28px -6px rgb(0 0 0 / 0.3);
 		position: fixed;
 		inset: 0;
 		z-index: 20;
 		background: var(--bg);
 		color: var(--fg);
 		display: block;
+		font-family: var(--sans);
+	}
+	.reader[data-theme='dark'] {
+		--accent: #86bfa9;
+		--accent-hover: #a2d1bf;
+		--accent-ink: #10201a;
+		--accent-soft: color-mix(in srgb, #86bfa9 16%, var(--bg));
+	}
+	.reader[data-theme='sepia'] {
+		--accent: #7a5a2e;
+		--accent-hover: #634822;
+		--accent-soft: color-mix(in srgb, #7a5a2e 14%, var(--bg));
+	}
+	.spinner {
+		width: 28px;
+		height: 28px;
+		border-radius: 50%;
+		border: 2.5px solid var(--line);
+		border-top-color: var(--accent);
+		animation: spin 0.8s linear infinite;
+	}
+	.opening {
+		font-size: 0.9rem;
+		color: var(--muted);
+	}
+	@keyframes spin {
+		to {
+			rotate: 360deg;
+		}
 	}
 	.stage {
 		position: absolute;
@@ -583,12 +641,21 @@
 		gap: 0.5rem;
 		padding-inline: 0.5rem;
 		background: var(--bar-bg);
+		backdrop-filter: saturate(1.3) blur(12px);
 		z-index: 3;
-		transition: opacity 0.15s ease;
+		transition:
+			opacity 0.2s ease,
+			translate 0.2s ease;
 	}
 	.bar.hidden {
 		opacity: 0;
 		pointer-events: none;
+	}
+	.top.hidden {
+		translate: 0 -8px;
+	}
+	.bottom.hidden {
+		translate: 0 8px;
 	}
 	.top {
 		top: 0;
@@ -603,6 +670,7 @@
 		flex: 1;
 		min-width: 0;
 		margin: 0;
+		font-family: var(--serif);
 		font-size: 1rem;
 		font-weight: 600;
 		white-space: nowrap;
@@ -626,16 +694,21 @@
 		place-items: center;
 		background: none;
 		border: 0;
-		border-radius: 8px;
+		border-radius: 10px;
 		color: inherit;
 		font: inherit;
 		font-size: 1.15rem;
+		opacity: 0.85;
+		transition:
+			background-color 0.15s,
+			opacity 0.15s;
 		text-decoration: none;
 		cursor: pointer;
 	}
 	.icon:hover,
 	.icon[aria-expanded='true'] {
 		background: var(--line);
+		opacity: 1;
 	}
 	.where {
 		font-size: 0.8rem;
@@ -655,8 +728,9 @@
 	.slider {
 		flex: 1;
 		min-width: 0;
-		accent-color: var(--accent, #8c2f39);
+		accent-color: var(--accent);
 		height: 44px;
+		cursor: pointer;
 	}
 	.overlay {
 		position: absolute;
@@ -677,12 +751,13 @@
 		position: absolute;
 		top: 50%;
 		translate: 0 -50%;
+		display: grid;
+		place-items: center;
 		width: 44px;
 		height: 96px;
 		border: 0;
 		background: none;
 		color: inherit;
-		font-size: 2.2rem;
 		opacity: 0;
 		cursor: pointer;
 		z-index: 2;
@@ -713,23 +788,53 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.5rem 0.75rem;
-		padding: 0.6rem 0.9rem;
+		padding: 0.6rem 0.75rem 0.6rem 1rem;
 		background: var(--fg);
 		color: var(--bg);
-		border-radius: 10px;
-		box-shadow: 0 4px 18px rgb(0 0 0 / 0.3);
+		border-radius: 14px;
+		box-shadow: 0 10px 30px -6px rgb(0 0 0 / 0.4);
+		animation: pop 0.18s ease-out;
 		z-index: 4;
 		font-size: 0.9rem;
 	}
 	.banner :global(.btn) {
 		min-height: 36px;
 		padding: 0.2rem 0.8rem;
+		/* The banner is inverted, so its buttons are too. */
+		--surface: var(--fg);
+		--ink: var(--bg);
+		--sunken: color-mix(in srgb, var(--bg) 12%, var(--fg));
+		--border-strong: color-mix(in srgb, var(--bg) 35%, transparent);
+	}
+	@keyframes pop {
+		from {
+			opacity: 0;
+			translate: -50% 6px;
+		}
 	}
 	.scrim {
 		position: absolute;
 		inset: 0;
-		background: rgb(0 0 0 / 0.35);
+		background: rgb(0 0 0 / 0.3);
 		z-index: 5;
+		animation: fade 0.18s ease-out;
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes slide-in {
+		from {
+			transform: translateX(24px);
+			opacity: 0;
+		}
+	}
+	@keyframes slide-up {
+		from {
+			transform: translateY(40px);
+			opacity: 0;
+		}
 	}
 	.sheet {
 		position: absolute;
@@ -742,8 +847,9 @@
 		background: var(--bg);
 		color: var(--fg);
 		border-left: 1px solid var(--line);
-		padding: 1rem 1rem 2rem;
-		box-shadow: -6px 0 24px rgb(0 0 0 / 0.2);
+		padding: 1.1rem 1.1rem 2rem;
+		box-shadow: -10px 0 40px -10px rgb(0 0 0 / 0.3);
+		animation: slide-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	@media (max-width: 600px) {
 		/* On a phone the sheet rises from the bottom like a native one. */
@@ -753,8 +859,9 @@
 			max-height: 75%;
 			border-left: 0;
 			border-top: 1px solid var(--line);
-			border-radius: 14px 14px 0 0;
+			border-radius: 18px 18px 0 0;
 			padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+			animation-name: slide-up;
 		}
 	}
 	.close {
@@ -763,7 +870,8 @@
 		right: 0.4rem;
 	}
 	.icon.on {
-		color: var(--accent, #8c2f39);
+		color: var(--accent);
+		opacity: 1;
 	}
 	.icon:disabled {
 		opacity: 0.4;
@@ -786,14 +894,16 @@
 		padding: 0.25rem 0.75rem;
 		background: none;
 		border: 0;
-		border-bottom: 2px solid transparent;
+		border-radius: 999px;
 		color: inherit;
 		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 500;
 		cursor: pointer;
 		opacity: 0.7;
 	}
 	.tabs button[aria-selected='true'] {
-		border-color: var(--accent, #8c2f39);
+		background: var(--sunken);
 		opacity: 1;
 		font-weight: 600;
 	}
@@ -845,17 +955,17 @@
 	.theme {
 		flex: 1;
 		min-height: 48px;
-		border: 2px solid var(--line);
-		border-radius: 10px;
+		border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+		border-radius: 12px;
 		background: var(--sw-bg);
 		color: var(--sw-fg);
 		font: inherit;
 		cursor: pointer;
 	}
 	.theme[aria-checked='true'] {
-		border-color: var(--accent, #8c2f39);
-		outline: 2px solid var(--accent, #8c2f39);
-		outline-offset: 1px;
+		border-color: var(--accent);
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.keys {
 		margin-top: 1rem;
@@ -880,7 +990,7 @@
 	button:focus-visible,
 	a:focus-visible,
 	input:focus-visible {
-		outline: 2px solid var(--accent, #8c2f39);
+		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
 </style>

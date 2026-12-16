@@ -307,7 +307,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Library */
+        /**
+         * List Library
+         * @description `sort`: added (newest first), recent (last read first), title, author, progress (most
+         *     read first). `reading` keeps only books that are started but not finished.
+         */
         get: operations["list_library_api_books_get"];
         put?: never;
         /**
@@ -608,6 +612,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/shelves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shelves
+         * @description The catalog tags with the most books, each with its newest books.
+         *
+         *     A tag counts the books tagged with it or anything below it. Once a tag is picked, the tags
+         *     above and below it are skipped, so the shelves don't repeat each other.
+         */
+        get: operations["shelves_api_catalog_shelves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/healthz": {
         parameters: {
             query?: never;
@@ -823,6 +850,8 @@ export interface components {
             is_owner: boolean;
             /** Language */
             language: string | null;
+            /** Last Read At */
+            last_read_at?: string | null;
             /** Progress Percent */
             progress_percent?: number | null;
             /** Size Bytes */
@@ -850,6 +879,11 @@ export interface components {
             in_library: boolean;
             /** Owner Name */
             owner_name: string;
+            /**
+             * Readers
+             * @default 0
+             */
+            readers: number;
         };
         /** CatalogPage */
         CatalogPage: {
@@ -1097,6 +1131,20 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** Shelf */
+        Shelf: {
+            /** Items */
+            items: components["schemas"]["CatalogItem"][];
+            /** Name */
+            name: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+            /** Total */
+            total: number;
+        };
         /** StatsOut */
         StatsOut: {
             /** Continue Reading */
@@ -1115,6 +1163,8 @@ export interface components {
             total_seconds: number;
             /** Week Seconds */
             week_seconds: number;
+            /** Year */
+            year: components["schemas"]["DayOut"][];
         };
         /** TagCreated */
         TagCreated: {
@@ -1679,6 +1729,9 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 tag?: string[];
+                q?: string;
+                sort?: "added" | "recent" | "title" | "author" | "progress";
+                reading?: boolean;
             };
             header?: never;
             path?: never;
@@ -2417,6 +2470,8 @@ export interface operations {
             query?: {
                 q?: string;
                 tag?: string[];
+                sort?: "newest" | "title" | "author" | "popular";
+                format?: ("epub" | "pdf") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2433,6 +2488,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelves_api_catalog_shelves_get: {
+        parameters: {
+            query?: {
+                count?: number;
+                per_shelf?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
                 };
             };
             /** @description Validation Error */

@@ -250,6 +250,52 @@ async def test_library_pagination_newest_first(alice) -> None:
     assert (await alice.get("/api/books", params={"limit": 0})).status_code == 422
 
 
+async def test_library_search_matches_title_and_author_while_typing(alice) -> None:
+    a = (await upload(alice, make_text_pdf("s1", title="Topology", author="Munkres"))).json()["id"]
+    b = (await upload(alice, make_text_pdf("s2", title="Algebra", author="Artin"))).json()["id"]
+    await upload(alice, make_text_pdf("s3", title="100% Proof_s", author="X"))
+
+    def ids(r: httpx.Response) -> list[str]:
+        return [x["id"] for x in r.json()["items"]]
+
+    assert ids(await alice.get("/api/books", params={"q": "topo"})) == [a]
+    assert ids(await alice.get("/api/books", params={"q": "ARTIN"})) == [b]
+    # LIKE wildcards are matched literally.
+    assert (await alice.get("/api/books", params={"q": "%"})).json()["total"] == 1
+    assert (await alice.get("/api/books", params={"q": "f_s"})).json()["total"] == 1
+    assert (await alice.get("/api/books", params={"q": "nothing"})).json() == {
+        "items": [],
+        "total": 0,
+    }
+
+
+async def test_library_sorts_and_reading_filter(alice) -> None:
+    def make(t: str, au: str | None) -> bytes:
+        return make_text_pdf(t, title=t, author=au or "")
+
+    z = (await upload(alice, make("zeta", "Adams"))).json()["id"]
+    a = (await upload(alice, make("alpha", "Young"))).json()["id"]
+    m = (await upload(alice, make("Mid", "baker"))).json()["id"]
+
+    async def order(**params) -> list[str]:
+        r = await alice.get("/api/books", params=params)
+        assert r.status_code == 200, r.text
+        return [x["id"] for x in r.json()["items"]]
+
+    assert await order(sort="title") == [a, m, z]
+    assert await order(sort="author") == [z, m, a]
+    assert await order() == [m, a, z]  # newest first
+
+    await alice.put(f"/api/books/{z}/progress", json={"locator": "p1", "percent": 30})
+    await alice.put(f"/api/books/{a}/progress", json={"locator": "p1", "percent": 100})
+    await alice.put(f"/api/books/{m}/progress", json={"locator": "p1", "percent": 0})
+    assert await order(sort="recent") == [m, a, z]
+    assert await order(sort="progress") == [a, z, m]
+    r = (await alice.get("/api/books", params={"reading": True, "sort": "recent"})).json()
+    assert r["total"] == 1 and [x["id"] for x in r["items"]] == [z]
+    assert (await alice.get("/api/books", params={"sort": "nope"})).status_code == 422
+
+
 async def test_owner_can_edit_metadata(alice) -> None:
     bid = (await upload(alice, make_text_pdf("ed"))).json()["id"]
     r = await alice.patch(f"/api/books/{bid}", json={"title": "Better Title", "author": "Me"})

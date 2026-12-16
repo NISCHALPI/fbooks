@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import type { Annotation, Annotations } from '#lib/reader/annotations.svelte.js';
 	import { HIGHLIGHT_COLORS } from '#lib/reader/types.js';
 
@@ -18,8 +19,12 @@
 		if (await marks.update(editing, { note: draft.trim() || null })) editing = null;
 	}
 
-	function remove(a: Annotation) {
-		if (a.note && !confirm('Delete this and its note?')) return;
+	async function remove(a: Annotation) {
+		if (
+			a.note &&
+			!(await dialogs.ask({ title: 'Delete this and its note?', body: 'The note can’t be recovered.', confirm: 'Delete', danger: true }))
+		)
+			return;
 		void marks.remove(a.id);
 	}
 

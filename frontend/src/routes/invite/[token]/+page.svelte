@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Logo from '#lib/components/Logo.svelte';
 	import { api } from '#lib/api/client.js';
 	import SignIn from '#lib/components/SignIn.svelte';
 	import { page } from '$app/state';
@@ -16,6 +17,7 @@
 <svelte:head><title>You're invited · fbooks</title></svelte:head>
 
 <section class="narrow">
+	<span class="text-4xl" aria-hidden="true"><Logo /></span>
 	{#if valid === null}
 		<p class="muted" aria-live="polite">Checking your invitation…</p>
 	{:else if valid}
@@ -34,9 +36,14 @@
 
 <style>
 	.narrow {
-		max-width: 26rem;
-		margin: 8vh auto 0;
 		display: grid;
-		gap: 1rem;
+		gap: 0.75rem;
+	}
+	h1 {
+		margin: 1.5rem 0 0;
+		font-size: 1.6rem;
+	}
+	p {
+		margin: 0 0 0.75rem;
 	}
 </style>

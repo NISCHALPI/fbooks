@@ -46,7 +46,7 @@
 	<div class="stack">
 		{#each providers as p (p)}
 			<!-- data-sveltekit-reload: this is a server redirect, not an in-app route -->
-			<a class="btn" href={query(p)} data-sveltekit-reload>{label[p] ?? p}</a>
+			<a class="btn provider" href={query(p)} data-sveltekit-reload>{label[p] ?? p}</a>
 		{/each}
 
 		{#if providers.length === 0 && !devLogin}
@@ -77,8 +77,17 @@
 		display: grid;
 		gap: 0.75rem;
 	}
+	.provider {
+		min-height: 46px;
+	}
 	.dev {
 		display: grid;
-		gap: 0.75rem;
+		gap: 0.85rem;
+		margin-top: 0.5rem;
+		border-style: dashed;
+	}
+	.dev .muted {
+		margin-top: -0.6rem;
+		font-size: 0.85rem;
 	}
 </style>

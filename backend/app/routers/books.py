@@ -3,12 +3,12 @@ import re
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import get_settings
@@ -44,9 +44,12 @@ class BookOut(BaseModel):
     is_owner: bool
     created_at: datetime
     progress_percent: float | None = None
+    last_read_at: datetime | None = None  # filled in on library lists only
 
 
-def to_out(book: Book, user: User, progress: float | None = None) -> BookOut:
+def to_out(
+    book: Book, user: User, progress: float | None = None, last_read: datetime | None = None
+) -> BookOut:
     return BookOut(
         id=book.id,
         title=book.title,
@@ -61,6 +64,7 @@ def to_out(book: Book, user: User, progress: float | None = None) -> BookOut:
         is_owner=book.owner_id == user.id,
         created_at=book.created_at,
         progress_percent=progress,
+        last_read_at=last_read,
     )
 
 
@@ -113,6 +117,14 @@ class LibraryPage(BaseModel):
     total: int
 
 
+def _like(q: str) -> str:
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+LibrarySort = Literal["added", "recent", "title", "author", "progress"]
+
+
 @router.get("")
 async def list_library(
     db: DB,
@@ -120,7 +132,12 @@ async def list_library(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     tag: Annotated[list[uuid.UUID], Query(max_length=10)] = [],  # noqa: B006
+    q: Annotated[str, Query(max_length=200, pattern=r"^[^\x00]*$")] = "",
+    sort: LibrarySort = "added",
+    reading: bool = False,
 ) -> LibraryPage:
+    """`sort`: added (newest first), recent (last read first), title, author, progress (most
+    read first). `reading` keeps only books that are started but not finished."""
     where = [LibraryItem.user_id == user.id]
     if tag:
         tree = await tag_service.load(db, user.id)
@@ -133,22 +150,38 @@ async def list_library(
                     LibraryItemTag.tag_id.in_(ids),
                 )
             )
-    base = (
-        select(Book, ReadingProgress.percent)
-        .join(LibraryItem, LibraryItem.book_id == Book.id)
+    if q.strip():
+        like = _like(q.strip())
+        where.append(
+            or_(
+                Book.search.op("@@")(func.websearch_to_tsquery("simple", q)),
+                # Full-text search matches whole words; these find a title while it's being typed.
+                Book.title.ilike(like),
+                Book.author.ilike(like),
+            )
+        )
+    if reading:
+        where += [ReadingProgress.percent > 0, ReadingProgress.percent < 100]
+    joined = (
+        select(Book, ReadingProgress.percent, ReadingProgress.updated_at)
+        .select_from(LibraryItem)
+        .join(Book, LibraryItem.book_id == Book.id)
         .outerjoin(
             ReadingProgress,
             (ReadingProgress.book_id == Book.id) & (ReadingProgress.user_id == user.id),
         )
         .where(*where)
     )
-    total = await db.scalar(select(func.count()).select_from(LibraryItem).where(*where))
-    rows = (
-        await db.execute(
-            base.order_by(LibraryItem.added_at.desc(), Book.id).limit(limit).offset(offset)
-        )
-    ).all()
-    return LibraryPage(items=[to_out(b, user, pct) for b, pct in rows], total=total or 0)
+    order = {
+        "added": [LibraryItem.added_at.desc()],
+        "recent": [ReadingProgress.updated_at.desc().nulls_last(), LibraryItem.added_at.desc()],
+        "title": [func.lower(Book.title)],
+        "author": [func.lower(Book.author).nulls_last(), func.lower(Book.title)],
+        "progress": [ReadingProgress.percent.desc().nulls_last(), LibraryItem.added_at.desc()],
+    }[sort]
+    total = await db.scalar(select(func.count()).select_from(joined.subquery()))
+    rows = (await db.execute(joined.order_by(*order, Book.id).limit(limit).offset(offset))).all()
+    return LibraryPage(items=[to_out(b, user, pct, at) for b, pct, at in rows], total=total or 0)
 
 
 @router.get("/{book_id}")

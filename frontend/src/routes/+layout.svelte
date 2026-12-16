@@ -1,15 +1,55 @@
 <script lang="ts">
+	import Logo from '#lib/components/Logo.svelte';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.js';
+	import { theme } from '#lib/theme.svelte.js';
 	import { onMount } from 'svelte';
+	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import Compass from '@lucide/svelte/icons/compass';
+	import Upload from '@lucide/svelte/icons/upload';
+	import ChartColumn from '@lucide/svelte/icons/chart-no-axes-column';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import SunMoon from '@lucide/svelte/icons/sun-moon';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import SearchIcon from '@lucide/svelte/icons/search';
+	import CommandPalette, { palette } from '#lib/components/CommandPalette.svelte';
+	import ShortcutsHelp, { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
+	import ConfirmHost from '#lib/ui/ConfirmHost.svelte';
+	import Toaster from '#lib/ui/Toaster.svelte';
+	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+	import { tip } from '#lib/ui/tooltip.js';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 
 	let { children } = $props();
 
-	const isPublic = $derived(
-		page.url.pathname.startsWith('/login') || page.url.pathname.startsWith('/invite/')
+	const path = $derived(page.url.pathname);
+	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
+	// The reader covers the whole screen and brings its own toolbars.
+	const bare = $derived(path.startsWith('/read/'));
+
+	const nav = $derived([
+		{ href: '/library', label: 'Library', icon: LibraryBig },
+		{ href: '/catalog', label: 'Catalog', icon: Compass },
+		{ href: '/upload', label: 'Upload', icon: Upload },
+		{ href: '/stats', label: 'Stats', icon: ChartColumn },
+		...(session.user?.role === 'admin'
+			? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }]
+			: [])
+	]);
+	const current = (href: string) =>
+		path === href ||
+		path.startsWith(href + '/') ||
+		(href === '/library' && path.startsWith('/book/'));
+
+	const themeLabel = $derived(
+		theme.value === 'system' ? 'System theme' : theme.value === 'light' ? 'Light theme' : 'Dark theme'
 	);
 
 	onMount(() => session.load());
@@ -20,10 +60,35 @@
 		else if (session.user && isPublic) goto('/library', { replace: true });
 	});
 
+	// A quick cross-fade between pages where the browser supports it.
+	onNavigate((nav) => {
+		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await nav.complete;
+			});
+		});
+	});
+
 	async function signOut() {
 		await session.logout();
 		await goto('/login');
 	}
+
+	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+	const profileItems = $derived<MenuItem[]>([
+		{ heading: 'Theme' },
+		{ label: 'System', icon: Monitor, checked: theme.value === 'system', onselect: () => theme.set('system') },
+		{ label: 'Light', icon: Sun, checked: theme.value === 'light', onselect: () => theme.set('light') },
+		{ label: 'Dark', icon: Moon, checked: theme.value === 'dark', onselect: () => theme.set('dark') },
+		{ separator: true },
+		{ label: 'Keyboard shortcuts', icon: Keyboard, hint: '?', onselect: () => (shortcuts.open = true) },
+		{ separator: true },
+		{ label: 'Sign out', icon: LogOut, onselect: signOut }
+	]);
+	const initial = $derived((session.user?.name ?? '?').trim().charAt(0).toUpperCase());
 </script>
 
 <svelte:head>
@@ -33,89 +98,301 @@
 
 <a class="skip sr-only" href="#main">Skip to content</a>
 
-<header>
-	<div class="container bar">
-		<a class="brand" href={session.user ? '/library' : '/login'}>fbooks</a>
-		{#if session.user}
-			<nav aria-label="Main">
-				<a href="/library" aria-current={page.url.pathname.startsWith('/library') ? 'page' : undefined}>Library</a>
-				<a href="/catalog" aria-current={page.url.pathname.startsWith('/catalog') ? 'page' : undefined}>Catalog</a>
-				<a href="/upload" aria-current={page.url.pathname.startsWith('/upload') ? 'page' : undefined}>Upload</a>
-				<a href="/stats" aria-current={page.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
-				{#if session.user.role === 'admin'}
-					<a href="/admin" aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}>Admin</a>
-				{/if}
-			</nav>
-			<div class="who">
-				<span class="muted name">{session.user.name}</span>
-				<button class="btn secondary small" onclick={signOut}>Sign out</button>
-			</div>
-		{/if}
-	</div>
-</header>
+{#snippet themeButton(cls: string)}
+	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel} · click to change`} aria-label="{themeLabel}. Change theme">
+		{#if theme.value === 'light'}<Sun size={18} />{:else if theme.value === 'dark'}<Moon size={18} />{:else}<SunMoon size={18} />{/if}
+	</button>
+{/snippet}
 
-<main id="main" class="container">
-	{#if !session.loaded || (!session.user && !isPublic)}
-		<p class="muted" aria-live="polite">Loading…</p>
-	{:else}
-		{@render children()}
-	{/if}
-</main>
+{#snippet profileHeader()}
+	<div class="text-sm font-semibold">{session.user?.name}</div>
+	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
+{/snippet}
+
+{#if bare && session.user}
+	<main id="main">{@render children()}</main>
+{:else if !session.loaded || (!session.user && !isPublic)}
+	<div class="grid min-h-dvh place-items-center" aria-live="polite">
+		<span class="text-2xl opacity-60"><Logo /></span>
+	</div>
+{:else if !session.user}
+	<!-- Sign-in and invite pages: no navigation. -->
+	<div class="relative min-h-dvh">
+		<div class="absolute top-3 right-3">{@render themeButton('icon-btn')}</div>
+		<main id="main" class="mx-auto grid min-h-dvh w-[min(26rem,100%-2rem)] content-center py-12">
+			{@render children()}
+		</main>
+	</div>
+{:else}
+	<div class="shell">
+		<aside class="sidebar" aria-label="Main">
+			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks home"><Logo /></a>
+			<button class="find" onclick={() => (palette.open = true)} use:tip={{ text: 'Search books and pages', keys: `${mac ? '⌘' : 'Ctrl'} K` }}>
+				<SearchIcon size={16} strokeWidth={2} />
+				<span>Search</span>
+				<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+			</button>
+			<nav class="mt-3 grid gap-0.5">
+				{#each nav as item (item.href)}
+					<a class="side-link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
+						<item.icon size={18} strokeWidth={1.9} />
+						{item.label}
+					</a>
+				{/each}
+			</nav>
+			<div class="profile mt-auto border-t border-line pt-3">
+				<Menu items={profileItems} label="Account" placement="above" header={profileHeader}>
+					{#snippet trigger(props)}
+						<button class="profile-btn" {...props} aria-label="Account menu for {session.user?.name}">
+							<span class="avatar" aria-hidden="true">{initial}</span>
+							<span class="min-w-0 flex-1 truncate text-left text-sm font-medium">{session.user?.name}</span>
+							<ChevronsUpDown size={15} class="text-muted" />
+						</button>
+					{/snippet}
+				</Menu>
+			</div>
+		</aside>
+
+		<header class="topbar">
+			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks home"><Logo /></a>
+			<div class="ml-auto flex items-center gap-1">
+				<button class="icon-btn" onclick={() => (palette.open = true)} aria-label="Search" use:tip={'Search'}><SearchIcon size={18} /></button>
+				<Menu items={profileItems} label="Account" align="end" header={profileHeader}>
+					{#snippet trigger(props)}
+						<button class="icon-btn" {...props} aria-label="Account menu for {session.user?.name}">
+							<span class="avatar small" aria-hidden="true">{initial}</span>
+						</button>
+					{/snippet}
+				</Menu>
+			</div>
+		</header>
+
+		<main id="main" class="content">
+			{@render children()}
+		</main>
+		<CommandPalette />
+		<ShortcutsHelp />
+
+		<nav class="tabbar" aria-label="Main">
+			{#each nav as item (item.href)}
+				<a href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
+					<item.icon size={21} strokeWidth={current(item.href) ? 2.2 : 1.8} />
+					<span>{item.label}</span>
+				</a>
+			{/each}
+		</nav>
+	</div>
+{/if}
+
+<!-- Everywhere, the reader included. -->
+<ConfirmHost />
+<Toaster />
 
 <style>
-	header {
-		border-bottom: 1px solid var(--border);
+	.brand-link {
+		text-decoration: none;
+	}
+	:global(.brand-mark) {
+		font-family: var(--serif);
+		font-weight: 650;
+		font-style: italic;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+		text-decoration: none;
+	}
+	:global(.icon-btn) {
+		display: inline-grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s;
+	}
+	:global(.icon-btn:hover) {
+		background: var(--sunken);
+		color: var(--ink);
+	}
+	.find {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		margin-top: 1.25rem;
+		height: 38px;
+		padding: 0 0.6rem 0 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 9px;
 		background: var(--surface);
+		color: var(--muted);
+		font: inherit;
+		font-size: 0.875rem;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			color 0.15s;
+	}
+	.find:hover {
+		border-color: var(--border-strong);
+		color: var(--ink);
+	}
+	.find kbd {
+		margin-left: auto;
+		font: inherit;
+		font-size: 0.7rem;
+		padding: 0.1rem 0.35rem;
+		border-radius: 5px;
+		background: var(--sunken);
+	}
+	.shell {
+		min-height: 100dvh;
+	}
+	.content {
+		position: relative;
+		view-transition-name: main;
+		width: min(1180px, 100% - 2rem);
+		margin-inline: auto;
+		padding-block: 1.25rem calc(5.5rem + env(safe-area-inset-bottom));
+	}
+	.sidebar {
+		display: none;
+	}
+	.topbar {
 		position: sticky;
 		top: 0;
-		z-index: 5;
-	}
-	.bar {
+		z-index: 10;
 		display: flex;
 		align-items: center;
-		gap: 1.5rem;
-		min-height: 56px;
+		height: 52px;
+		padding: 0 0.5rem 0 1rem;
+		background: color-mix(in srgb, var(--bg) 85%, transparent);
+		backdrop-filter: saturate(1.4) blur(12px);
+		border-bottom: 1px solid var(--border);
 	}
-	.brand {
-		font-family: var(--serif);
-		font-size: 1.35rem;
-		font-weight: 700;
-		color: var(--ink);
-		text-decoration: none;
-	}
-	nav {
+	.tabbar {
+		position: fixed;
+		inset: auto 0 0 0;
+		z-index: 10;
 		display: flex;
-		gap: 1rem;
-		flex: 1;
+		justify-content: space-around;
+		padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+		background: color-mix(in srgb, var(--surface) 88%, transparent);
+		backdrop-filter: saturate(1.4) blur(14px);
+		border-top: 1px solid var(--border);
 	}
-	nav a {
+	.tabbar a {
+		flex: 1;
+		display: grid;
+		justify-items: center;
+		gap: 0.1rem;
+		min-height: 48px;
+		padding-top: 0.3rem;
+		font-size: 0.7rem;
+		font-weight: 500;
 		color: var(--muted);
 		text-decoration: none;
-		padding: 0.5rem 0;
-		border-bottom: 2px solid transparent;
+		border-radius: 10px;
 	}
-	nav a[aria-current='page'] {
-		color: var(--ink);
-		border-color: var(--accent);
+	.tabbar a[aria-current='page'] {
+		color: var(--accent);
 	}
-	.who {
+	.profile :global(.menu-wrap) {
+		display: block;
+	}
+	.profile :global(.pop) {
+		width: 100%;
+	}
+	.profile-btn {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		margin-left: auto;
+		gap: 0.6rem;
+		width: 100%;
+		min-height: 44px;
+		padding: 0.3rem 0.5rem;
+		border: 0;
+		border-radius: 9px;
+		background: transparent;
+		color: var(--ink);
+		cursor: pointer;
+		transition: background-color 0.15s;
 	}
-	.name {
-		max-width: 12ch;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.profile-btn:hover,
+	.profile-btn[aria-expanded='true'] {
+		background: var(--sunken);
 	}
-	.small {
-		min-height: 36px;
-		padding: 0.25rem 0.8rem;
+	.avatar.small {
+		width: 26px;
+		height: 26px;
+		font-size: 0.75rem;
 	}
-	main {
-		padding-block: 1.5rem 4rem;
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		flex: none;
+		border-radius: 50%;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 0.8rem;
+		font-weight: 700;
+	}
+	.side-link {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		min-height: 38px;
+		padding: 0 0.75rem;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.925rem;
+		font-weight: 500;
+		text-decoration: none;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			background-color 0.12s,
+			color 0.12s;
+	}
+	.side-link:hover {
+		background: var(--sunken);
+		color: var(--ink);
+	}
+	.side-link[aria-current='page'] {
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-weight: 600;
+	}
+	@media (min-width: 900px) {
+		.shell {
+			display: grid;
+			/* minmax(0, …) so wide content (the heatmap, shelves) scrolls inside itself, not the page. */
+			grid-template-columns: 232px minmax(0, 1fr);
+		}
+		.sidebar {
+			position: sticky;
+			top: 0;
+			height: 100dvh;
+			display: flex;
+			flex-direction: column;
+			padding: 1.25rem 0.75rem 0.75rem;
+			border-right: 1px solid var(--border);
+			background: var(--surface);
+		}
+		.topbar,
+		.tabbar {
+			display: none;
+		}
+		.content {
+			width: min(1180px, 100% - 4rem);
+			padding-block: 2rem 4rem;
+		}
 	}
 	.skip:focus {
 		position: fixed;
@@ -126,24 +403,6 @@
 		clip: auto;
 		padding: 0.5rem 1rem;
 		background: var(--surface);
-		z-index: 10;
-	}
-	@media (max-width: 520px) {
-		.name {
-			display: none;
-		}
-		.bar {
-			gap: 0.75rem;
-		}
-		.bar {
-			flex-wrap: wrap;
-			row-gap: 0;
-		}
-		nav {
-			order: 3;
-			flex-basis: 100%;
-			gap: 0.25rem 1rem;
-			flex-wrap: wrap;
-		}
+		z-index: 30;
 	}
 </style>
