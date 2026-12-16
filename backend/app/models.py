@@ -141,6 +141,8 @@ class Book(Base):
     has_text_layer: Mapped[bool | None] = mapped_column(Boolean)
     visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    # Removed from the catalog by an admin. Final: the owner can't submit it again.
+    taken_down: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     search = mapped_column(
         TSVECTOR,
         Computed(

@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import get_settings
@@ -151,10 +151,21 @@ async def patch_book(book_id: uuid.UUID, body: BookPatch, db: DB, user: CurrentU
     book = await _accessible(db, user, book_id)
     if book.owner_id != user.id:
         raise HTTPException(403, "Only the owner can edit this book")
-    for field, value in body.model_dump(exclude_unset=True).items():
-        if field == "title" and value is None:
-            continue  # title can't be cleared
-        setattr(book, field, value)
+    values = body.model_dump(exclude_unset=True)
+    if values.get("title", "") is None:
+        del values["title"]  # title can't be cleared
+    if values:
+        # One conditional statement, so an edit can't slip in as the book is being approved.
+        edited = await db.scalar(
+            update(Book)
+            .where(Book.id == book_id, Book.visibility.in_(["private", "rejected"]))
+            .values(**values)
+            .returning(Book.id)
+        )
+        if edited is None:
+            # What the admin approves is what members see; unpublish or withdraw to edit.
+            raise HTTPException(409, {"code": "locked_while_shared"})
+        await db.refresh(book)
     await db.commit()
     return to_out(book, user)
 

@@ -5,7 +5,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import get_settings
 from app.deps import require_user
 from app.middleware import csrf_origin_check
-from app.routers import admin, annotations, auth, books, invites, stats, tags
+from app.routers import admin, annotations, auth, books, catalog, invites, stats, tags
 from app.services.oauth import build_oauth
 
 meta = APIRouter(prefix="/api")
@@ -49,6 +49,8 @@ def create_app() -> FastAPI:
     app.include_router(annotations.router)  # router-level require_user
     app.include_router(stats.router)  # router-level require_user
     app.include_router(tags.router)  # router-level require_user
+    app.include_router(catalog.router)  # router-level require_user
+    app.include_router(catalog.admin_router)  # router-level require_admin
     app.include_router(admin.router)  # admin router carries require_admin (which needs a user)
 
     @app.get("/robots.txt", include_in_schema=False)

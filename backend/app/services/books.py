@@ -142,15 +142,14 @@ async def ingest_book(
 
 async def get_accessible_book(db: AsyncSession, user: User, book_id: uuid.UUID) -> Book | None:
     """A book is readable by its owner, by anyone who has it in their library (this survives
-    unpublishing), and by every member while it is public. Anything else is "not found"."""
+    unpublishing), and by every member while it is public. Admins can also read a book while it
+    is waiting for their review, and only then. Anything else is "not found"."""
     in_library = exists().where(LibraryItem.user_id == user.id, LibraryItem.book_id == Book.id)
+    allowed = [Book.owner_id == user.id, Book.visibility == "public", in_library]
+    if user.role == "admin":
+        allowed.append(Book.visibility == "pending")
     return (
-        await db.execute(
-            select(Book).where(
-                Book.id == book_id,
-                or_(Book.owner_id == user.id, Book.visibility == "public", in_library),
-            )
-        )
+        await db.execute(select(Book).where(Book.id == book_id, or_(*allowed)))
     ).scalar_one_or_none()
 
 
