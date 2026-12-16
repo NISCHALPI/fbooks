@@ -5,8 +5,10 @@
 		tags,
 		selected,
 		base,
-		q = ''
-	}: { tags: Tag[]; selected: string[]; base: string; q?: string } = $props();
+		q = '',
+		keep = {}
+	}: { tags: Tag[]; selected: string[]; base: string; q?: string; keep?: Record<string, string> } =
+		$props();
 
 	const toggled = (id: string) =>
 		selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
@@ -17,7 +19,7 @@
 		{#each tags.filter((t) => t.parent_id === parent) as t (t.id)}
 			<li>
 				<a
-					href={filterUrl(base, tags, toggled(t.id), q)}
+					href={filterUrl(base, tags, toggled(t.id), q, keep)}
 					class:on={selected.includes(t.id)}
 					aria-current={selected.includes(t.id) ? 'true' : undefined}
 				>
@@ -32,7 +34,7 @@
 {#if selected.length}
 	<div class="chips">
 		{#each selected as id (id)}
-			<a class="chip" href={filterUrl(base, tags, toggled(id), q)}>
+			<a class="chip" href={filterUrl(base, tags, toggled(id), q, keep)}>
 				{label(tags, id)} <span aria-hidden="true">×</span><span class="sr-only">(remove filter)</span>
 			</a>
 		{/each}

@@ -245,7 +245,7 @@
 	</div>
 	{#if tagsOpen && tags?.length}
 		<div class="card tag-panel">
-			<TagTree {tags} {selected} base="/library" {q} />
+			<TagTree {tags} {selected} base="/library" {q} keep={sort === 'added' ? {} : { sort }} />
 			<a class="text-sm" href="/library/tags">Manage my tags</a>
 		</div>
 	{/if}
