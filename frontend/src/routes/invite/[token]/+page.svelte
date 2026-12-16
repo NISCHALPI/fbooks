@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Logo from '#lib/components/Logo.svelte';
 	import { api } from '#lib/api/client.js';
 	import SignIn from '#lib/components/SignIn.svelte';
 	import { page } from '$app/state';
@@ -16,7 +17,7 @@
 <svelte:head><title>You're invited · fbooks</title></svelte:head>
 
 <section class="narrow">
-	<span class="brand-mark text-4xl" aria-hidden="true">fbooks</span>
+	<span class="text-4xl" aria-hidden="true"><Logo /></span>
 	{#if valid === null}
 		<p class="muted" aria-live="polite">Checking your invitation…</p>
 	{:else if valid}

@@ -102,7 +102,9 @@
 		if (mine !== request) return;
 		const data = res?.data;
 		if (data) {
-			books = more ? [...books, ...data.items] : data.items;
+			// The order can shift between pages (a book was just read), so skip any already shown.
+			const seen = new Set(books.map((b) => b.id));
+			books = more ? [...books, ...data.items.filter((b) => !seen.has(b.id))] : data.items;
 			total = data.total;
 		} else {
 			failed = true;
@@ -245,7 +247,7 @@
 	</div>
 	{#if tagsOpen && tags?.length}
 		<div class="card tag-panel">
-			<TagTree {tags} {selected} base="/library" {q} />
+			<TagTree {tags} {selected} base="/library" {q} keep={sort === 'added' ? {} : { sort }} />
 			<a class="text-sm" href="/library/tags">Manage my tags</a>
 		</div>
 	{/if}

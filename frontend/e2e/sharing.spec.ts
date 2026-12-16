@@ -161,7 +161,9 @@ test.describe.serial('admin and sharing', () => {
 		await search.fill('natural philosophy');
 		await expect(p.getByTestId('catalog-book')).toHaveCount(1);
 
+		// A click opens the quick preview; its link leads on to the full details page.
 		await p.getByTestId('catalog-book').click();
+		await p.getByRole('dialog').getByRole('link', { name: 'Open details' }).click();
 		await p.getByRole('button', { name: 'Add to my library' }).click();
 		const mine = p.getByTestId('my-tags');
 		await mine.getByLabel('Add a tag').fill('Summer');

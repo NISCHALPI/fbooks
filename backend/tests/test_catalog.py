@@ -241,6 +241,47 @@ async def test_search_survives_odd_input(admin, alice, science, q):
     assert (await alice.get("/api/catalog", params={"q": q})).status_code == 200
 
 
+async def test_sort_and_format(admin, alice, bob, science):
+    first = await published(alice, admin, science, "a", "beta")
+    await published(alice, admin, science, "b", "Alpha")
+    await published(alice, admin, science, "c", "Gamma")
+    assert (await bob.post(f"/api/books/{first}/library")).status_code == 204
+
+    async def titles(**params):
+        r = await bob.get("/api/catalog", params=params)
+        assert r.status_code == 200, r.text
+        return [i["book"]["title"] for i in r.json()["items"]]
+
+    assert await titles() == ["Gamma", "Alpha", "beta"]
+    assert await titles(sort="title") == ["Alpha", "beta", "Gamma"]
+    assert (await titles(sort="popular"))[0] == "beta"
+    items = (await bob.get("/api/catalog", params={"sort": "popular"})).json()["items"]
+    assert items[0]["readers"] == 2 and items[0]["in_library"]
+    assert await titles(format="pdf") == ["Gamma", "Alpha", "beta"]
+    assert await titles(format="epub") == []
+    assert (await bob.get("/api/catalog", params={"sort": "nope"})).status_code == 422
+
+
+async def test_shelves_pick_the_biggest_tags_without_repeating_a_branch(admin, alice, tag, science):
+    physics = await tag("Physics", science)
+    history = await tag("History")
+    await tag("Empty")
+    await published(alice, admin, physics, "a", "Optics")
+    await published(alice, admin, physics, "b", "Mechanics")
+    await published(alice, admin, science, "c", "Chemistry")
+    await published(alice, admin, history, "d", "Rome")
+    await published(alice, admin, history, "e", "Greece")
+    r = await alice.get("/api/catalog/shelves")
+    assert r.status_code == 200, r.text
+    got = {s["name"]: sorted(i["book"]["title"] for i in s["items"]) for s in r.json()}
+    # Science holds Physics, so Physics isn't a shelf of its own; Empty has no books.
+    assert got == {
+        "Science": ["Chemistry", "Mechanics", "Optics"],
+        "History": ["Greece", "Rome"],
+    }
+    assert [s["name"] for s in r.json()] == ["Science", "History"]
+
+
 # ---- reports and takedowns ------------------------------------------------------------
 
 

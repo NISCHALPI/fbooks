@@ -452,6 +452,11 @@
           "owner_name": {
             "title": "Owner Name",
             "type": "string"
+          },
+          "readers": {
+            "default": 0,
+            "title": "Readers",
+            "type": "integer"
           }
         },
         "required": [
@@ -1086,6 +1091,38 @@
           "seconds"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "Shelf": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag_id": {
+            "format": "uuid",
+            "title": "Tag Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag_id",
+          "name",
+          "total",
+          "items"
+        ],
+        "title": "Shelf",
         "type": "object"
       },
       "StatsOut": {
@@ -3112,6 +3149,42 @@
           },
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "title",
+                "author",
+                "popular"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "epub",
+                    "pdf"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -3157,6 +3230,68 @@
           }
         },
         "summary": "Browse",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/shelves": {
+      "get": {
+        "description": "The catalog tags with the most books, each with its newest books.\n\nA tag counts the books tagged with it or anything below it. Once a tag is picked, the tags\nabove and below it are skipped, so the shelves don't repeat each other.",
+        "operationId": "shelves_api_catalog_shelves_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_shelf",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 24,
+              "minimum": 1,
+              "title": "Per Shelf",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shelf"
+                  },
+                  "title": "Response Shelves Api Catalog Shelves Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shelves",
         "tags": [
           "catalog"
         ]

@@ -50,10 +50,18 @@ export function fromParams(tags: Tag[], params: Pick<URLSearchParams, 'getAll'>)
 	return [...ids];
 }
 
-export function filterUrl(base: string, tags: Tag[], ids: string[], q = ''): string {
+/** `keep` carries other settings (sort, format) along when the tags change. */
+export function filterUrl(
+	base: string,
+	tags: Tag[],
+	ids: string[],
+	q = '',
+	keep: Record<string, string> = {}
+): string {
 	const parts = ids.map(
 		(id) => `tag=${encodeURIComponent(toPath(tags, id)).replaceAll('%2F', '/')}`
 	);
 	if (q) parts.push(`q=${encodeURIComponent(q)}`);
+	for (const [k, v] of Object.entries(keep)) parts.push(`${k}=${encodeURIComponent(v)}`);
 	return parts.length ? `${base}?${parts.join('&')}` : base;
 }
