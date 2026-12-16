@@ -16,6 +16,8 @@
 	import Moon from '@lucide/svelte/icons/moon';
 	import SunMoon from '@lucide/svelte/icons/sun-moon';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import SearchIcon from '@lucide/svelte/icons/search';
+	import CommandPalette, { palette } from '#lib/components/CommandPalette.svelte';
 
 	let { children } = $props();
 
@@ -67,6 +69,7 @@
 		await goto('/login');
 	}
 
+	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 	const initial = $derived((session.user?.name ?? '?').trim().charAt(0).toUpperCase());
 </script>
 
@@ -101,7 +104,12 @@
 	<div class="shell">
 		<aside class="sidebar" aria-label="Main">
 			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
-			<nav class="mt-6 grid gap-0.5">
+			<button class="find" onclick={() => (palette.open = true)}>
+				<SearchIcon size={16} strokeWidth={2} />
+				<span>Search</span>
+				<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
+			</button>
+			<nav class="mt-3 grid gap-0.5">
 				{#each nav as item (item.href)}
 					<a class="side-link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
 						<item.icon size={18} strokeWidth={1.9} />
@@ -122,6 +130,7 @@
 		<header class="topbar">
 			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
 			<div class="ml-auto flex items-center gap-1">
+				<button class="icon-btn" onclick={() => (palette.open = true)} aria-label="Search" title="Search"><SearchIcon size={18} /></button>
 				{@render themeButton('icon-btn')}
 				<button class="icon-btn" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
 			</div>
@@ -130,6 +139,7 @@
 		<main id="main" class="content">
 			{@render children()}
 		</main>
+		<CommandPalette />
 
 		<nav class="tabbar" aria-label="Main">
 			{#each nav as item (item.href)}
@@ -171,6 +181,36 @@
 	:global(.icon-btn:hover) {
 		background: var(--sunken);
 		color: var(--ink);
+	}
+	.find {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		margin-top: 1.25rem;
+		height: 38px;
+		padding: 0 0.6rem 0 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 9px;
+		background: var(--surface);
+		color: var(--muted);
+		font: inherit;
+		font-size: 0.875rem;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			color 0.15s;
+	}
+	.find:hover {
+		border-color: var(--border-strong);
+		color: var(--ink);
+	}
+	.find kbd {
+		margin-left: auto;
+		font: inherit;
+		font-size: 0.7rem;
+		padding: 0.1rem 0.35rem;
+		border-radius: 5px;
+		background: var(--sunken);
 	}
 	.shell {
 		min-height: 100dvh;
