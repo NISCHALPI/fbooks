@@ -252,6 +252,9 @@
 		min-height: 100dvh;
 	}
 	.content {
+		/* Pages can put decoration behind themselves with z-index: -1 (the book page's backdrop). */
+		position: relative;
+		isolation: isolate;
 		view-transition-name: main;
 		width: min(1180px, 100% - 2rem);
 		margin-inline: auto;

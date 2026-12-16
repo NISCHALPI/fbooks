@@ -1,3 +1,12 @@
+<script lang="ts" module>
+	/** A stable, muted cloth colour per title: the hue of the stand-in cover. */
+	export function coverHue(title: string): number {
+		let h = 0;
+		for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+		return h % 360;
+	}
+</script>
+
 <script lang="ts">
 	// A book's cover, or a typeset stand-in for books without one. Fills its container's width at 2:3.
 	let {
@@ -26,12 +35,7 @@
 		if (img?.complete && img.naturalWidth) loaded = true;
 	});
 
-	// A stable, muted cloth colour per title.
-	const hue = $derived.by(() => {
-		let h = 0;
-		for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-		return h % 360;
-	});
+	const hue = $derived(coverHue(title));
 	const pct = $derived(progress == null ? null : Math.max(0, Math.min(100, Math.round(progress))));
 </script>
 

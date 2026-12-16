@@ -9,7 +9,8 @@
 	import { filterUrl, label, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
 	import { dialogs, toasts } from '#lib/ui/overlays.svelte.js';
-	import BookCover from '#lib/components/BookCover.svelte';
+	import BookCover, { coverHue } from '#lib/components/BookCover.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 
@@ -162,7 +163,24 @@
 
 <svelte:head><title>{d?.book.title ?? 'Book'} · fbooks</title></svelte:head>
 
-<a class="back" href="/library"><ChevronLeft size={17} /> Library</a>
+{#if d}
+	<!-- A soft wash of the cover's colours behind the header. Decoration only. -->
+	<div class="backdrop" aria-hidden="true" style="--h:{coverHue(d.book.title)}">
+		{#if d.book.has_cover}<img src="/api/books/{d.book.id}/cover" alt="" />{/if}
+	</div>
+{/if}
+
+<nav class="crumbs" aria-label="Breadcrumb">
+	{#if d && !d.in_library && d.book.visibility === 'public'}
+		<a href="/catalog"><ChevronLeft size={16} class="sm:hidden" />Catalog</a>
+	{:else}
+		<a href="/library"><ChevronLeft size={16} class="sm:hidden" />Library</a>
+	{/if}
+	{#if d}
+		<ChevronRight size={14} class="sep" aria-hidden="true" />
+		<span aria-current="page">{d.book.title}</span>
+	{/if}
+</nav>
 
 {#if missing}
 	<div class="py-10">
@@ -286,21 +304,77 @@
 {/if}
 
 <style>
-	.back {
+	.backdrop {
+		position: absolute;
+		z-index: -1;
+		inset: 0 -1rem auto;
+		height: 30rem;
+		overflow: hidden;
+		pointer-events: none;
+		background: radial-gradient(60% 70% at 30% 20%, hsl(var(--h) 45% 55% / 0.35), transparent 70%);
+		mask-image:
+			linear-gradient(to bottom, #000 30%, transparent),
+			linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+		mask-composite: intersect;
+	}
+	.backdrop img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(70px) saturate(1.5);
+		opacity: 0.4;
+		scale: 1.3;
+	}
+	:global([data-theme='dark']) .backdrop img {
+		opacity: 0.28;
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .backdrop img {
+			opacity: 0.28;
+		}
+	}
+	.crumbs {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		margin: -0.25rem 0 1.25rem;
+		font-size: 0.875rem;
+		color: var(--muted);
+	}
+	.crumbs a {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.2rem;
-		margin: -0.25rem 0 1.25rem -0.3rem;
-		padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+		gap: 0.15rem;
+		flex: none;
+		padding: 0.25rem 0.4rem;
+		margin-left: -0.4rem;
 		border-radius: 6px;
 		color: var(--muted);
-		font-size: 0.9rem;
 		font-weight: 500;
 		text-decoration: none;
 	}
-	.back:hover {
+	.crumbs a:hover {
 		color: var(--ink);
-		background: var(--sunken);
+		background: color-mix(in srgb, var(--sunken) 70%, transparent);
+	}
+	.crumbs :global(.sep) {
+		flex: none;
+		opacity: 0.6;
+	}
+	.crumbs span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--ink);
+	}
+	@media (max-width: 639px) {
+		.crumbs :global(.sep),
+		.crumbs span {
+			display: none;
+		}
 	}
 	.layout {
 		display: grid;
