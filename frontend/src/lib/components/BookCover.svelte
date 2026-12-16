@@ -54,7 +54,7 @@
 		</div>
 	{/if}
 	{#if pct}
-		<span class="progress" aria-hidden="true"><span style="width:{pct}%"></span></span>
+		<span class="progress" aria-hidden="true" data-testid="progress"><span style="width:{pct}%"></span></span>
 	{/if}
 </div>
 
