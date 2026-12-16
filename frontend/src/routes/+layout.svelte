@@ -103,7 +103,7 @@
 {:else}
 	<div class="shell">
 		<aside class="sidebar" aria-label="Main">
-			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
+			<a class="brand-link px-3 text-[1.45rem]" href="/library" aria-label="fbooks home"><Logo /></a>
 			<button class="find" onclick={() => (palette.open = true)}>
 				<SearchIcon size={16} strokeWidth={2} />
 				<span>Search</span>
@@ -128,7 +128,7 @@
 		</aside>
 
 		<header class="topbar">
-			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks, go to library"><Logo /></a>
+			<a class="brand-link text-[1.3rem]" href="/library" aria-label="fbooks home"><Logo /></a>
 			<div class="ml-auto flex items-center gap-1">
 				<button class="icon-btn" onclick={() => (palette.open = true)} aria-label="Search" title="Search"><SearchIcon size={18} /></button>
 				{@render themeButton('icon-btn')}
