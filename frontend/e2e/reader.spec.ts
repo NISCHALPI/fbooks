@@ -549,6 +549,24 @@ test.describe.serial('reader', () => {
 		await expect(page.getByTestId('readout')).toContainText(':');
 	});
 
+	test('PDF: reading to the end marks the book finished', async () => {
+		const stats = async () => (await page.request.get('/api/stats')).json();
+		await arrange('p28@0.000', 90, 'in-sync');
+		const before = (await stats()).finished as number;
+
+		await openBook(page, 'Long Notes');
+		await expect(where(page)).toHaveText('Page 28 / 30');
+		await page.locator('.pdf-scroller').evaluate((el) => (el.scrollTop = el.scrollHeight));
+		await expect(percent(page)).toHaveText('100%');
+		await expect
+			.poll(async () => (await savedProgress(page, 'Long Notes')).percent, { timeout: 8000 })
+			.toBe(100);
+
+		const after = await stats();
+		expect(after.finished).toBe(before + 1);
+		expect(after.continue_reading.map((b: { title: string }) => b.title)).not.toContain('Long Notes');
+	});
+
 	test('opening a book for a moment is not a reading session', async () => {
 		let created = 0;
 		const count = (r: { method(): string; url(): string }) => {

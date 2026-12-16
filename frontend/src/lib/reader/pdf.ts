@@ -339,9 +339,15 @@ export class PdfEngine implements ReaderEngine {
 		const n = this.slots.length;
 		this.host.position({
 			locator: `p${i + 1}@${frac.toFixed(3)}`,
-			percent: Math.min(100, ((i + frac) / n) * 100),
+			// The top of the screen never reaches the end of the last page, so the bottom counts.
+			percent: this.atEnd() ? 100 : Math.min(100, ((i + frac) / n) * 100),
 			label: `Page ${i + 1} / ${n}`
 		});
+	}
+
+	private atEnd(): boolean {
+		const s = this.scroller;
+		return s.scrollTop + s.clientHeight >= s.scrollHeight - 1;
 	}
 
 	async goToLocator(locator: string) {
