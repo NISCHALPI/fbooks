@@ -6,7 +6,7 @@
 </script>
 
 <!-- One live region for every toast, so screen readers hear each message once. -->
-<div class="toaster" role="status" aria-live="polite">
+<div class="toaster" aria-live="polite" aria-atomic="false">
 	{#each toasts.list as t (t.id)}
 		<div class="toast" class:error={t.tone === 'error'}>
 			{#if t.tone === 'error'}<CircleAlert size={18} />{:else}<CircleCheck size={18} />{/if}

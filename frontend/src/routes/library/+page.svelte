@@ -311,7 +311,7 @@
 		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.
 		{#snippet actions()}
 			<a class="btn" href="/upload"><FileUp size={17} /> Upload your first book</a>
-			<a class="btn secondary" href="/catalog">Browse the catalog</a>
+			<a class="btn secondary" href="/catalog">Explore shared books</a>
 		{/snippet}
 	</EmptyState>
 {:else if view === 'list'}
