@@ -153,8 +153,8 @@
 <style>
 	form {
 		display: grid;
-		gap: 0.75rem;
-		padding: 1rem;
+		gap: var(--space-12);
+		padding: var(--space-16);
 	}
 	p {
 		margin: 0;
@@ -164,27 +164,27 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.found {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 0.4rem;
+		gap: var(--space-6);
 	}
 	.found li {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.5rem 0.75rem;
+		gap: var(--space-12);
+		padding: var(--space-8) var(--space-12);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
 	fieldset {
 		display: grid;
-		gap: 0.6rem;
+		gap: var(--space-10);
 		min-width: 0;
 		margin: 0;
 		padding: 0;
@@ -201,13 +201,13 @@
 	.under {
 		display: grid;
 		align-content: start;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 	.tick {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		color: var(--ink);
 	}
 	.tick input {
@@ -217,7 +217,7 @@
 	}
 	.pair {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 	}
 	.pair input {

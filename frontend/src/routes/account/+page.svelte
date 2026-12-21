@@ -28,15 +28,15 @@
 
 <style>
 	section {
-		padding: 1rem 1.25rem;
-		margin-bottom: 1rem;
+		padding: var(--space-16) var(--space-20);
+		margin-bottom: var(--space-16);
 		max-width: 36rem;
 	}
 	h2 {
 		font-size: var(--text-16);
-		margin: 0 0 0.25rem;
+		margin: 0 0 var(--space-4);
 	}
 	p {
-		margin: 0 0 0.9rem;
+		margin: 0 0 var(--space-14);
 	}
 </style>

@@ -33,7 +33,7 @@
 		bottom: calc(5.25rem + env(safe-area-inset-bottom));
 		translate: -50% 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		width: min(26rem, calc(100% - 1.5rem));
 		pointer-events: none;
 	}
@@ -49,8 +49,8 @@
 		pointer-events: auto;
 		display: flex;
 		align-items: center;
-		gap: 0.65rem;
-		padding: 0.55rem 0.5rem 0.55rem 0.9rem;
+		gap: var(--space-10);
+		padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14);
 		border-radius: var(--radius-lg);
 		background: var(--ink);
 		color: var(--bg);
@@ -77,7 +77,7 @@
 		color: inherit;
 		font-weight: 600;
 		font-size: var(--text-14);
-		padding: 0.3rem 0.7rem;
+		padding: var(--space-6) var(--space-12);
 		border-radius: var(--radius-sm);
 		cursor: pointer;
 	}

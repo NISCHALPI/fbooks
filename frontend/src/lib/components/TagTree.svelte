@@ -41,9 +41,9 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		min-height: 36px;
-		padding: 0.2rem 0.5rem;
+		padding: var(--space-4) var(--space-8);
 		border-radius: var(--radius);
 		color: var(--ink);
 		font-size: var(--text-15);
@@ -67,11 +67,11 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-bottom: 0.6rem;
+		gap: var(--space-6);
+		margin-bottom: var(--space-10);
 	}
 	.chip {
-		padding: 0.25rem 0.7rem;
+		padding: var(--space-4) var(--space-12);
 		border: 1px solid transparent;
 		border-radius: var(--radius-lg);
 		background: var(--accent-soft);

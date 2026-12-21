@@ -122,19 +122,19 @@
 		padding: 0;
 		margin: 0;
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	li {
 		display: grid;
 		grid-template-columns: 4.5rem minmax(0, 1fr);
 		align-items: start;
-		gap: 1rem 1.25rem;
-		padding: 1rem;
+		gap: var(--space-16) var(--space-20);
+		padding: var(--space-16);
 		overflow-wrap: anywhere;
 	}
 	.body {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		min-width: 0;
 	}
 	.title {
@@ -154,7 +154,7 @@
 	}
 	label {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		max-width: 24rem;
 	}
 	.desc {
@@ -163,7 +163,7 @@
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 	}
 </style>

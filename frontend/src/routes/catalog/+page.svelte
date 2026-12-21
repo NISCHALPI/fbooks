@@ -289,12 +289,12 @@
 		display: grid;
 		/* minmax(0, …) so the scrolling shelves can't widen the page. */
 		grid-template-columns: minmax(0, 1fr);
-		gap: 1.5rem;
+		gap: var(--space-24);
 	}
 	@media (min-width: 860px) {
 		.layout {
 			grid-template-columns: 15rem minmax(0, 1fr);
-			gap: 2.5rem;
+			gap: var(--space-40);
 			align-items: start;
 		}
 		aside {
@@ -306,12 +306,12 @@
 		display: grid;
 		/* A long tag name wraps inside the column and never widens it. */
 		grid-template-columns: minmax(0, 1fr);
-		gap: 0.75rem;
+		gap: var(--space-12);
 		min-width: 0;
 	}
 	.controls {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	/* Side by side when there's room (phones, tablets); stacked in the narrow desktop sidebar. */
 	@media (max-width: 859px) {
@@ -323,7 +323,7 @@
 		min-height: 36px;
 		display: flex;
 		align-items: center;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		list-style: none;
 		border-radius: var(--radius-sm);
 	}
@@ -346,13 +346,13 @@
 		color: var(--muted);
 	}
 	.shelf-section {
-		margin-bottom: 1.75rem;
+		margin-bottom: var(--space-28);
 	}
 	.shelf-head {
 		display: flex;
 		align-items: baseline;
-		gap: 1rem;
-		margin-bottom: 0.25rem;
+		gap: var(--space-16);
+		margin-bottom: var(--space-4);
 	}
 	h2 {
 		margin: 0;
@@ -372,8 +372,8 @@
 		text-decoration: underline;
 	}
 	.all-head {
-		margin: 0.5rem 0 1rem;
-		padding-top: 1.5rem;
+		margin: var(--space-8) 0 var(--space-16);
+		padding-top: var(--space-24);
 		border-top: 1px solid var(--border);
 	}
 	.grid {
@@ -382,12 +382,12 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-		gap: 2rem 1.25rem;
+		gap: var(--space-32) var(--space-20);
 	}
 	@media (max-width: 520px) {
 		.grid {
 			grid-template-columns: repeat(2, 1fr);
-			gap: 1.5rem 1rem;
+			gap: var(--space-24) var(--space-16);
 		}
 	}
 </style>

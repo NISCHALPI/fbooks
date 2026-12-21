@@ -75,23 +75,23 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	li {
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
-		padding: 0.5rem;
+		padding: var(--space-8);
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.jump {
 		display: grid;
-		gap: 0.35rem;
+		gap: var(--space-6);
 		text-align: left;
 		background: none;
 		border: 0;
 		border-radius: var(--radius-sm);
-		padding: 0.25rem;
+		padding: var(--space-4);
 		min-height: 44px;
 		align-content: center;
 		color: inherit;
@@ -104,7 +104,7 @@
 	.kind {
 		display: flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: var(--space-6);
 		font-size: var(--text-13);
 	}
 	.where {
@@ -127,7 +127,7 @@
 	}
 	.note {
 		margin: 0;
-		padding: 0 0.25rem;
+		padding: 0 var(--space-4);
 		font-size: var(--text-14);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
@@ -140,20 +140,20 @@
 		background: transparent;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
-		padding: 0.5rem;
+		padding: var(--space-8);
 		resize: vertical;
 	}
 	form {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.small {
 		min-height: 36px;
-		padding: 0.2rem 0.7rem;
+		padding: var(--space-4) var(--space-12);
 		font-size: var(--text-14);
 	}
 </style>

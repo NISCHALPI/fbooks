@@ -632,8 +632,8 @@
 		height: var(--bar-h);
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		padding-inline: 0.5rem;
+		gap: var(--space-8);
+		padding-inline: var(--space-8);
 		background: var(--bar-bg);
 		backdrop-filter: saturate(1.3) blur(12px);
 		z-index: 3;
@@ -673,7 +673,7 @@
 	}
 	.tools {
 		display: flex;
-		gap: 0.15rem;
+		gap: var(--space-2);
 	}
 	@media (max-width: 600px) {
 		/* No room for a title next to the buttons; half a letter of it is worse than none. */
@@ -733,8 +733,8 @@
 		place-content: center;
 		justify-items: center;
 		text-align: center;
-		gap: 0.5rem;
-		padding: 1rem;
+		gap: var(--space-8);
+		padding: var(--space-16);
 		z-index: 2;
 		background: var(--bg);
 	}
@@ -743,7 +743,7 @@
 	}
 	.opening-cover {
 		width: 7.5rem;
-		margin-bottom: 0.75rem;
+		margin-bottom: var(--space-12);
 	}
 	.opening-text {
 		font-size: var(--text-13);
@@ -789,8 +789,8 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 0.5rem 0.75rem;
-		padding: 0.6rem 0.75rem 0.6rem 1rem;
+		gap: var(--space-8) var(--space-12);
+		padding: var(--space-10) var(--space-12) var(--space-10) var(--space-16);
 		background: var(--fg);
 		color: var(--bg);
 		border-radius: var(--radius-lg);
@@ -801,7 +801,7 @@
 	}
 	.banner :global(.btn) {
 		min-height: 36px;
-		padding: 0.2rem 0.8rem;
+		padding: var(--space-4) var(--space-12);
 		/* The banner is inverted, so its buttons are too. */
 		--surface: var(--fg);
 		--ink: var(--bg);
@@ -849,7 +849,7 @@
 		background: var(--bg);
 		color: var(--fg);
 		border-left: 1px solid var(--line);
-		padding: 1.1rem 1.1rem 2rem;
+		padding: var(--space-16) var(--space-16) var(--space-32);
 		box-shadow: -10px 0 40px -10px rgb(0 0 0 / 0.3);
 		animation: slide-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
@@ -862,7 +862,7 @@
 			border-left: 0;
 			border-top: 1px solid var(--line);
 			border-radius: 18px 18px 0 0;
-			padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+			padding-bottom: calc(var(--space-32) + env(safe-area-inset-bottom));
 			animation-name: slide-up;
 		}
 	}
@@ -887,10 +887,10 @@
 		cursor: pointer;
 	}
 	.tabs {
-		margin: 0 2.75rem 0.8rem 0;
+		margin: 0 2.75rem var(--space-12) 0;
 	}
 	h2 {
-		margin: 0.2rem 0 0.8rem;
+		margin: var(--space-4) 0 var(--space-12);
 		font-size: var(--text-18);
 	}
 	.toc {
@@ -905,7 +905,7 @@
 		background: none;
 		border: 0;
 		border-radius: var(--radius-sm);
-		padding: 0.6rem 0.5rem;
+		padding: var(--space-10) var(--space-8);
 		min-height: 44px;
 		color: inherit;
 		font: inherit;
@@ -916,17 +916,17 @@
 	}
 	.goto {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	.goto label {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 	}
 	.group {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
-		margin-bottom: 1rem;
+		margin-bottom: var(--space-16);
 		align-items: center;
 	}
 	.group.row output {
@@ -950,14 +950,14 @@
 		outline-offset: 2px;
 	}
 	.keys {
-		margin-top: 1rem;
+		margin-top: var(--space-16);
 		font-size: var(--text-14);
 	}
 	.keys dl {
 		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: 0.3rem 1rem;
-		margin: 0.6rem 0 0;
+		gap: var(--space-6) var(--space-16);
+		margin: var(--space-10) 0 0;
 	}
 	.keys dt {
 		font-family: monospace;

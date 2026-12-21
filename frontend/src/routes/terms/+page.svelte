@@ -95,30 +95,30 @@
 	}
 	h1 {
 		font-size: var(--text-24);
-		margin: 0 0 0.25rem;
+		margin: 0 0 var(--space-4);
 	}
 	h2 {
 		font-size: var(--text-16);
-		margin: 1.5rem 0 0.4rem;
+		margin: var(--space-24) 0 var(--space-6);
 	}
 	ul {
 		margin: 0;
-		padding-left: 1.2rem;
+		padding-left: var(--space-20);
 		list-style: disc;
 		display: grid;
-		gap: 0.35rem;
+		gap: var(--space-6);
 	}
 	.actions {
 		display: flex;
-		gap: 0.75rem;
-		margin-top: 1.75rem;
+		gap: var(--space-12);
+		margin-top: var(--space-28);
 	}
 	.decline {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem;
-		margin-top: 2rem;
-		padding-top: 1rem;
+		gap: var(--space-12);
+		margin-top: var(--space-32);
+		padding-top: var(--space-16);
 		border-top: 1px solid var(--border);
 	}
 	.decline p {

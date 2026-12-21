@@ -103,7 +103,7 @@
 
 <style>
 	section {
-		margin-top: 2rem;
+		margin-top: var(--space-32);
 		overflow-wrap: anywhere;
 	}
 	h2 {
@@ -113,22 +113,22 @@
 		list-style: none;
 		padding: 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	li {
 		display: flex;
 		align-items: start;
 		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.75rem 1rem;
+		gap: var(--space-16);
+		padding: var(--space-12) var(--space-16);
 	}
 	p {
-		margin: 0.3rem 0 0;
+		margin: var(--space-6) 0 0;
 	}
 	.quote {
 		font-family: var(--serif);
 		border-left: 3px solid var(--border);
-		padding-left: 0.6rem;
+		padding-left: var(--space-10);
 	}
 	.note {
 		white-space: pre-wrap;

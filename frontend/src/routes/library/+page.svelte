@@ -252,12 +252,13 @@
 </div>
 
 {#if news.length}
-	<section class="card news" aria-label="New notices">
-		<NoticeList notices={news.slice(0, 3)} />
-		<div class="news-actions">
-			{#if news.length > 3}<a href="/notices">All {news.length}</a>{/if}
-			<button class="btn ghost" onclick={() => inbox.read(news.map((n) => n.id))}>Dismiss</button>
+	<section class="card news" aria-labelledby="news-h">
+		<div class="news-head">
+			<h2 id="news-h">New notices</h2>
+			{#if news.length > 3}<a href="/notices">See all {news.length}</a>{/if}
+			<button class="btn ghost small" onclick={() => inbox.read(news.map((n) => n.id))}>Dismiss</button>
 		</div>
+		<NoticeList notices={news.slice(0, 3)} />
 	</section>
 {/if}
 
@@ -437,8 +438,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 9rem 3.5rem 7.5rem auto;
 		align-items: center;
-		gap: 1rem;
-		padding: 0.55rem 1rem 0.55rem 0.65rem;
+		gap: var(--space-16);
+		padding: var(--space-8) var(--space-16) var(--space-8) var(--space-10);
 		border-top: 1px solid var(--border);
 		transition: background-color 0.12s;
 	}
@@ -451,7 +452,7 @@
 	.row-main {
 		display: flex;
 		align-items: center;
-		gap: 0.85rem;
+		gap: var(--space-14);
 		min-width: 0;
 		color: inherit;
 		text-decoration: none;
@@ -482,7 +483,7 @@
 	.row-progress {
 		display: flex;
 		align-items: center;
-		gap: 0.55rem;
+		gap: var(--space-8);
 	}
 	.row-progress .bar {
 		flex: 1;
@@ -533,8 +534,8 @@
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
-		margin-bottom: 1rem;
+		gap: var(--space-10);
+		margin-bottom: var(--space-16);
 	}
 	.search-field {
 		flex: 1 1 16rem;
@@ -544,15 +545,15 @@
 		place-items: center;
 		min-width: 1.3rem;
 		height: 1.3rem;
-		padding: 0 0.3rem;
+		padding: 0 var(--space-6);
 		border-radius: 999px;
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-size: var(--text-12);
 	}
 	.tag-panel {
-		margin-bottom: 1.25rem;
-		padding: 1rem 1.25rem;
+		margin-bottom: var(--space-20);
+		padding: var(--space-16) var(--space-20);
 		max-width: 28rem;
 	}
 	.grid-books {
@@ -561,12 +562,12 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-		gap: 2rem 1.25rem;
+		gap: var(--space-32) var(--space-20);
 	}
 	@media (max-width: 520px) {
 		.grid-books {
 			grid-template-columns: repeat(2, 1fr);
-			gap: 1.5rem 1rem;
+			gap: var(--space-24) var(--space-16);
 		}
 	}
 	.book {
@@ -576,7 +577,7 @@
 		text-decoration: none;
 	}
 	.title {
-		margin-top: 0.7rem;
+		margin-top: var(--space-12);
 		font-family: var(--serif);
 		font-weight: 600;
 		font-size: var(--text-15);
@@ -589,7 +590,7 @@
 		overflow-wrap: anywhere;
 	}
 	.meta {
-		margin-top: 0.15rem;
+		margin-top: var(--space-2);
 		font-size: var(--text-14);
 		color: var(--muted);
 		white-space: nowrap;
@@ -598,20 +599,32 @@
 	}
 	.news {
 		display: grid;
-		gap: 0.5rem;
-		padding: 1rem 1.25rem;
-		margin-bottom: 1.25rem;
+		gap: var(--space-12);
+		padding: var(--space-16) var(--space-20);
+		margin-bottom: var(--space-24);
 	}
-	.news-actions {
+	.news-head {
 		display: flex;
-		justify-content: flex-end;
 		align-items: center;
-		gap: 0.75rem;
+		gap: var(--space-12);
+		margin-top: calc(-1 * var(--space-4));
+	}
+	.news-head h2 {
+		margin: 0 auto 0 0;
+		font-family: var(--sans);
+		font-size: var(--text-12);
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.news-head a {
+		font-size: var(--text-14);
 	}
 	.links {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.25rem 1.25rem;
+		gap: var(--space-4) var(--space-20);
 	}
 	.catalog .art :global(.cover) {
 		outline: 2px solid var(--accent);
@@ -619,7 +632,7 @@
 	}
 	.from-catalog {
 		display: inline-block;
-		padding: 0 0.4rem;
+		padding: 0 var(--space-6);
 		border-radius: var(--radius-xs);
 		background: var(--accent-soft);
 		color: var(--accent);
@@ -628,14 +641,14 @@
 		font-weight: 600;
 	}
 	.row-title .from-catalog {
-		margin-left: 0.5rem;
+		margin-left: var(--space-8);
 		vertical-align: middle;
 	}
 	.foot {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
+		gap: var(--space-8);
+		margin-top: var(--space-4);
 		font-size: var(--text-12);
 		font-weight: 500;
 		letter-spacing: 0.03em;
@@ -643,7 +656,7 @@
 	}
 	.details {
 		margin-left: auto;
-		padding: 0.35rem 0 0.35rem 0.5rem;
+		padding: var(--space-6) 0 var(--space-6) var(--space-8);
 		color: var(--muted);
 		font-weight: 500;
 		text-decoration: none;
@@ -665,7 +678,7 @@
 		z-index: 40;
 		display: grid;
 		place-items: center;
-		padding: 1rem;
+		padding: var(--space-16);
 		background: color-mix(in srgb, var(--bg) 80%, transparent);
 		backdrop-filter: blur(4px);
 		pointer-events: none;
@@ -675,7 +688,7 @@
 		display: grid;
 		justify-items: center;
 		width: min(30rem, 100%);
-		padding: 3rem 1.5rem;
+		padding: var(--space-48) var(--space-24);
 		border: 2px dashed var(--accent);
 		border-radius: var(--radius-xl);
 		background: var(--surface);

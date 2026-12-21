@@ -32,7 +32,7 @@
 		display: grid;
 		justify-items: center;
 		text-align: center;
-		padding: 3.5rem 1.5rem;
+		padding: 3.5rem var(--space-24);
 		border-radius: var(--radius-xl);
 		background:
 			radial-gradient(60% 80% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
@@ -41,7 +41,7 @@
 		box-shadow: var(--shadow-1);
 	}
 	.empty-state.compact {
-		padding: 2rem 1.25rem;
+		padding: var(--space-32) var(--space-20);
 		background: transparent;
 		border-style: dashed;
 		box-shadow: none;
@@ -51,7 +51,7 @@
 		place-items: center;
 		width: 3.5rem;
 		height: 3.5rem;
-		margin-bottom: 1rem;
+		margin-bottom: var(--space-16);
 		border-radius: var(--radius-xl);
 		background: var(--accent-soft);
 		color: var(--accent);
@@ -63,7 +63,7 @@
 	.compact .badge {
 		width: 2.6rem;
 		height: 2.6rem;
-		margin-bottom: 0.75rem;
+		margin-bottom: var(--space-12);
 		border-radius: var(--radius-lg);
 		box-shadow: none;
 	}
@@ -80,7 +80,7 @@
 		font-size: var(--text-16);
 	}
 	p {
-		margin: 0.4rem 0 0;
+		margin: var(--space-6) 0 0;
 		max-width: 42ch;
 		color: var(--muted);
 		line-height: 1.55;
@@ -92,7 +92,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 0.5rem;
-		margin-top: 1.25rem;
+		gap: var(--space-8);
+		margin-top: var(--space-20);
 	}
 </style>

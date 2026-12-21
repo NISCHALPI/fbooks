@@ -47,7 +47,7 @@
 		inset: 0;
 		display: grid;
 		place-content: center;
-		padding: 1rem;
+		padding: var(--space-16);
 		background: var(--bg);
 	}
 	.late {

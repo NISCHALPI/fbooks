@@ -43,10 +43,10 @@
 		padding: 0;
 		margin: 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	li {
-		padding: 0.75rem 1rem;
+		padding: var(--space-12) var(--space-16);
 		overflow-wrap: anywhere;
 	}
 	.small {

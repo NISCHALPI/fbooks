@@ -60,7 +60,7 @@
 	.titles {
 		flex-basis: 100%;
 		border-top: 1px solid var(--border);
-		padding-top: 0.5rem;
+		padding-top: var(--space-8);
 	}
 	p {
 		margin: 0;
@@ -74,7 +74,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: var(--space-16);
 		overflow-wrap: anywhere;
 	}
 	.small {
