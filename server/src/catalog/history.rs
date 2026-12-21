@@ -5,6 +5,22 @@ use uuid::Uuid;
 
 use crate::session::CurrentUser;
 
+/// Who is written down as having done it.
+#[derive(Clone, Copy)]
+pub struct Actor<'a> {
+    pub id: Uuid,
+    pub name: &'a str,
+}
+
+impl<'a> From<&'a CurrentUser> for Actor<'a> {
+    fn from(user: &'a CurrentUser) -> Self {
+        Actor {
+            id: user.id,
+            name: &user.name,
+        }
+    }
+}
+
 pub struct Entry<'a> {
     pub event: &'a str,
     /// Whose submission, book or account it was done to, with the name they had.
@@ -15,11 +31,12 @@ pub struct Entry<'a> {
     pub reason: Option<&'a str>,
 }
 
-pub async fn record(
+pub async fn record<'a>(
     db: &mut PgConnection,
-    actor: &CurrentUser,
+    actor: impl Into<Actor<'a>>,
     entry: Entry<'_>,
 ) -> Result<(), sqlx::Error> {
+    let actor = actor.into();
     sqlx::query!(
         "INSERT INTO history (event, actor_id, actor_name, subject_id, subject_name, book_id,
              book_title, file_sha256, reason, confirmed_may_share)

@@ -11,7 +11,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
+    accounts::revoke_invites_of,
     app::App,
+    deletion,
     error::{ApiError, ErrorBody},
     roles::{Action, allowed},
     security::{hash_token, new_token},
@@ -203,6 +205,23 @@ pub struct Member {
     can_set_limit: bool,
     /// Whether the person asking may see the titles of their personal books, and remove them.
     can_see_titles: bool,
+    /// Set while they are removed and can only download.
+    leaving: Option<MemberLeaving>,
+    /// Whether the person asking may soft delete them.
+    can_remove: bool,
+    /// Whether the person asking may take that back.
+    can_undo_removal: bool,
+    /// Whether the person asking may delete them at once.
+    can_delete_now: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MemberLeaving {
+    reason: String,
+    /// The account is deleted for good from this moment.
+    #[serde(with = "time::serde::rfc3339")]
+    purge_after: OffsetDateTime,
+    removed_by: Option<String>,
 }
 
 fn role_of(app: &App, email: Option<&str>, stored: &str) -> Role {
@@ -221,38 +240,54 @@ pub async fn list_members(
     let rows = sqlx::query!(
         r#"SELECT u.id, u.name, u.email, u.role, u.suspended_at IS NOT NULL AS "suspended!",
                   u.created_at, i.name AS "invited_by?", u.upload_limit_bytes,
+                  u.purge_after, u.deletion_reason, u.deleted_by, d.name AS "removed_by?",
                   coalesce(u.upload_limit_bytes, s.default_upload_limit_bytes) AS "limit!",
                   (SELECT coalesce(sum(f.size_bytes), 0)::bigint FROM books b
                    JOIN files f ON f.sha256 = b.file_sha256
                    WHERE b.owner_id = u.id) AS "used!"
-           FROM users u LEFT JOIN users i ON i.id = u.invited_by CROSS JOIN app_settings s
+           FROM users u LEFT JOIN users i ON i.id = u.invited_by
+           LEFT JOIN users d ON d.id = u.deleted_by CROSS JOIN app_settings s
            ORDER BY u.created_at"#,
     )
     .fetch_all(&app.db)
     .await?;
     let actor = (user.id, user.role);
-    let members = rows
-        .into_iter()
-        .map(|row| {
-            let role = role_of(&app, row.email.as_deref(), &row.role);
-            Member {
-                can_suspend: allowed(actor, (row.id, role), Action::Suspend),
-                can_change_role: allowed(actor, (row.id, role), Action::MakeAdmin),
-                can_set_limit: allowed(actor, (row.id, role), Action::SetUploadLimit),
-                can_see_titles: allowed(actor, (row.id, role), Action::ModerateBooks),
-                used_bytes: row.used,
-                upload_limit_bytes: row.upload_limit_bytes,
-                limit_bytes: row.limit,
-                id: row.id,
-                name: row.name,
-                email: row.email,
-                role,
-                suspended: row.suspended,
-                created_at: row.created_at,
-                invited_by: row.invited_by,
-            }
-        })
-        .collect();
+    let now = OffsetDateTime::now_utc();
+    let members =
+        rows.into_iter()
+            .map(|row| {
+                let role = role_of(&app, row.email.as_deref(), &row.role);
+                Member {
+                    can_suspend: allowed(actor, (row.id, role), Action::Suspend),
+                    can_change_role: allowed(actor, (row.id, role), Action::MakeAdmin),
+                    can_set_limit: allowed(actor, (row.id, role), Action::SetUploadLimit),
+                    can_see_titles: allowed(actor, (row.id, role), Action::ModerateBooks),
+                    can_remove: row.purge_after.is_none()
+                        && allowed(actor, (row.id, role), Action::Remove),
+                    can_undo_removal: row.purge_after.is_some_and(|end| now < end)
+                        && allowed(actor, (row.id, role), Action::Remove)
+                        && (user.role == Role::Owner || row.deleted_by == Some(user.id)),
+                    can_delete_now: allowed(actor, (row.id, role), Action::DeleteNow),
+                    leaving: row.purge_after.zip(row.deletion_reason).map(
+                        |(purge_after, reason)| MemberLeaving {
+                            reason,
+                            purge_after,
+                            removed_by: row.removed_by,
+                        },
+                    ),
+                    used_bytes: row.used,
+                    upload_limit_bytes: row.upload_limit_bytes,
+                    limit_bytes: row.limit,
+                    id: row.id,
+                    name: row.name,
+                    email: row.email,
+                    role,
+                    suspended: row.suspended,
+                    created_at: row.created_at,
+                    invited_by: row.invited_by,
+                }
+            })
+            .collect();
     Ok(Json(members))
 }
 
@@ -277,17 +312,6 @@ pub(super) async fn may(
 
 pub(super) fn changed_meanwhile() -> ApiError {
     ApiError::new(StatusCode::CONFLICT, "changed_meanwhile")
-}
-
-/// Stops the links someone made from letting anyone in, themselves under another name included.
-async fn revoke_invites_of(db: &mut sqlx::PgConnection, id: Uuid) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "UPDATE invites SET revoked_at = now() WHERE created_by = $1 AND revoked_at IS NULL",
-        id,
-    )
-    .execute(db)
-    .await?;
-    Ok(())
 }
 
 #[utoipa::path(
@@ -381,7 +405,7 @@ pub async fn set_role(
     let stored = may(&app, &user, id, action).await?;
     let mut transaction = app.db.begin().await?;
     let done = sqlx::query!(
-        "UPDATE users SET role = $3 WHERE id = $1 AND role = $2",
+        "UPDATE users SET role = $3 WHERE id = $1 AND role = $2 AND deleted_at IS NULL",
         id,
         stored,
         role,
@@ -396,6 +420,88 @@ pub async fn set_role(
         revoke_invites_of(&mut transaction, id).await?;
     }
     transaction.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// Deleting accounts (#15) -------------------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+pub struct Removal {
+    /// The person is shown it.
+    reason: String,
+}
+
+/// A soft delete: locked out of everything but downloading, then deleted after seven days.
+#[utoipa::path(
+    post,
+    path = "/api/admin/members/{id}/remove",
+    tag = "admin",
+    params(("id" = Uuid, Path)),
+    request_body = Removal,
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        (status = UNPROCESSABLE_ENTITY, body = ErrorBody),
+    ),
+)]
+pub async fn remove_member(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Json(body): Json<Removal>,
+) -> Result<StatusCode, ApiError> {
+    let stored = may(&app, &user, id, Action::Remove).await?;
+    deletion::soft_delete(&app, &user, id, &stored, &body.reason).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Takes a soft delete back: whoever did it, or an owner.
+#[utoipa::path(
+    post,
+    path = "/api/admin/members/{id}/undo-removal",
+    tag = "admin",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+    ),
+)]
+pub async fn undo_removal(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let stored = may(&app, &user, id, Action::Remove).await?;
+    deletion::undo(&app, &user, id, &stored).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// A hard delete: the account and everything personal in it goes at once.
+#[utoipa::path(
+    delete,
+    path = "/api/admin/members/{id}",
+    tag = "admin",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+    ),
+)]
+pub async fn delete_member(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let stored = may(&app, &user, id, Action::DeleteNow).await?;
+    let how = deletion::How::Hard {
+        by: &user,
+        role: &stored,
+    };
+    deletion::delete(&app, id, how).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

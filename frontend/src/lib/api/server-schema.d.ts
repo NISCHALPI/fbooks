@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes your account and personal books at once. An owner can't: they leave the owner list
+         *     first.
+         */
+        delete: operations["delete_my_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A zip of your personal books, with your notes and bookmarks. */
+        get: operations["download_my_books"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/books/{id}/editions": {
         parameters: {
             query?: never;
@@ -151,6 +188,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** A hard delete: the account and everything personal in it goes at once. */
+        delete: operations["delete_member"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/members/{id}/books": {
         parameters: {
             query?: never;
@@ -184,6 +238,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/members/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A soft delete: locked out of everything but downloading, then deleted after seven days. */
+        post: operations["remove_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/members/{id}/role": {
         parameters: {
             query?: never;
@@ -210,6 +281,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{id}/undo-removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a soft delete back: whoever did it, or an owner. */
+        post: operations["undo_removal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1276,6 +1364,15 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "bookmark" | "highlight" | "note";
+        /** @description What someone who was removed is told. */
+        Leaving: {
+            /**
+             * Format: date-time
+             * @description The account is deleted for good from this moment.
+             */
+            purge_after: string;
+            reason: string;
+        };
         LibraryPage: {
             items: components["schemas"]["Book"][];
             /** Format: int64 */
@@ -1293,6 +1390,7 @@ export interface components {
             email?: string | null;
             /** Format: uuid */
             id: string;
+            leaving?: components["schemas"]["Leaving"] | null;
             name: string;
             role: components["schemas"]["Role"];
             /** @description False until the current terms are agreed to; nothing else works before that. */
@@ -1301,18 +1399,25 @@ export interface components {
         Member: {
             /** @description Whether the person asking may make them an admin or a member again. */
             can_change_role: boolean;
+            /** @description Whether the person asking may delete them at once. */
+            can_delete_now: boolean;
+            /** @description Whether the person asking may soft delete them. */
+            can_remove: boolean;
             /** @description Whether the person asking may see the titles of their personal books, and remove them. */
             can_see_titles: boolean;
             /** @description Whether the person asking may change it. */
             can_set_limit: boolean;
             /** @description Whether the person asking may suspend or unsuspend them. */
             can_suspend: boolean;
+            /** @description Whether the person asking may take that back. */
+            can_undo_removal: boolean;
             /** Format: date-time */
             created_at: string;
             email?: string | null;
             /** Format: uuid */
             id: string;
             invited_by?: string | null;
+            leaving?: components["schemas"]["MemberLeaving"] | null;
             /**
              * Format: int64
              * @description The limit that applies: their own, or the default.
@@ -1331,6 +1436,15 @@ export interface components {
              * @description What their personal books take up.
              */
             used_bytes: number;
+        };
+        MemberLeaving: {
+            /**
+             * Format: date-time
+             * @description The account is deleted for good from this moment.
+             */
+            purge_after: string;
+            reason: string;
+            removed_by?: string | null;
         };
         MergeInto: {
             /** Format: uuid */
@@ -1503,6 +1617,10 @@ export interface components {
         Reason: {
             reason: string;
         };
+        Removal: {
+            /** @description The person is shown it. */
+            reason: string;
+        };
         RemovedBook: {
             author?: string | null;
             /** Format: uuid */
@@ -1657,6 +1775,58 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    delete_my_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    download_my_books: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": number[];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     link_edition: {
         parameters: {
             query?: never;
@@ -1953,6 +2123,49 @@ export interface operations {
             };
         };
     };
+    delete_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     member_titles: {
         parameters: {
             query?: never;
@@ -2030,6 +2243,53 @@ export interface operations {
             };
         };
     };
+    remove_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Removal"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     set_role: {
         parameters: {
             query?: never;
@@ -2079,6 +2339,41 @@ export interface operations {
                 content?: never;
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    undo_removal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

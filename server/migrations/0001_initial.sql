@@ -418,7 +418,7 @@ CREATE TABLE history (
         'submitted', 'withdrawn', 'approved', 'rejected', 'removal_requested', 'removal_refused',
         'removal_approved', 'removed', 'restored', 'taken_down', 'details_edited',
         'personal_book_removed', 'account_soft_deleted', 'account_deletion_undone',
-        'account_hard_deleted', 'account_self_deleted'
+        'account_hard_deleted', 'account_self_deleted', 'account_purged'
     )),
     actor_id            uuid        NOT NULL,
     actor_name          text        NOT NULL,

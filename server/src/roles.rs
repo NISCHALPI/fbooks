@@ -13,6 +13,10 @@ pub enum Action {
     SetUploadLimit,
     /// See the titles of their personal books, and remove one (Q5).
     ModerateBooks,
+    /// Soft delete, with a reason, and undo it (#15).
+    Remove,
+    /// Hard delete.
+    DeleteNow,
 }
 
 /// Nobody acts on an owner or on themselves. Only owners act on admins or choose who is one.
@@ -35,6 +39,7 @@ pub fn allowed(actor: (Uuid, Role), target: (Uuid, Role), action: Action) -> boo
                         | Action::Unsuspend
                         | Action::SetUploadLimit
                         | Action::ModerateBooks
+                        | Action::Remove
                 )
         }
         Role::Member => false,
@@ -49,8 +54,8 @@ mod tests {
     #[test]
     fn the_roles_table() {
         let (actor_id, target_id) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        // (actor, target, may suspend, unsuspend, set a limit or moderate books, may appoint or
-        // remove as admin)
+        // (actor, target, may suspend, unsuspend, set a limit, moderate books or soft delete,
+        // may appoint or remove as admin, or hard delete)
         let table = [
             (Member, Member, false, false),
             (Member, Admin, false, false),
@@ -68,6 +73,8 @@ mod tests {
                 (Action::Unsuspend, suspend),
                 (Action::SetUploadLimit, suspend),
                 (Action::ModerateBooks, suspend),
+                (Action::Remove, suspend),
+                (Action::DeleteNow, appoint),
                 (Action::MakeAdmin, appoint),
                 (Action::MakeMember, appoint),
             ] {

@@ -214,6 +214,7 @@ fn kept_files(folder: &Path) -> usize {
 
 // Submitting and review --------------------------------------------------------------------------
 
+// Q15
 #[sqlx::test]
 async fn submitting_makes_a_separate_copy_that_waits(db: PgPool) {
     let w = world(&db).await;
@@ -295,6 +296,7 @@ async fn submitting_makes_a_separate_copy_that_waits(db: PgPool) {
     assert!(ticked);
 }
 
+// Q13
 #[sqlx::test]
 async fn approving_publishes_with_a_suggested_tag(db: PgPool) {
     let w = world(&db).await;
@@ -371,6 +373,7 @@ async fn approving_publishes_with_a_suggested_tag(db: PgPool) {
     assert_eq!(events(&db).await, ["submitted", "approved"]);
 }
 
+// Q6
 #[sqlx::test]
 async fn rejecting_deletes_the_copy_and_says_why(db: PgPool) {
     let w = world(&db).await;
@@ -545,6 +548,7 @@ async fn adding_and_removing_catalog_books(db: PgPool) {
     assert_eq!(library_size(&w, &w.hal).await, 1);
 }
 
+// Q16
 #[sqlx::test]
 async fn removal_keeps_it_for_those_who_have_it(db: PgPool) {
     let w = world(&db).await;
@@ -700,6 +704,7 @@ async fn the_submitter_asks_and_an_admin_decides(db: PgPool) {
     );
 }
 
+// Q1, Q23
 #[sqlx::test]
 async fn taking_down_removes_it_from_everyone_and_blocks_the_file(db: PgPool) {
     let w = world(&db).await;
@@ -714,6 +719,8 @@ async fn taking_down_removes_it_from_everyone_and_blocks_the_file(db: PgPool) {
         "reason_required",
     );
     done(act(&w, &copy, "takedown", json!({ "reason": "Copyright" })).await);
+    // Final: there is nothing left to restore.
+    refused(act(&w, &copy, "restore", json!({})).await, 404, "not_found");
     assert_eq!(catalog_rows(&db).await, 0);
     assert_eq!(library_size(&w, &w.hal).await, 0);
     assert_eq!(library_size(&w, &w.mel).await, 1, "their own copy stays");
@@ -742,6 +749,17 @@ async fn taking_down_removes_it_from_everyone_and_blocks_the_file(db: PgPool) {
         "file_blocked",
     );
     assert_eq!(events(&db).await, ["submitted", "approved", "taken_down"]);
+}
+
+// Q4
+#[sqlx::test]
+async fn any_admin_manages_any_catalog_book_whoever_submitted_it(db: PgPool) {
+    let w = world(&db).await;
+    // The owner's, then an admin's own: approved and removed by an admin all the same.
+    for (submitter, seed) in [(&w.owner, "by-owner"), (&w.admin, "by-admin")] {
+        let (_, copy) = published(&w, submitter, seed).await;
+        done(act(&w, &copy, "remove", json!({})).await);
+    }
 }
 
 #[sqlx::test]
@@ -798,6 +816,7 @@ async fn reports_are_one_each_and_can_be_dismissed(db: PgPool) {
 
 // Browsing ---------------------------------------------------------------------------------------
 
+// Q12
 #[sqlx::test]
 async fn the_catalog_is_searched_by_words_and_tags(db: PgPool) {
     let w = world(&db).await;
@@ -870,6 +889,7 @@ async fn the_catalog_is_searched_by_words_and_tags(db: PgPool) {
 
 // Members' titles (Q5) ---------------------------------------------------------------------------
 
+// Q4, Q5
 #[sqlx::test]
 async fn admins_see_titles_of_members_books_and_remove_them_with_a_reason(db: PgPool) {
     let w = world(&db).await;
@@ -995,6 +1015,7 @@ async fn looking(
 
 const LOOKUP: &str = "/api/book-details/lookup";
 
+// Q8, Q24
 #[sqlx::test]
 async fn details_come_from_open_library_and_only_the_isbn_is_sent(db: PgPool) {
     let found = json!({ "docs": [{

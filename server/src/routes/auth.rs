@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::{
     accounts::{self, Identity, SignInError},
     app::App,
+    deletion::Leaving,
     error::{ApiError, ErrorBody},
     oauth::{self, Provider},
     rate_limit::Limit,
@@ -268,6 +269,8 @@ pub struct Me {
     role: Role,
     /// False until the current terms are agreed to; nothing else works before that.
     terms_accepted: bool,
+    /// Set for someone who was removed: all they can do is download their books.
+    leaving: Option<Leaving>,
 }
 
 #[utoipa::path(
@@ -283,6 +286,7 @@ pub async fn me(user: CurrentUser) -> Json<Me> {
         email: user.email,
         role: user.role,
         terms_accepted: user.terms_accepted,
+        leaving: user.leaving,
     })
 }
 

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM books b WHERE catalog_status = 'removed'\n         AND NOT EXISTS (SELECT 1 FROM library_items i WHERE i.book_id = b.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7df1d2998c6b253841e65ecfc2f01b3fa43d1146804a044fd81255eb81e12352"
+}

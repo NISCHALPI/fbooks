@@ -5,10 +5,12 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use fbooks::{accounts, app, database, extract, seed, settings::Settings};
+use fbooks::{accounts, app, database, deletion, extract, seed, settings::Settings};
 use tokio::{net::TcpListener, signal::unix};
 
 const PORT: u16 = 8000;
+/// How often accounts whose download time is over are deleted.
+const PURGE_EVERY: Duration = Duration::from_secs(60 * 60);
 
 const USAGE: &str =
     "usage: fbooks [serve | healthcheck | seed [tags.json] | dump-openapi | reset-test-database]";
@@ -77,6 +79,7 @@ async fn serve() -> anyhow::Result<()> {
     app.storage
         .prepare()
         .context("cannot write to FBOOKS_FILE_STORAGE_DIR")?;
+    tokio::spawn(purge_regularly(app.clone()));
     let router = app::router(app);
     axum::serve(
         listener,
@@ -85,6 +88,17 @@ async fn serve() -> anyhow::Result<()> {
     .with_graceful_shutdown(stop_requested()?)
     .await?;
     Ok(())
+}
+
+/// At start, then every hour.
+async fn purge_regularly(app: app::App) {
+    let mut every = tokio::time::interval(PURGE_EVERY);
+    loop {
+        every.tick().await;
+        if let Err(error) = deletion::purge_due(&app).await {
+            tracing::error!("could not delete the accounts that are due: {error:?}");
+        }
+    }
 }
 
 /// Resolves on Ctrl-C or on the SIGTERM that Docker sends to stop a container.

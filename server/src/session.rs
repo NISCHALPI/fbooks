@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::{
     app::App,
+    deletion::{Access, Leaving},
     error::ApiError,
     security::{hash_token, new_token},
     settings::Settings,
@@ -40,6 +41,15 @@ pub const PUBLIC_ROUTES: &[(Method, &str)] = &[
 pub const ALLOWED_BEFORE_TERMS: &[(Method, &str)] = &[
     (Method::GET, "/api/auth/me"),
     (Method::POST, "/api/auth/accept-terms"),
+    // Someone who declines can still take their books and go (Q20).
+    (Method::GET, "/api/account/download"),
+    (Method::DELETE, "/api/account"),
+];
+
+/// All that someone whose account is being deleted can do: take their books (#15).
+pub const ALLOWED_WHEN_LEAVING: &[(Method, &str)] = &[
+    (Method::GET, "/api/auth/me"),
+    (Method::GET, "/api/account/download"),
 ];
 
 /// Every route under this is for admins and the owner.
@@ -62,6 +72,8 @@ pub struct CurrentUser {
     pub role: Role,
     /// Whether they agreed to the current terms.
     pub terms_accepted: bool,
+    /// Set for someone who was removed and may only download.
+    pub leaving: Option<Leaving>,
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for CurrentUser {
@@ -104,7 +116,10 @@ pub async fn require_sign_in(State(app): State<App>, mut request: Request, next:
         Ok(None) => return ApiError::not_signed_in().into_response(),
         Err(error) => return ApiError::from(error).into_response(),
     };
-    let refusal = if !found.user.terms_accepted && !listed(ALLOWED_BEFORE_TERMS) {
+    let leaving = found.user.leaving.is_some();
+    let refusal = if leaving {
+        (!listed(ALLOWED_WHEN_LEAVING)).then_some("account_leaving")
+    } else if !found.user.terms_accepted && !listed(ALLOWED_BEFORE_TERMS) {
         Some("terms_not_accepted")
     } else if path.starts_with(ADMIN_PREFIX) && found.user.role == Role::Member {
         Some("forbidden")
@@ -183,7 +198,7 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
     let token_hash = hash_token(token);
     let Some(row) = sqlx::query!(
         r#"SELECT u.id, u.name, u.email, u.role, s.expires_at, u.terms_version,
-                  u.suspended_at IS NOT NULL OR u.deleted_at IS NOT NULL AS "locked!"
+                  u.suspended_at IS NOT NULL AS "suspended!", u.purge_after, u.deletion_reason
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > $2"#,
         token_hash,
@@ -199,9 +214,23 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
         .as_deref()
         .is_some_and(|email| app.settings.is_owner_email(email));
     // Nobody can suspend or delete an owner, so one is never locked out.
-    if row.locked && !owner {
-        return Ok(None);
-    }
+    let access = if owner {
+        Access::Full
+    } else {
+        Access::of(row.suspended, row.purge_after, now)
+    };
+    let leaving = match access {
+        Access::None => return Ok(None),
+        Access::Full => None,
+        Access::DownloadOnly => {
+            row.purge_after
+                .zip(row.deletion_reason)
+                .map(|(purge_after, reason)| Leaving {
+                    reason,
+                    purge_after,
+                })
+        }
+    };
     // Using a session past its halfway point renews it.
     let lifetime = lifetime(&app.settings);
     let renewed = row.expires_at - now < lifetime / 2;
@@ -225,6 +254,7 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
         email: row.email,
         role,
         terms_accepted: row.terms_version == Some(terms::VERSION),
+        leaving,
     };
     Ok(Some(FoundSession { user, renewed }))
 }

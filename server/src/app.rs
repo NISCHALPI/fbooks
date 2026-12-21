@@ -20,11 +20,11 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     cross_site::refuse_cross_site,
     error::{ApiError, one_error_format},
-    library::ingest::UploadSlots,
+    library::ingest::Slots,
     lookup::LookupEndpoints,
     oauth::{self, AllEndpoints},
     rate_limit::RateLimiter,
-    routes::{admin, auth, books, catalog, health, invites, moderation, reading, tags},
+    routes::{account, admin, auth, books, catalog, health, invites, moderation, reading, tags},
     session::require_sign_in,
     settings::Settings,
     storage::Storage,
@@ -34,6 +34,11 @@ use crate::{
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 /// Reading a file's details is the CPU-heavy part of an upload, so only this many at a time.
 const MAX_PARALLEL_EXTRACTIONS: usize = 2;
+/// Uploads one member can have arriving at once, so nobody fills the disk with half-sent files.
+/// The page sends two.
+const MAX_UPLOADS_AT_ONCE: u32 = 4;
+/// Zips of someone's books take disk space and time to build.
+const MAX_PARALLEL_DOWNLOADS: usize = 2;
 
 /// What every request handler can reach.
 #[derive(Clone)]
@@ -49,7 +54,10 @@ pub struct App {
     pub cookie_key: Key,
     pub storage: Storage,
     pub extraction: Arc<Semaphore>,
-    pub uploading: UploadSlots,
+    pub uploading: Slots,
+    /// Who is having a zip of their books built, and how many are being built in all.
+    pub downloading: Slots,
+    pub zipping: Arc<Semaphore>,
 }
 
 impl FromRef<App> for Key {
@@ -66,7 +74,9 @@ impl App {
         Self {
             storage,
             extraction: Arc::new(Semaphore::new(MAX_PARALLEL_EXTRACTIONS)),
-            uploading: UploadSlots::default(),
+            uploading: Slots::new(MAX_UPLOADS_AT_ONCE, "too_many_uploads_at_once"),
+            downloading: Slots::new(1, "download_in_progress"),
+            zipping: Arc::new(Semaphore::new(MAX_PARALLEL_DOWNLOADS)),
             settings: Arc::new(settings),
             db,
             limiter: Arc::default(),
@@ -102,6 +112,11 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(admin::unsuspend))
         .routes(routes!(admin::set_role))
         .routes(routes!(admin::set_upload_limit))
+        .routes(routes!(admin::remove_member))
+        .routes(routes!(admin::undo_removal))
+        .routes(routes!(admin::delete_member))
+        .routes(routes!(account::download))
+        .routes(routes!(account::delete))
         .routes(routes!(admin::storage, admin::set_default_limit))
         .routes(routes!(books::list, books::upload))
         .routes(routes!(books::details, books::edit, books::delete))

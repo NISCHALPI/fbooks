@@ -137,7 +137,6 @@ Notes from building it:
 - Files are kept under `FBOOKS_FILE_STORAGE_DIR` as `books/`, `covers/` and `tmp/`. Phase 7's backup and restore must match.
 - "MB" in settings means 1024 × 1024 bytes. Caddy calls that `MiB`; its upload limit in phase 7 must use it.
 - Who may open a book is one database function, `can_read`; every route that hands out a book asks it.
-- Deleting a member removes their books in the database but not the files: phase 6 must call `release_file` for each.
 - The server needs poppler and `prlimit`, and refuses to start without them.
 
 ### 5. Catalog (#5, #8, #11, #12)
@@ -161,14 +160,22 @@ Notes from building it:
 
 ### 6. Deleting accounts (#15)
 
-- [ ] Soft, hard and self deletion.
-- [ ] Download-only sign-in, the zip, and the scheduled purge.
-- [ ] Self-delete and the download work before the terms are accepted (Q20): add them to `ALLOWED_BEFORE_TERMS`. The terms already promise it.
-- [ ] Removed people are written to `blocked_people` with `accounts::identity_hash`, email lowercased.
-- [ ] History needs a "system" actor: the scheduled purge has no person doing it.
-- [ ] Deleting a member also withdraws their waiting submissions, and clears removed catalog books that nobody has any more.
+- [x] Soft, hard and self deletion.
+- [x] Download-only sign-in, the zip, and the scheduled purge.
+- [x] Self-delete and the download work before the terms are accepted (Q20).
+- [x] Removed people are written to `blocked_people`.
+- [x] History records the purge as done by "fbooks".
+- [x] Deleting a member also withdraws their waiting submissions, and clears removed catalog books that nobody has any more.
 
 **Done when:** every row of the roles table and every Q in BUGS.md has a test.
+
+Notes from building it:
+
+- Each Q's test names it in a comment (`grep -rn "Q20" server frontend/e2e`). There is no Q9 in BUGS.md. Q18 is tested in the browser; Q21 and Q22 are promises in the terms.
+- The roles table: rows about deleting are in `tests/deletion.rs`, the rest in `roles.rs`, `accounts.rs`, `books.rs` and `catalog.rs`.
+- The first migration was edited again (`account_purged`). A database made before this has to be recreated.
+- The server deletes due accounts when it starts and then every hour.
+- A download is built in `tmp/` under the file storage folder first, so it needs that much free space for a moment.
 
 ### 7. Deployment
 
@@ -213,3 +220,8 @@ Each is checked in a browser with long titles and a narrow window.
 - A take-down needs a reason, which the people who had the book are shown.
 - Reading the catalog copy of your own submission doesn't put it in your library.
 - Only admins link two editions of a book.
+- Removed people are blocked only when someone else removed them: deleting yourself leaves no fingerprint, so any invite brings you back.
+- A removal request or waiting submission goes with the account that made it.
+- A suspended person who is then removed can still download.
+- Nobody being removed can be made an admin.
+- The download also has your notes on catalog books, since deleting the account deletes them too.

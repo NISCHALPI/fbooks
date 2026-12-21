@@ -4,6 +4,7 @@
 	import MemberBooks from '#lib/components/admin/MemberBooks.svelte';
 	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
+	import { fullDate } from '#lib/time.js';
 	import { onMount } from 'svelte';
 
 	type Member = components['schemas']['Member'];
@@ -52,6 +53,42 @@
 			suspend
 				? server.POST('/api/admin/members/{id}/suspend', { params })
 				: server.POST('/api/admin/members/{id}/unsuspend', { params })
+		);
+	}
+
+	async function remove(m: Member) {
+		const reason = await dialogs.prompt({
+			title: `Remove ${m.name}?`,
+			body: 'For 7 days they can only download their books, then their account is deleted. They see your reason, and only an owner can invite them back. Once they have their books, stop sharing the server with them in Tailscale.',
+			label: 'Reason',
+			maxlength: 2000,
+			confirm: 'Remove',
+			danger: true
+		});
+		if (reason === null) return;
+		await change(() =>
+			server.POST('/api/admin/members/{id}/remove', {
+				params: { path: { id: m.id } },
+				body: { reason }
+			})
+		);
+	}
+
+	const undoRemoval = (m: Member) =>
+		change(() =>
+			server.POST('/api/admin/members/{id}/undo-removal', { params: { path: { id: m.id } } })
+		);
+
+	async function deleteNow(m: Member) {
+		const ok = await dialogs.ask({
+			title: `Delete ${m.name}’s account now?`,
+			body: 'Their personal books, notes and reading history are deleted at once, with no time to download. Accepted catalog books stay. Only an owner can invite them back. Backups keep copies of files.',
+			confirm: 'Delete now',
+			danger: true
+		});
+		if (!ok) return;
+		await change(() =>
+			server.DELETE('/api/admin/members/{id}', { params: { path: { id: m.id } } })
 		);
 	}
 
@@ -145,15 +182,22 @@
 				<strong>{m.name}</strong>
 				{#if m.role !== 'member'}<span class="muted small">· {m.role}</span>{/if}
 				{#if m.suspended}<span class="suspended small">· suspended</span>{/if}
+				{#if m.leaving}<span class="suspended small">· removed</span>{/if}
 				<div class="muted small">
 					{m.email ?? 'no email'}{m.invited_by ? ` · invited by ${m.invited_by}` : ''}
 				</div>
 				<div class="muted small" data-testid="usage">
 					{formatBytes(m.used_bytes)} of {formatBytes(m.limit_bytes)} used{m.upload_limit_bytes == null ? '' : ' (own limit)'}
 				</div>
+				{#if m.leaving}
+					<div class="small" data-testid="leaving">
+						Removed{m.leaving.removed_by ? ` by ${m.leaving.removed_by}` : ''}: {m.leaving.reason}.
+						Can download until {fullDate(m.leaving.purge_after)}.
+					</div>
+				{/if}
 			</div>
 			<div class="actions">
-				{#if m.can_set_limit}
+				{#if m.can_set_limit && !m.leaving}
 					<button class="btn secondary" onclick={() => setLimit(m)}>Set limit</button>
 					{#if m.upload_limit_bytes != null}
 						<button class="btn secondary" onclick={() => useDefault(m)}>Use default</button>
@@ -168,15 +212,24 @@
 						Titles
 					</button>
 				{/if}
-				{#if m.can_change_role}
+				{#if m.can_change_role && !m.leaving}
 					<button class="btn secondary" onclick={() => setRole(m, m.role === 'admin' ? 'member' : 'admin')}>
 						{m.role === 'admin' ? 'Remove as admin' : 'Make admin'}
 					</button>
 				{/if}
-				{#if m.can_suspend}
+				{#if m.can_suspend && !m.leaving}
 					<button class="btn secondary" onclick={() => setSuspended(m, !m.suspended)}>
 						{m.suspended ? 'Unsuspend' : 'Suspend'}
 					</button>
+				{/if}
+				{#if m.can_remove}
+					<button class="btn secondary" onclick={() => remove(m)}>Remove</button>
+				{/if}
+				{#if m.can_undo_removal}
+					<button class="btn secondary" onclick={() => undoRemoval(m)}>Undo removal</button>
+				{/if}
+				{#if m.can_delete_now}
+					<button class="btn secondary" onclick={() => deleteNow(m)}>Delete now</button>
 				{/if}
 			</div>
 			{#if showing === m.id}

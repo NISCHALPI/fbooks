@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DOWNLOAD_URL, deleteAccount } from '#lib/account.js';
 	import { server } from '#lib/api/client.js';
 	import { session } from '#lib/session.svelte.js';
 	import { goto } from '$app/navigation';
@@ -78,6 +79,14 @@
 		<button class="btn" onclick={agree} disabled={busy || version === null}>I agree</button>
 		<button class="btn secondary" onclick={signOut}>Sign out</button>
 	</div>
+
+	<div class="decline">
+		<p class="muted">Not agreeing? You can still take your books with you, and leave.</p>
+		<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
+		{#if session.user?.role !== 'owner'}
+			<button class="btn secondary" onclick={deleteAccount}>Delete my account</button>
+		{/if}
+	</div>
 </article>
 
 <style>
@@ -103,5 +112,17 @@
 		display: flex;
 		gap: 0.75rem;
 		margin-top: 1.75rem;
+	}
+	.decline {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-top: 2rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
+	}
+	.decline p {
+		flex-basis: 100%;
+		margin: 0;
 	}
 </style>

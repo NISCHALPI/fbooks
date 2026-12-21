@@ -83,7 +83,7 @@ Build note: read owner status from the list each time rather than storing it. To
 | | Soft delete | Hard delete | Deleting yourself |
 |---|---|---|---|
 | Who | Admins (members only) and the owner, with a reason | Owner only, no reason needed | Any member or admin |
-| What happens at once | Locked out, except for downloading their personal books | Suspended, personal books deleted | Warned first, then personal books and account deleted |
+| What happens at once | Locked out, except for downloading their personal books | Account and personal books deleted; only an owner can invite them back | Warned first, then personal books and account deleted |
 | Download first | Yes | No | No, but the warning should say to download first |
 
 - Catalog books they submitted stay in the catalog (#12).

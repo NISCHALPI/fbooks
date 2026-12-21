@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-pub use history::{Entry, edited, record};
+pub use history::{Actor, Entry, edited, record};
 
 use crate::{
     error::ApiError,
@@ -166,6 +166,30 @@ async fn drop_file(db: &PgPool, storage: &Storage, sha256: &[u8]) {
     if let Err(error) = release_file(db, storage, sha256).await {
         tracing::warn!("could not remove the file of a deleted book: {error:?}");
     }
+}
+
+/// Deletes every removed book that nobody has, as happens when the last people who had one are
+/// deleted.
+pub async fn sweep_unheld(db: &PgPool, storage: &Storage) -> Result<(), ApiError> {
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM books b WHERE catalog_status = 'removed'
+         AND NOT EXISTS (SELECT 1 FROM library_items i WHERE i.book_id = b.id)"
+    )
+    .fetch_all(db)
+    .await?;
+    for id in ids {
+        let mut transaction = db.begin().await?;
+        // One at a time, under its lock, so it can't be restored meanwhile.
+        let Ok(book) = lock(&mut transaction, id).await else {
+            continue;
+        };
+        let gone = sweep(&mut transaction, id).await?;
+        transaction.commit().await?;
+        if gone {
+            drop_file(db, storage, &book.sha256).await;
+        }
+    }
+    Ok(())
 }
 
 // Submitting -------------------------------------------------------------------------------------

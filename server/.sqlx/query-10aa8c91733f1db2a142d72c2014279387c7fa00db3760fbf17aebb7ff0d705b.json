@@ -1,21 +1,10 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.name, u.email, u.role, s.expires_at, u.terms_version,\n                  u.suspended_at IS NOT NULL OR u.deleted_at IS NOT NULL AS \"locked!\"\n         FROM sessions s JOIN users u ON u.id = s.user_id\n         WHERE s.token_hash = $1 AND s.expires_at > $2",
+  "query": "SELECT name, email, role, suspended_at, purge_after, deletion_reason FROM users\n         WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "id"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -26,7 +15,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 1,
         "name": "email",
         "type_info": "Text",
         "origin": {
@@ -37,7 +26,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 2,
         "name": "role",
         "type_info": "Text",
         "origin": {
@@ -48,49 +37,52 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "expires_at",
+        "ordinal": 3,
+        "name": "suspended_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "sessions",
-            "name": "expires_at"
+            "table": "users",
+            "name": "suspended_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "purge_after",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "purge_after"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "terms_version",
-        "type_info": "Int4",
+        "name": "deletion_reason",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "terms_version"
+            "name": "deletion_reason"
           }
         }
-      },
-      {
-        "ordinal": 6,
-        "name": "locked!",
-        "type_info": "Bool",
-        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Bytea",
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
-      false,
       true,
       false,
-      false,
       true,
-      null
+      true,
+      true
     ]
   },
-  "hash": "04f2269f5fe00b489d62e45d8e9449092cdc41682451a15372841d7f9c2bfa82"
+  "hash": "10aa8c91733f1db2a142d72c2014279387c7fa00db3760fbf17aebb7ff0d705b"
 }

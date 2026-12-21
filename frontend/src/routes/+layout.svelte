@@ -7,6 +7,7 @@
 	import { session } from '#lib/session.svelte.js';
 	import { inbox } from '#lib/notices.svelte.js';
 	import Bell from '@lucide/svelte/icons/bell';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import { theme } from '#lib/theme.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import LibraryBig from '@lucide/svelte/icons/library-big';
@@ -34,8 +35,10 @@
 	const path = $derived(page.url.pathname);
 	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
 	const agreeing = $derived(path === '/terms');
+	// Removed: all they can do is download their books.
+	const leaving = $derived(!!session.user?.leaving);
 	// Signed in, but nothing works until the terms are agreed to.
-	const mustAgree = $derived(!!session.user && !session.user.terms_accepted);
+	const mustAgree = $derived(!!session.user && !session.user.terms_accepted && !leaving);
 	// The reader covers the whole screen and brings its own toolbars.
 	const bare = $derived(path.startsWith('/read/'));
 
@@ -61,15 +64,18 @@
 	// News may have arrived since; looked for on moving between pages, but not while reading.
 	$effect(() => {
 		if (path.startsWith('/read/')) return;
-		if (session.user?.terms_accepted) untrack(() => void inbox.load());
+		if (session.user?.terms_accepted && !leaving) untrack(() => void inbox.load());
 	});
 
 	$effect(() => {
 		if (!session.loaded) return;
 		if (!session.user && !isPublic) goto('/login', { replace: true });
-		else if (mustAgree) {
+		else if (leaving) {
+			if (path !== '/leaving') goto('/leaving', { replace: true });
+		} else if (mustAgree) {
 			if (!agreeing) goto('/terms', { replace: true });
-		} else if (session.user && (isPublic || agreeing)) goto('/library', { replace: true });
+		} else if (session.user && (isPublic || agreeing || path === '/leaving'))
+			goto('/library', { replace: true });
 	});
 
 	// A quick cross-fade between pages where the browser supports it.
@@ -96,6 +102,7 @@
 			icon: Bell,
 			onselect: () => void goto('/notices')
 		},
+		{ label: 'Your account', icon: UserRound, onselect: () => void goto('/account') },
 		{ separator: true },
 		{ heading: 'Theme' },
 		{ label: 'System', icon: Monitor, checked: theme.value === 'system', onselect: () => theme.set('system') },
@@ -127,14 +134,14 @@
 	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
 {/snippet}
 
-{#if bare && session.user && !mustAgree}
+{#if bare && session.user && !mustAgree && !leaving}
 	<main id="main">{@render children()}</main>
-{:else if !session.loaded || (!session.user && !isPublic) || (mustAgree && !agreeing)}
+{:else if !session.loaded || (!session.user && !isPublic) || (mustAgree && !agreeing) || (leaving && path !== '/leaving')}
 	<div class="grid min-h-dvh place-items-center" aria-live="polite">
 		<span class="text-2xl opacity-60"><Logo /></span>
 	</div>
-{:else if !session.user || mustAgree}
-	<!-- Sign-in, invite and terms pages: no navigation. -->
+{:else if !session.user || mustAgree || leaving}
+	<!-- Sign-in, invite, terms and leaving pages: no navigation. -->
 	<div class="relative min-h-dvh">
 		<div class="absolute top-3 right-3">{@render themeButton('icon-btn')}</div>
 		<main id="main" class="mx-auto grid min-h-dvh w-[min(26rem,100%-2rem)] content-center py-12">

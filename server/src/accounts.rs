@@ -3,9 +3,15 @@
 
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{app::App, security, settings::Settings};
+use crate::{
+    app::App,
+    deletion::{self, Access},
+    security,
+    settings::Settings,
+};
 
 /// Makes sign-ins take turns, so two can't both create the same account. They are rare.
 const SIGN_IN_LOCK: i64 = 0x6662_6f6f_6b73;
@@ -63,6 +69,17 @@ pub fn identity_hash(kind: &str, value: &str) -> Vec<u8> {
     Sha256::digest(format!("{kind}:{value}").as_bytes()).to_vec()
 }
 
+/// Stops the links someone made from letting anyone in, themselves under another name included.
+pub async fn revoke_invites_of(db: &mut PgConnection, id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE invites SET revoked_at = now() WHERE created_by = $1 AND revoked_at IS NULL",
+        id,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Brings stored accounts in line with `FBOOKS_OWNER_EMAILS`, which only changes across a restart,
 /// so this runs at start. An owner holds no stored role, so that one taken off the list becomes a
 /// member (Q7), and links made by someone who is now a plain member stop working.
@@ -84,6 +101,7 @@ pub async fn apply_owner_list(db: &PgPool, settings: &Settings) -> Result<(), sq
     )
     .execute(&mut *transaction)
     .await?;
+    deletion::keep_owners(&mut transaction, settings).await?;
     transaction.commit().await
 }
 
@@ -125,7 +143,7 @@ pub async fn sign_in(
     let user_id = match existing_account(&mut transaction, identity, email.as_deref()).await? {
         Some(user_id) => {
             let user = sqlx::query!(
-                r#"SELECT email, suspended_at IS NOT NULL OR deleted_at IS NOT NULL AS "locked!"
+                r#"SELECT email, suspended_at IS NOT NULL AS "suspended!", purge_after
                    FROM users WHERE id = $1"#,
                 user_id,
             )
@@ -135,8 +153,15 @@ pub async fn sign_in(
                 .email
                 .as_deref()
                 .is_some_and(|email| app.settings.is_owner_email(email));
-            if user.locked && !owner {
-                return Err(Refusal::Suspended.into());
+            // Someone removed can still sign in, to download their books.
+            if !owner {
+                match Access::of(user.suspended, user.purge_after, OffsetDateTime::now_utc()) {
+                    Access::Full | Access::DownloadOnly => {}
+                    Access::None if user.purge_after.is_some() => {
+                        return Err(Refusal::Removed.into());
+                    }
+                    Access::None => return Err(Refusal::Suspended.into()),
+                }
             }
             user_id
         }

@@ -10,7 +10,7 @@ use common::*;
 use fbooks::{
     accounts::{apply_owner_list, identity_hash},
     app,
-    session::{ALLOWED_BEFORE_TERMS, PUBLIC_ROUTES},
+    session::{ALLOWED_BEFORE_TERMS, ALLOWED_WHEN_LEAVING, PUBLIC_ROUTES},
     terms,
 };
 use serde_json::{Value, json};
@@ -381,6 +381,7 @@ async fn nobody_locks_an_owner_out(db: PgPool) {
     assert_eq!(attempt(&server, "owner", None).await, joined());
 }
 
+// Q25
 #[sqlx::test]
 async fn a_removed_person_comes_back_only_through_the_owners_invite(db: PgPool) {
     let server = server(db.clone(), &[]);
@@ -416,6 +417,7 @@ async fn a_removed_person_comes_back_only_through_the_owners_invite(db: PgPool) 
     assert_eq!(count(&db, "SELECT count(*) FROM blocked_people").await, 0);
 }
 
+// Q7
 #[sqlx::test]
 async fn owners_cannot_act_on_each_other_and_leaving_the_list_makes_a_member(db: PgPool) {
     const BOTH: &str = "owner@example.com,second@example.com";
@@ -503,6 +505,36 @@ async fn members_are_refused_every_admin_route(db: PgPool) {
         }
     }
     assert!(checked >= 7, "{checked}");
+}
+
+#[sqlx::test]
+async fn someone_being_removed_is_refused_every_route_but_the_download(db: PgPool) {
+    let server = server(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let ada = join(&server, &owner, "ada").await;
+    let id = id_of(&server, &ada).await;
+    let removal = post(&format!("/api/admin/members/{id}/remove"))
+        .signed(&owner)
+        .json(json!({ "reason": "Leaving" }))
+        .send(&server)
+        .await;
+    assert_eq!(removal.status(), StatusCode::NO_CONTENT);
+
+    let mut checked = 0;
+    for (method, path, address) in all_routes() {
+        let entry = (method.clone(), path.as_str());
+        if PUBLIC_ROUTES.contains(&entry) || ALLOWED_WHEN_LEAVING.contains(&entry) {
+            continue;
+        }
+        let response = request(method.clone(), &address)
+            .signed(&ada)
+            .send(&server)
+            .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        assert_eq!(body_of(response).await["code"], "account_leaving");
+        checked += 1;
+    }
+    assert!(checked >= 40, "{checked}");
 }
 
 #[sqlx::test]

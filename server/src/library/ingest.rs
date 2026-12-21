@@ -22,31 +22,38 @@ use crate::{
 
 /// A sender that goes quiet for this long has given up.
 const IDLE_LIMIT: Duration = Duration::from_secs(60);
-/// Uploads one member can have arriving at once. The page sends two.
-const MAX_AT_ONCE: u32 = 4;
 
-/// Counts who is uploading right now.
-#[derive(Clone, Default)]
-pub struct UploadSlots(Arc<Mutex<HashMap<Uuid, u32>>>);
+/// Counts who is doing something heavy right now, so no one member can do it many times over.
+#[derive(Clone)]
+pub struct Slots {
+    taken: Arc<Mutex<HashMap<Uuid, u32>>>,
+    max_each: u32,
+    /// The error code when someone has all of theirs.
+    full: &'static str,
+}
 
 pub struct Slot {
-    slots: UploadSlots,
+    slots: Slots,
     user: Uuid,
 }
 
-impl UploadSlots {
-    /// Without this, one member could fill the disk with half-sent files.
+impl Slots {
+    pub fn new(max_each: u32, full: &'static str) -> Self {
+        Self {
+            taken: Arc::default(),
+            max_each,
+            full,
+        }
+    }
+
     pub fn take(&self, user: Uuid) -> Result<Slot, ApiError> {
         let mut taken = self
-            .0
+            .taken
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let count = taken.entry(user).or_default();
-        if *count >= MAX_AT_ONCE {
-            return Err(ApiError::new(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too_many_uploads_at_once",
-            ));
+        if *count >= self.max_each {
+            return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, self.full));
         }
         *count += 1;
         Ok(Slot {
@@ -60,7 +67,7 @@ impl Drop for Slot {
     fn drop(&mut self) {
         let mut taken = self
             .slots
-            .0
+            .taken
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(count) = taken.get_mut(&self.user) {
@@ -173,8 +180,10 @@ async fn store(
            FROM users u, app_settings s WHERE u.id = $1 FOR UPDATE OF u"#,
         user,
     )
-    .fetch_one(&mut *transaction)
-    .await?;
+    .fetch_optional(&mut *transaction)
+    .await?
+    // Deleted while the file was arriving.
+    .ok_or_else(ApiError::not_signed_in)?;
     lock_file(&mut transaction, sha256).await?;
 
     let already = sqlx::query_scalar!(

@@ -9,6 +9,61 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/account": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Deletes your account and personal books at once. An owner can't: they leave the owner list\nfirst.",
+        "operationId": "delete_my_account",
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/download": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "A zip of your personal books, with your notes and bookmarks.",
+        "operationId": "download_my_books",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/books/{id}/editions": {
       "post": {
         "tags": [
@@ -378,6 +433,56 @@
         }
       }
     },
+    "/api/admin/members/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "A hard delete: the account and everything personal in it goes at once.",
+        "operationId": "delete_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/members/{id}/books": {
       "get": {
         "tags": [
@@ -489,6 +594,66 @@
         }
       }
     },
+    "/api/admin/members/{id}/remove": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "A soft delete: locked out of everything but downloading, then deleted after seven days.",
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Removal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/members/{id}/role": {
       "put": {
         "tags": [
@@ -550,6 +715,47 @@
         "responses": {
           "204": {},
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/members/{id}/undo-removal": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Takes a soft delete back: whoever did it, or an owner.",
+        "operationId": "undo_removal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3680,6 +3886,24 @@
           "note"
         ]
       },
+      "Leaving": {
+        "type": "object",
+        "description": "What someone who was removed is told.",
+        "required": [
+          "reason",
+          "purge_after"
+        ],
+        "properties": {
+          "purge_after": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The account is deleted for good from this moment."
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "LibraryPage": {
         "type": "object",
         "required": [
@@ -3750,6 +3974,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "leaving": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Leaving",
+                "description": "Set for someone who was removed: all they can do is download their books."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -3775,12 +4010,23 @@
           "used_bytes",
           "limit_bytes",
           "can_set_limit",
-          "can_see_titles"
+          "can_see_titles",
+          "can_remove",
+          "can_undo_removal",
+          "can_delete_now"
         ],
         "properties": {
           "can_change_role": {
             "type": "boolean",
             "description": "Whether the person asking may make them an admin or a member again."
+          },
+          "can_delete_now": {
+            "type": "boolean",
+            "description": "Whether the person asking may delete them at once."
+          },
+          "can_remove": {
+            "type": "boolean",
+            "description": "Whether the person asking may soft delete them."
           },
           "can_see_titles": {
             "type": "boolean",
@@ -3793,6 +4039,10 @@
           "can_suspend": {
             "type": "boolean",
             "description": "Whether the person asking may suspend or unsuspend them."
+          },
+          "can_undo_removal": {
+            "type": "boolean",
+            "description": "Whether the person asking may take that back."
           },
           "created_at": {
             "type": "string",
@@ -3812,6 +4062,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "leaving": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberLeaving",
+                "description": "Set while they are removed and can only download."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "limit_bytes": {
@@ -3840,6 +4101,29 @@
             "type": "integer",
             "format": "int64",
             "description": "What their personal books take up."
+          }
+        }
+      },
+      "MemberLeaving": {
+        "type": "object",
+        "required": [
+          "reason",
+          "purge_after"
+        ],
+        "properties": {
+          "purge_after": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The account is deleted for good from this moment."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "removed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -4353,6 +4637,18 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "Removal": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "The person is shown it."
           }
         }
       },

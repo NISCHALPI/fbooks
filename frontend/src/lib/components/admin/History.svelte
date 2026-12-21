@@ -19,10 +19,12 @@
 		taken_down: 'took down',
 		details_edited: 'edited',
 		personal_book_removed: 'removed the personal book',
-		account_soft_deleted: 'deleted the account of',
-		account_deletion_undone: 'undid the deletion of',
-		account_hard_deleted: 'deleted for good the account of',
-		account_self_deleted: 'deleted their own account'
+		account_soft_deleted: 'removed',
+		account_deletion_undone: 'brought back',
+		account_hard_deleted: 'deleted the account of',
+		account_self_deleted: 'deleted their own account',
+		// Done by fbooks itself, when the download time ran out.
+		account_purged: 'deleted the account of'
 	};
 
 	let entries = $state.raw<Entry[]>([]);
@@ -44,8 +46,11 @@
 	onMount(() => void load());
 
 	/** Whose book or account it was, when that isn't the person who did it. */
-	const whose = (e: Entry) =>
-		e.subject_name && e.subject_name !== e.actor_name ? e.subject_name : null;
+	const whose = (e: Entry) => {
+		if (e.event === 'account_self_deleted') return null;
+		if (e.event.startsWith('account_')) return e.subject_name;
+		return e.subject_name && e.subject_name !== e.actor_name ? e.subject_name : null;
+	};
 </script>
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
