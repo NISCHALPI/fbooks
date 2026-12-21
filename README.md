@@ -13,12 +13,13 @@ Contents:
 
 - [What it does](#what-it-does)
 - [Who can do what](#who-can-do-what)
+- [How it fits together](#how-it-fits-together)
 - [Setting it up](#setting-it-up) with `./setup.sh`
 - [Letting other people in](#letting-other-people-in)
 - [Running without Tailscale](#running-without-tailscale)
 - [Running it](#running-it): starting and stopping, updates, backups, restoring, health checks, limits
 - [Troubleshooting](#troubleshooting)
-- [Developing](#developing)
+- [Developing](#developing): running it locally, the project layout, tests
 
 ## What it does
 
@@ -30,7 +31,8 @@ Contents:
 - **Your library.** Upload by dropping files anywhere, sort and tag your books, and see what you
   were reading last. Stats show your reading time and a year of reading days.
 - **A shared catalog.** Submit a book with its details (or fetch them by ISBN or title), an admin
-  reviews it, and then every member can add it. Books are browsed by a tree of tags.
+  reviews it, and then every member can add it. Books are browsed by a tree of tags, editions are
+  linked, and an admin can make a book read-only. Approvals and removals arrive as notices.
 - **Easy to run.** Invites, storage limits per member, reports, a history of what happened to the
   catalog, backup and restore scripts, and light and dark themes that follow your device.
 
@@ -408,6 +410,32 @@ npm run dev
 
 Open http://localhost:5173. The login page then has a test sign-in that needs no provider; use
 `you@example.com` to be the owner. The server refuses to start with it in production.
+
+`npm run dev` and `npm run build` copy PDF.js's worker and fonts into `frontend/static/pdfjs/`
+first; that folder is generated and not committed.
+
+### Project layout
+
+```
+server/                 the API server (Rust)
+  src/routes/           one file per area of the HTTP API
+  src/catalog/          submissions, review, removals, editions, shelves and the history
+  src/library/          books as each person sees them, and taking in uploads
+  src/extract/          reading titles, covers and text out of PDFs and EPUBs
+  migrations/           the database schema
+  .sqlx/                saved query data, so the server builds without a database
+  tests/                API and database tests, races included
+  terms.md              the terms everyone agrees to
+frontend/               the web app (SvelteKit)
+  src/routes/           one folder per page
+  src/lib/reader/       the PDF and EPUB reading engines
+  src/lib/components/   the pieces pages are built from
+  src/lib/ui/           shared controls: menus, dialogs, toasts, tooltips
+  src/app.css           design tokens (colours, type, spacing) and shared styles
+  e2e/                  browser tests, with sample books
+deploy/                 Docker Compose files, Caddy, and the backup and restore scripts
+setup.sh                sets up a server from scratch
+```
 
 ### Tests
 
