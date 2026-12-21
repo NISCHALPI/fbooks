@@ -1,129 +1,19 @@
 //! Requests against the whole server, each test with its own empty database.
 
-use std::net::SocketAddr;
+mod common;
 
 use axum::{
     Router,
-    body::Body,
-    extract::connect_info::MockConnectInfo,
-    http::{Method, Request, Response, StatusCode, header},
-    routing::get,
+    http::{Method, StatusCode, header},
+    routing::get as route,
 };
+use common::*;
 use fbooks::{
     app::{self, App},
     session::PUBLIC_ROUTES,
-    settings::Settings,
 };
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
+use serde_json::json;
 use sqlx::PgPool;
-use tower::ServiceExt;
-
-const SITE: &str = "http://localhost:5173";
-
-fn settings(extra: &[(&str, &str)]) -> Settings {
-    Settings::from_lookup(|name| {
-        let base = [
-            ("FBOOKS_MODE", "development"),
-            ("FBOOKS_PUBLIC_URL", SITE),
-            ("FBOOKS_OWNER_EMAILS", "owner@example.com"),
-            ("FBOOKS_DATABASE_URL", "unused-here"),
-            ("FBOOKS_ALLOW_TEST_SIGN_IN", "true"),
-        ];
-        extra
-            .iter()
-            .chain(&base)
-            .find(|(n, _)| *n == name)
-            .map(|(_, v)| v.to_string())
-    })
-    .unwrap()
-}
-
-fn server(db: PgPool, extra: &[(&str, &str)]) -> Router {
-    app::router(App::new(settings(extra), db))
-        .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 40000))))
-}
-
-struct Call {
-    method: Method,
-    path: String,
-    cookie: Option<String>,
-    headers: Vec<(&'static str, String)>,
-    body: Option<String>,
-}
-
-fn request(method: Method, path: &str) -> Call {
-    Call {
-        method,
-        path: path.to_owned(),
-        cookie: None,
-        headers: Vec::new(),
-        body: None,
-    }
-}
-
-impl Call {
-    fn cookie(mut self, cookie: &str) -> Self {
-        self.cookie = Some(cookie.to_owned());
-        self
-    }
-
-    fn header(mut self, name: &'static str, value: &str) -> Self {
-        self.headers.push((name, value.to_owned()));
-        self
-    }
-
-    fn json(mut self, body: Value) -> Self {
-        self.body = Some(body.to_string());
-        self.header("content-type", "application/json")
-    }
-
-    async fn send(self, server: &Router) -> Response<Body> {
-        let mut builder = Request::builder().method(self.method).uri(self.path);
-        if let Some(cookie) = self.cookie {
-            builder = builder.header(header::COOKIE, cookie);
-        }
-        for (name, value) in self.headers {
-            builder = builder.header(name, value);
-        }
-        let body = self.body.map_or_else(Body::empty, Body::from);
-        server
-            .clone()
-            .oneshot(builder.body(body).unwrap())
-            .await
-            .unwrap()
-    }
-}
-
-async fn body_of(response: Response<Body>) -> Value {
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    serde_json::from_slice(&bytes)
-        .unwrap_or_else(|_| panic!("not JSON: {:?}", String::from_utf8_lossy(&bytes)))
-}
-
-#[track_caller]
-fn cookie_from(response: &Response<Body>) -> String {
-    let set = response.headers()[header::SET_COOKIE].to_str().unwrap();
-    set.split(';').next().unwrap().to_owned()
-}
-
-async fn sign_in(server: &Router, identity: &str, email: &str) -> String {
-    let response = request(Method::POST, "/api/auth/test-sign-in")
-        .json(json!({ "identity": identity, "email": email }))
-        .send(server)
-        .await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    cookie_from(&response)
-}
-
-async fn me(server: &Router, cookie: &str) -> Value {
-    let response = request(Method::GET, "/api/auth/me")
-        .cookie(cookie)
-        .send(server)
-        .await;
-    assert_eq!(response.status(), StatusCode::OK);
-    body_of(response).await
-}
 
 /// Walks the API description, so a new route is covered without touching this test.
 #[sqlx::test]
@@ -161,7 +51,7 @@ async fn every_route_needs_sign_in_unless_listed_as_public(db: PgPool) {
 #[sqlx::test]
 async fn a_route_added_without_a_word_about_access_is_protected(db: PgPool) {
     let app = App::new(settings(&[]), db);
-    let added = Router::new().route("/api/added-later", get(|| async { "secret" }));
+    let added = Router::new().route("/api/added-later", route(|| async { "secret" }));
     let server = app::protect(app.clone(), added).with_state(app);
     let response = request(Method::GET, "/api/added-later").send(&server).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -190,49 +80,33 @@ async fn unknown_addresses_and_other_methods_need_sign_in_too(db: PgPool) {
 #[sqlx::test]
 async fn signing_in_and_out(db: PgPool) {
     let server = server(db, &[]);
-    let response = request(Method::POST, "/api/auth/test-sign-in")
-        .json(json!({ "identity": "ada", "email": "Ada@Example.com" }))
-        .send(&server)
-        .await;
-    let set = response.headers()[header::SET_COOKIE]
-        .to_str()
-        .unwrap()
-        .to_owned();
-    for part in [
-        "fbooks_session=",
-        "HttpOnly",
-        "SameSite=Lax",
-        "Path=/",
-        "Max-Age=2592000",
-    ] {
+    let response = test_sign_in(
+        &server,
+        json!({ "identity": "boss", "email": "Owner@Example.com" }),
+    )
+    .await;
+    let set = set_cookie(&response, "fbooks_session").unwrap().to_owned();
+    for part in ["HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=2592000"] {
         assert!(set.contains(part), "{set}");
     }
     let cookie = cookie_from(&response);
     let user = me(&server, &cookie).await;
-    assert_eq!(user["name"], "ada");
-    assert_eq!(user["email"], "ada@example.com");
-    assert_eq!(user["role"], "member");
+    assert_eq!(user["name"], "boss");
+    assert_eq!(user["email"], "owner@example.com");
 
-    let again = sign_in(&server, "ada", "ada@example.com").await;
-    assert_eq!(me(&server, &again).await["id"], user["id"]);
+    let again = test_sign_in(&server, json!({ "identity": "boss" })).await;
+    assert_eq!(me(&server, &cookie_from(&again)).await["id"], user["id"]);
 
-    let out = request(Method::POST, "/api/auth/logout")
-        .cookie(&cookie)
-        .header("origin", SITE)
-        .send(&server)
-        .await;
+    let out = post("/api/auth/logout").signed(&cookie).send(&server).await;
     assert_eq!(out.status(), StatusCode::NO_CONTENT);
-    let after = request(Method::GET, "/api/auth/me")
-        .cookie(&cookie)
-        .send(&server)
-        .await;
+    let after = get("/api/auth/me").cookie(&cookie).send(&server).await;
     assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test]
 async fn the_owner_comes_from_the_settings(db: PgPool) {
     let server = server(db.clone(), &[]);
-    let cookie = sign_in(&server, "boss", "owner@example.com").await;
+    let cookie = owner(&server).await;
     assert_eq!(me(&server, &cookie).await["role"], "owner");
     // Nothing about it is stored.
     let stored: String = sqlx::query_scalar("SELECT role FROM users")
@@ -240,18 +114,12 @@ async fn the_owner_comes_from_the_settings(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(stored, "member");
-
-    // A second account cannot get there by using an address that is already taken.
-    let other = sign_in(&server, "impostor", "owner@example.com").await;
-    let user = me(&server, &other).await;
-    assert_eq!(user["role"], "member");
-    assert_eq!(user["email"], Value::Null);
 }
 
 #[sqlx::test]
 async fn expired_sessions_stop_working_and_used_ones_are_renewed(db: PgPool) {
     let server = server(db.clone(), &[]);
-    let cookie = sign_in(&server, "ada", "ada@example.com").await;
+    let cookie = owner(&server).await;
     let days_left = || async {
         sqlx::query_scalar::<_, f64>(
             "SELECT (extract(epoch FROM expires_at - now()) / 86400)::float8 FROM sessions",
@@ -266,27 +134,19 @@ async fn expired_sessions_stop_working_and_used_ones_are_renewed(db: PgPool) {
             .execute(&db)
     };
 
-    let ask = || {
-        request(Method::GET, "/api/auth/me")
-            .cookie(&cookie)
-            .send(&server)
-    };
+    let ask = || get("/api/auth/me").cookie(&cookie).send(&server);
     assert!(!ask().await.headers().contains_key(header::SET_COOKIE));
 
     expire_in("1 day").await.unwrap();
     let renewing = ask().await;
     assert!(days_left().await > 29.0);
     // The browser's copy is renewed too, or it would be thrown away on the old date.
-    let set = renewing.headers()[header::SET_COOKIE].to_str().unwrap();
+    let set = set_cookie(&renewing, "fbooks_session").unwrap();
     assert!(set.starts_with(&format!("{cookie};")), "{set}");
     assert!(set.contains("Max-Age=2592000"), "{set}");
 
     expire_in("-1 second").await.unwrap();
-    let response = request(Method::GET, "/api/auth/me")
-        .cookie(&cookie)
-        .send(&server)
-        .await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(ask().await.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test]
@@ -295,8 +155,8 @@ async fn another_website_cannot_change_anything(db: PgPool) {
         db,
         &[("FBOOKS_DEV_FRONTEND_URLS", "http://localhost:4000/")],
     );
-    let cookie = sign_in(&server, "ada", "ada@example.com").await;
-    let logout = || request(Method::POST, "/api/auth/logout").cookie(&cookie);
+    let cookie = owner(&server).await;
+    let logout = || post("/api/auth/logout").cookie(&cookie);
 
     for attempt in [
         logout(),
@@ -326,8 +186,8 @@ async fn another_website_cannot_change_anything(db: PgPool) {
 #[sqlx::test]
 async fn errors_have_one_shape(db: PgPool) {
     let server = server(db, &[]);
-    let cookie = sign_in(&server, "ada", "ada@example.com").await;
-    let post = || request(Method::POST, "/api/auth/test-sign-in");
+    let cookie = owner(&server).await;
+    let sign_in = || post("/api/auth/test-sign-in");
 
     let cases = [
         (
@@ -336,24 +196,24 @@ async fn errors_have_one_shape(db: PgPool) {
             "not_found",
         ),
         (
-            request(Method::GET, "/api/auth/test-sign-in").cookie(&cookie),
+            get("/api/auth/test-sign-in").cookie(&cookie),
             405,
             "method_not_allowed",
         ),
-        (post(), 415, "unsupported_content_type"),
-        (post().json(json!({ "nope": 1 })), 422, "invalid_request"),
+        (sign_in(), 415, "unsupported_content_type"),
+        (sign_in().json(json!({ "nope": 1 })), 422, "invalid_request"),
         (
-            post().json(json!({ "identity": "  " })),
+            sign_in().json(json!({ "identity": "  " })),
             422,
             "invalid_request",
         ),
         (
-            post().json(json!({ "identity": "a\u{0}b" })),
+            sign_in().json(json!({ "identity": "a\u{0}b" })),
             422,
             "invalid_text",
         ),
         (
-            post().json(json!({ "identity": "x".repeat(2 * 1024 * 1024) })),
+            sign_in().json(json!({ "identity": "x".repeat(2 * 1024 * 1024) })),
             413,
             "too_large",
         ),
@@ -372,7 +232,7 @@ async fn sign_in_is_limited_per_real_visitor(db: PgPool) {
     let attempt = |visitor: &str| {
         request(Method::POST, "/api/auth/test-sign-in")
             .header("x-forwarded-for", visitor)
-            .json(json!({ "identity": "ada" }))
+            .json(json!({ "identity": "boss", "email": "owner@example.com" }))
     };
     for _ in 0..2 {
         assert_eq!(attempt("203.0.113.1").send(&server).await.status(), 204);

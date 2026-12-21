@@ -30,7 +30,7 @@
 		busy = true;
 		error = '';
 		const { error: err, response } = await server.POST('/api/auth/test-sign-in', {
-			body: { identity, email: email || null }
+			body: { identity, email: email || null, invite }
 		});
 		busy = false;
 		if (err || !response.ok) {
@@ -38,7 +38,7 @@
 			return;
 		}
 		await session.load();
-		await goto('/library');
+		await goto(session.user?.terms_accepted ? '/library' : '/terms');
 	}
 </script>
 

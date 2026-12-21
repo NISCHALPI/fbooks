@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use fbooks::{app, database, seed, settings::Settings};
+use fbooks::{accounts, app, database, seed, settings::Settings};
 use tokio::{net::TcpListener, signal::unix};
 
 const PORT: u16 = 8000;
@@ -65,6 +65,9 @@ async fn serve() -> anyhow::Result<()> {
         Ipv4Addr::LOCALHOST
     };
     let db = database::connect(&settings.database_url).await?;
+    accounts::apply_owner_list(&db, &settings)
+        .await
+        .context("cannot apply FBOOKS_OWNER_EMAILS")?;
     let listener = TcpListener::bind((ip, PORT))
         .await
         .with_context(|| format!("cannot listen on port {PORT}"))?;

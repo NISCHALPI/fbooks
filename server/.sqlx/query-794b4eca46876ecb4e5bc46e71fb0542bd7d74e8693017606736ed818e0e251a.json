@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invites SET uses = uses + 1\n             WHERE token_hash = $1 AND uses < max_uses AND revoked_at IS NULL\n               AND expires_at > now()\n             RETURNING id, created_by, made_by_owner, locked_email",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "made_by_owner",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "made_by_owner"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "locked_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "locked_email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "794b4eca46876ecb4e5bc46e71fb0542bd7d74e8693017606736ed818e0e251a"
+}

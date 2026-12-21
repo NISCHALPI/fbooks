@@ -114,9 +114,9 @@ And deleting does this: notes, progress and reading time outlive their book and 
 
 ### 3. Accounts (#14, #16)
 
-- [ ] GitHub and Google sign-in, sessions, invites.
-- [ ] Owner, admin, member; promote, demote, suspend.
-- [ ] Terms of service and privacy agreement. I draft the text and you approve it.
+- [x] GitHub and Google sign-in, sessions, invites.
+- [x] Owner, admin, member; promote, demote, suspend.
+- [x] Terms of service and privacy agreement. I draft the text and you approve it. (Text in `server/terms.md`, approved on 2026-12-21.)
 
 **Done when:** the roles and Q rules built so far have tests, and you've approved the terms.
 
@@ -146,19 +146,23 @@ And deleting does this: notes, progress and reading time outlive their book and 
 
 - [ ] Soft, hard and self deletion.
 - [ ] Download-only sign-in, the zip, and the scheduled purge.
+- [ ] Self-delete and the download work before the terms are accepted (Q20): add them to `ALLOWED_BEFORE_TERMS`. The terms already promise it.
+- [ ] Removed people are written to `blocked_people` with `accounts::identity_hash`, email lowercased.
 - [ ] History needs a "system" actor: the scheduled purge has no person doing it.
 
 **Done when:** every row of the roles table and every Q in BUGS.md has a test.
 
 ### 7. Deployment
 
-- [ ] Dockerfile: build in stages, run on Debian slim with poppler, rsync and `prlimit`.
+- [ ] Dockerfile: build in stages, run on Debian slim with poppler, rsync, `prlimit` and `ca-certificates` (without it, sign-in can't reach GitHub or Google).
+- [ ] Decide whether the cookie's `Secure` flag should follow the public address rather than the mode: local mode runs as production over plain http.
 - [ ] Compose files, Caddy and `.env.example` with the new setting names. Caddy's upload limit follows `FBOOKS_MAX_UPLOAD_FILE_MB` instead of a fixed 110 MB.
 - [ ] `setup.sh` rewritten for them, without needing Python on the computer. It runs `fbooks seed`.
 - [ ] `backup.sh` and `restore.sh` checked against the new server.
 - [ ] README rewritten; `backend/` removed.
 - [ ] Check speed with a few thousand books: library list, catalog search, partial file request.
 - [ ] End to end: local mode, backup and restore, the production browser test, Tailscale mode.
+- [ ] Sign in for real with GitHub and Google: so far they are only tested against a stand-in.
 
 **Done when:** on a fresh `./setup.sh` you can sign in, upload, submit, approve and read.
 
@@ -176,6 +180,9 @@ Each is checked in a browser with long titles and a narrow window.
 - The setting names above.
 - A book removed from the catalog doesn't stop the same file being submitted again; restoring it is then refused.
 - A take-down deletes the catalog book (history and the file block remain).
+- Everyone agrees to the terms, the owner included.
+- Suspending or demoting an admin cancels the invite links they made, so they can't rejoin under another name.
+- Signing in with a second provider that vouches for the same email address opens the same account.
 - Build Rust inside Docker rather than installing it on the laptop.
 - Keep poppler instead of a Rust PDF library: it works and runs apart from the server.
 - Speed goal: the three requests in phase 7 each answer in under 100 ms on the laptop.

@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{FromRequestParts, MatchedPath, Request, State},
-    http::{Method, request::Parts},
+    http::{Method, StatusCode, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -10,14 +10,18 @@ use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{app::App, error::ApiError, settings::Settings};
+use crate::{
+    app::App,
+    error::ApiError,
+    security::{hash_token, new_token},
+    settings::Settings,
+    terms,
+};
 
 /// Everything that can be reached without signing in. Every other route, including ones added
 /// later and addresses that don't exist, needs a session. Paths are as written in the routes.
@@ -26,7 +30,20 @@ pub const PUBLIC_ROUTES: &[(Method, &str)] = &[
     (Method::GET, "/api/auth/providers"),
     (Method::POST, "/api/auth/test-sign-in"),
     (Method::POST, "/api/auth/logout"),
+    (Method::GET, "/api/auth/{provider}/login"),
+    (Method::GET, "/api/auth/{provider}/callback"),
+    (Method::GET, "/api/invites/{token}"),
+    (Method::GET, "/api/terms"),
 ];
+
+/// All that someone signed in can do before agreeing to the terms.
+pub const ALLOWED_BEFORE_TERMS: &[(Method, &str)] = &[
+    (Method::GET, "/api/auth/me"),
+    (Method::POST, "/api/auth/accept-terms"),
+];
+
+/// Every route under this is for admins and the owner.
+const ADMIN_PREFIX: &str = "/api/admin/";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -43,6 +60,8 @@ pub struct CurrentUser {
     pub name: String,
     pub email: Option<String>,
     pub role: Role,
+    /// Whether they agreed to the current terms.
+    pub terms_accepted: bool,
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for CurrentUser {
@@ -63,15 +82,14 @@ pub async fn require_sign_in(State(app): State<App>, mut request: Request, next:
         &Method::HEAD => Method::GET,
         other => other.clone(),
     };
-    let public = request
+    // Empty for an address that doesn't exist.
+    let path = request
         .extensions()
         .get::<MatchedPath>()
-        .is_some_and(|path| {
-            PUBLIC_ROUTES
-                .iter()
-                .any(|(m, p)| *m == method && *p == path.as_str())
-        });
-    if public {
+        .map(|path| path.as_str().to_owned())
+        .unwrap_or_default();
+    let listed = |routes: &[(Method, &str)]| routes.iter().any(|(m, p)| *m == method && *p == path);
+    if listed(PUBLIC_ROUTES) {
         return next.run(request).await;
     }
     let jar = CookieJar::from_headers(request.headers());
@@ -86,8 +104,20 @@ pub async fn require_sign_in(State(app): State<App>, mut request: Request, next:
         Ok(None) => return ApiError::not_signed_in().into_response(),
         Err(error) => return ApiError::from(error).into_response(),
     };
-    request.extensions_mut().insert(found.user);
-    let response = next.run(request).await;
+    let refusal = if !found.user.terms_accepted && !listed(ALLOWED_BEFORE_TERMS) {
+        Some("terms_not_accepted")
+    } else if path.starts_with(ADMIN_PREFIX) && found.user.role == Role::Member {
+        Some("forbidden")
+    } else {
+        None
+    };
+    let response = match refusal {
+        Some(code) => ApiError::new(StatusCode::FORBIDDEN, code).into_response(),
+        None => {
+            request.extensions_mut().insert(found.user);
+            next.run(request).await
+        }
+    };
     if found.renewed {
         // The browser drops the cookie at its own expiry date, so that has to move too.
         return (jar.add(cookie(&app.settings, token)), response).into_response();
@@ -124,16 +154,12 @@ fn lifetime(settings: &Settings) -> time::Duration {
     time::Duration::days(settings.stay_signed_in_days.into())
 }
 
-fn hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
-}
-
 /// Starts a session and returns the value for the cookie.
 pub async fn start(app: &App, user_id: Uuid) -> Result<String, sqlx::Error> {
-    let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
+    let token = new_token();
     sqlx::query!(
         "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
-        hash(&token),
+        hash_token(&token),
         user_id,
         time::OffsetDateTime::now_utc() + lifetime(&app.settings),
     )
@@ -143,19 +169,23 @@ pub async fn start(app: &App, user_id: Uuid) -> Result<String, sqlx::Error> {
 }
 
 pub async fn end(db: &PgPool, token: &str) -> Result<(), sqlx::Error> {
-    sqlx::query!("DELETE FROM sessions WHERE token_hash = $1", hash(token))
-        .execute(db)
-        .await?;
+    sqlx::query!(
+        "DELETE FROM sessions WHERE token_hash = $1",
+        hash_token(token)
+    )
+    .execute(db)
+    .await?;
     Ok(())
 }
 
 async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, sqlx::Error> {
     let now = time::OffsetDateTime::now_utc();
-    let token_hash = hash(token);
+    let token_hash = hash_token(token);
     let Some(row) = sqlx::query!(
-        "SELECT u.id, u.name, u.email, u.role, s.expires_at
+        r#"SELECT u.id, u.name, u.email, u.role, s.expires_at, u.terms_version,
+                  u.suspended_at IS NOT NULL OR u.deleted_at IS NOT NULL AS "locked!"
          FROM sessions s JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = $1 AND s.expires_at > $2",
+         WHERE s.token_hash = $1 AND s.expires_at > $2"#,
         token_hash,
         now,
     )
@@ -164,6 +194,14 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
     else {
         return Ok(None);
     };
+    let owner = row
+        .email
+        .as_deref()
+        .is_some_and(|email| app.settings.is_owner_email(email));
+    // Nobody can suspend or delete an owner, so one is never locked out.
+    if row.locked && !owner {
+        return Ok(None);
+    }
     // Using a session past its halfway point renews it.
     let lifetime = lifetime(&app.settings);
     let renewed = row.expires_at - now < lifetime / 2;
@@ -176,10 +214,6 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
         .execute(&app.db)
         .await?;
     }
-    let owner = row
-        .email
-        .as_deref()
-        .is_some_and(|email| app.settings.is_owner_email(email));
     let role = match row.role.as_str() {
         _ if owner => Role::Owner,
         "admin" => Role::Admin,
@@ -190,6 +224,7 @@ async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, 
         name: row.name,
         email: row.email,
         role,
+        terms_accepted: row.terms_version == Some(terms::VERSION),
     };
     Ok(Some(FoundSession { user, renewed }))
 }

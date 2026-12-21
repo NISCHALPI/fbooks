@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invites SET revoked_at = now()\n         WHERE revoked_at IS NULL AND created_by IN (\n             SELECT id FROM users\n             WHERE role = 'member' AND NOT coalesce(email, '') = ANY($1)\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c0f6680cd86b68f4ddb8398d289f174f76da6e4f69c2a208c5ee5f6d789c9045"
+}

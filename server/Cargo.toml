@@ -7,15 +7,16 @@ publish = false
 [dependencies]
 anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["macros"] }
-axum-extra = { version = "0.12.6", features = ["cookie"] }
+axum-extra = { version = "0.12", features = ["cookie", "cookie-key-expansion", "cookie-private"] }
 base64 = "0.23.1"
 ipnet = "2.12.3"
 rand = "0.10.5"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate", "uuid", "time"] }
-time = "0.3.55"
+time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
 tower-http = { version = "0.7.1", features = ["catch-panic"] }
 tracing = "0.1.45"
@@ -26,5 +27,6 @@ utoipa-axum = "0.3.0"
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 [dev-dependencies]
+base64 = "0.23"
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }

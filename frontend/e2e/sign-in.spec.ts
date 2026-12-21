@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signInAsOwner } from './helpers';
 
 test('signed-out visitors are sent to sign in, and the server refuses them', async ({ page }) => {
 	await page.goto('/library');
@@ -11,12 +12,7 @@ test('signed-out visitors are sent to sign in, and the server refuses them', asy
 });
 
 test('signing in and out again', async ({ page }) => {
-	await page.goto('/login');
-	await page.getByLabel('Identity').fill('admin');
-	await page.getByLabel('Verified email (optional)').fill('admin@example.com');
-	await page.getByRole('button', { name: 'Sign in' }).click();
-
-	await expect(page).toHaveURL(/\/library$/);
+	await signInAsOwner(page);
 	// The configured owner gets the admin page.
 	await expect(page.getByRole('link', { name: 'Admin' }).first()).toBeVisible();
 	await page.reload();

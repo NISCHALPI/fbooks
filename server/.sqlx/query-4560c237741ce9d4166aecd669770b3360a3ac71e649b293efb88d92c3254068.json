@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (name, email)\n         SELECT $1, CASE WHEN EXISTS (SELECT 1 FROM users WHERE email = lower($2))\n                         THEN NULL ELSE lower($2) END\n         RETURNING id",
+  "query": "SELECT id FROM users WHERE email = $1",
   "describe": {
     "columns": [
       {
@@ -17,7 +17,6 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
         "Text"
       ]
     },
@@ -25,5 +24,5 @@
       false
     ]
   },
-  "hash": "a6004382e8fa6bb3cb694abc0e48645c523bbbb677ec472961c2d6b4c3d9913f"
+  "hash": "4560c237741ce9d4166aecd669770b3360a3ac71e649b293efb88d92c3254068"
 }

@@ -31,6 +31,9 @@
 
 	const path = $derived(page.url.pathname);
 	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
+	const agreeing = $derived(path === '/terms');
+	// Signed in, but nothing works until the terms are agreed to.
+	const mustAgree = $derived(!!session.user && !session.user.terms_accepted);
 	// The reader covers the whole screen and brings its own toolbars.
 	const bare = $derived(path.startsWith('/read/'));
 
@@ -57,7 +60,9 @@
 	$effect(() => {
 		if (!session.loaded) return;
 		if (!session.user && !isPublic) goto('/login', { replace: true });
-		else if (session.user && isPublic) goto('/library', { replace: true });
+		else if (mustAgree) {
+			if (!agreeing) goto('/terms', { replace: true });
+		} else if (session.user && (isPublic || agreeing)) goto('/library', { replace: true });
 	});
 
 	// A quick cross-fade between pages where the browser supports it.
@@ -109,14 +114,14 @@
 	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
 {/snippet}
 
-{#if bare && session.user}
+{#if bare && session.user && !mustAgree}
 	<main id="main">{@render children()}</main>
-{:else if !session.loaded || (!session.user && !isPublic)}
+{:else if !session.loaded || (!session.user && !isPublic) || (mustAgree && !agreeing)}
 	<div class="grid min-h-dvh place-items-center" aria-live="polite">
 		<span class="text-2xl opacity-60"><Logo /></span>
 	</div>
-{:else if !session.user}
-	<!-- Sign-in and invite pages: no navigation. -->
+{:else if !session.user || mustAgree}
+	<!-- Sign-in, invite and terms pages: no navigation. -->
 	<div class="relative min-h-dvh">
 		<div class="absolute top-3 right-3">{@render themeButton('icon-btn')}</div>
 		<main id="main" class="mx-auto grid min-h-dvh w-[min(26rem,100%-2rem)] content-center py-12">

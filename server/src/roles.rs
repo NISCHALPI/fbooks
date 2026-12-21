@@ -1,0 +1,66 @@
+//! Who may do what to whom (BUGS.md, roles).
+
+use uuid::Uuid;
+
+use crate::session::Role;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Suspend,
+    Unsuspend,
+    MakeAdmin,
+    MakeMember,
+}
+
+/// Nobody acts on an owner or on themselves. Only owners act on admins or choose who is one.
+pub fn allowed(actor: (Uuid, Role), target: (Uuid, Role), action: Action) -> bool {
+    let ((actor_id, actor), (target_id, target)) = (actor, target);
+    if actor_id == target_id || target == Role::Owner {
+        return false;
+    }
+    match actor {
+        Role::Owner => true,
+        Role::Admin => {
+            target == Role::Member && matches!(action, Action::Suspend | Action::Unsuspend)
+        }
+        Role::Member => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Role::{Admin, Member, Owner};
+
+    #[test]
+    fn the_roles_table() {
+        let (actor_id, target_id) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        // (actor, target, may suspend or unsuspend, may appoint or remove as admin)
+        let table = [
+            (Member, Member, false, false),
+            (Member, Admin, false, false),
+            (Member, Owner, false, false),
+            (Admin, Member, true, false),
+            (Admin, Admin, false, false),
+            (Admin, Owner, false, false),
+            (Owner, Member, true, true),
+            (Owner, Admin, true, true),
+            (Owner, Owner, false, false),
+        ];
+        for (actor, target, suspend, appoint) in table {
+            for (action, expected) in [
+                (Action::Suspend, suspend),
+                (Action::Unsuspend, suspend),
+                (Action::MakeAdmin, appoint),
+                (Action::MakeMember, appoint),
+            ] {
+                let got = allowed((actor_id, actor), (target_id, target), action);
+                assert_eq!(got, expected, "{actor:?} {action:?} {target:?}");
+                assert!(
+                    !allowed((actor_id, actor), (actor_id, target), action),
+                    "on themselves"
+                );
+            }
+        }
+    }
+}

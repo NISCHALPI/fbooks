@@ -4,11 +4,13 @@ use std::{any::Any, sync::Arc};
 
 use axum::{
     Router,
-    extract::DefaultBodyLimit,
+    extract::{DefaultBodyLimit, FromRef},
     http::{HeaderName, HeaderValue},
     middleware::{from_fn, from_fn_with_state},
     response::{IntoResponse, Response},
 };
+use axum_extra::extract::cookie::Key;
+use reqwest::Client;
 use sqlx::PgPool;
 use tower_http::catch_panic::CatchPanicLayer;
 use utoipa::OpenApi;
@@ -17,8 +19,9 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     cross_site::refuse_cross_site,
     error::{ApiError, one_error_format},
+    oauth::{self, AllEndpoints},
     rate_limit::RateLimiter,
-    routes::{auth, health},
+    routes::{admin, auth, health, invites},
     session::require_sign_in,
     settings::Settings,
 };
@@ -32,14 +35,29 @@ pub struct App {
     pub settings: Arc<Settings>,
     pub db: PgPool,
     pub limiter: Arc<RateLimiter>,
+    pub http: Client,
+    pub endpoints: Arc<AllEndpoints>,
+    /// Encrypts the cookie that lives only while someone is signing in.
+    pub cookie_key: Key,
+}
+
+impl FromRef<App> for Key {
+    fn from_ref(app: &App) -> Key {
+        app.cookie_key.clone()
+    }
 }
 
 impl App {
     pub fn new(settings: Settings, db: PgPool) -> Self {
+        // Settings made sure the secret is long enough for this.
+        let cookie_key = Key::derive_from(settings.sign_in_cookie_secret.as_bytes());
         Self {
             settings: Arc::new(settings),
             db,
             limiter: Arc::default(),
+            http: oauth::http_client(),
+            endpoints: Arc::default(),
+            cookie_key,
         }
     }
 }
@@ -53,9 +71,20 @@ fn api() -> OpenApiRouter<App> {
     OpenApiRouter::with_openapi(Description::openapi())
         .routes(routes!(health::healthz))
         .routes(routes!(auth::providers))
+        .routes(routes!(auth::login))
+        .routes(routes!(auth::callback))
         .routes(routes!(auth::test_sign_in))
         .routes(routes!(auth::me))
+        .routes(routes!(auth::terms_text))
+        .routes(routes!(auth::accept_terms))
         .routes(routes!(auth::logout))
+        .routes(routes!(invites::check))
+        .routes(routes!(admin::create_invite, admin::list_invites))
+        .routes(routes!(admin::revoke_invite))
+        .routes(routes!(admin::list_members))
+        .routes(routes!(admin::suspend))
+        .routes(routes!(admin::unsuspend))
+        .routes(routes!(admin::set_role))
 }
 
 /// The API description the frontend's types are generated from.

@@ -114,9 +114,9 @@ impl Settings {
             None if production => bail!("FBOOKS_SIGN_IN_COOKIE_SECRET is required"),
             None => DEVELOPMENT_COOKIE_SECRET.to_owned(),
         };
-        if production
-            && (sign_in_cookie_secret.len() < MIN_COOKIE_SECRET_LENGTH
-                || sign_in_cookie_secret == DEVELOPMENT_COOKIE_SECRET)
+        // The length is needed in any mode: the cookie key is derived from it.
+        if sign_in_cookie_secret.len() < MIN_COOKIE_SECRET_LENGTH
+            || (production && sign_in_cookie_secret == DEVELOPMENT_COOKIE_SECRET)
         {
             bail!(
                 "FBOOKS_SIGN_IN_COOKIE_SECRET must be a random text of at least \

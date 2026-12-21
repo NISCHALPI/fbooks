@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Logo from '#lib/components/Logo.svelte';
-	import { api } from '#lib/api/client.js';
+	import { server } from '#lib/api/client.js';
 	import SignIn from '#lib/components/SignIn.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -9,7 +9,7 @@
 	let valid = $state<boolean | null>(null);
 
 	onMount(async () => {
-		const { data } = await api.GET('/api/invites/{token}', { params: { path: { token } } });
+		const { data } = await server.GET('/api/invites/{token}', { params: { path: { token } } });
 		valid = data?.valid ?? false;
 	});
 </script>

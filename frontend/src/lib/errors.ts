@@ -5,9 +5,11 @@ export function errorCode(body: unknown): string {
 }
 
 const LOGIN_MESSAGES: Record<string, string> = {
-	invite_required: 'This is an invite-only library. Ask a member for an invite link.',
+	invite_required: 'This is an invite-only library. Ask an admin for an invite link.',
 	invalid_invite: 'That invite link is invalid, already used, revoked or expired.',
 	suspended: 'This account has been suspended.',
+	removed: 'This account was removed. Only the owner can invite you back.',
+	rate_limited: 'Too many attempts. Wait a few minutes and try again.',
 	oauth_failed: 'Sign-in with the provider did not complete. Please try again.'
 };
 export const loginMessage = (code: string | null) =>
