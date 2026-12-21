@@ -1,3 +1,9 @@
+<script module lang="ts">
+	// Set from agreeing until the library opens. Agreeing brings in the full app around this page,
+	// which shows it afresh for a moment; it should still be the agreeing page then.
+	let agreedJustNow = false;
+</script>
+
 <script lang="ts">
 	import { DOWNLOAD_URL, deleteAccount } from '#lib/account.js';
 	import { server } from '#lib/api/client.js';
@@ -12,7 +18,7 @@
 	let error = $state('');
 	let busy = $state(false);
 	// Agreed already: the same text, to read again, with nothing to agree to.
-	const agreed = $derived(!!session.user?.terms_accepted);
+	const agreed = $derived(!!session.user?.terms_accepted && !agreedJustNow);
 
 	/** The text uses only headings, lists and paragraphs. */
 	function parse(text: string): Block[] {
@@ -43,8 +49,13 @@
 		error = '';
 		const res = await server.POST('/api/auth/accept-terms', { body: { version } }).catch(() => null);
 		if (res?.response.ok) {
-			await session.load();
-			await goto('/library');
+			agreedJustNow = true;
+			try {
+				await session.load();
+				await goto('/library');
+			} finally {
+				agreedJustNow = false;
+			}
 		} else if (res?.response.status === 409) {
 			await load();
 			error = 'The terms have just changed. Please read them again.';

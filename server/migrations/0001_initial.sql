@@ -127,6 +127,8 @@ CREATE TABLE books (
     edition        text,
     -- Catalog books that are editions or better scans of one another share this.
     edition_group  uuid,
+    -- An admin can make a catalog book read-only: members read it here but can't save the file.
+    downloads_allowed boolean  NOT NULL DEFAULT true,
     catalog_status text        CONSTRAINT books_catalog_status
         CHECK (catalog_status IN ('pending', 'published', 'removed')),
     submitted_by   uuid        REFERENCES users (id) ON DELETE SET NULL,
@@ -144,6 +146,7 @@ CREATE TABLE books (
         owner_id IS NULL
         OR (submitted_by IS NULL AND submitted_at IS NULL AND edition_group IS NULL)
     ),
+    CONSTRAINT books_personal_downloads_allowed CHECK (owner_id IS NULL OR downloads_allowed),
     CONSTRAINT books_catalog_was_submitted CHECK (owner_id IS NOT NULL OR submitted_at IS NOT NULL),
     CONSTRAINT books_catalog_has_author
         CHECK (owner_id IS NOT NULL OR btrim(coalesce(author, '')) <> ''),
@@ -423,6 +426,7 @@ CREATE TABLE history (
     event               text        NOT NULL CONSTRAINT history_event CHECK (event IN (
         'submitted', 'withdrawn', 'approved', 'rejected', 'removal_requested', 'removal_refused',
         'removal_approved', 'removed', 'restored', 'taken_down', 'details_edited',
+        'downloads_turned_off', 'downloads_turned_on',
         'personal_book_removed', 'account_soft_deleted', 'account_deletion_undone',
         'account_hard_deleted', 'account_self_deleted', 'account_purged'
     )),

@@ -141,6 +141,12 @@
 		await change(() => server.POST('/api/admin/books/{id}/editions', { params, body: { other_id } }));
 	}
 	const unlink = () => change(() => server.DELETE('/api/admin/books/{id}/editions', { params }));
+
+	const setDownloads = (allowed: boolean) =>
+		change(
+			() => server.PUT('/api/admin/books/{id}/downloads', { params, body: { allowed } }),
+			allowed ? 'Downloads allowed.' : 'Read-only now: it can be read here but not saved.'
+		);
 </script>
 
 <section data-testid="catalog-actions">
@@ -204,6 +210,21 @@
 	<section data-testid="catalog-admin">
 		<h2>Looking after it</h2>
 		<TagPicker {tags} value={info.tags} disabled={busy} onchange={setTags} />
+		<label class="toggle">
+			<input
+				type="checkbox"
+				role="switch"
+				class="switch"
+				aria-describedby="downloads-hint"
+				checked={book.downloads_allowed}
+				disabled={busy}
+				onchange={(e) => setDownloads(e.currentTarget.checked)}
+			/>
+			<span>
+				<span class="toggle-title">Allow downloads</span>
+				<span id="downloads-hint" class="muted text-sm">Off makes it read-only: members read it here, and can’t save the file.</span>
+			</span>
+		</label>
 		<label class="muted text-sm">
 			Link another edition or a better scan
 			<input type="search" bind:value={linking} oninput={find} placeholder="Search the catalog" />
@@ -263,6 +284,20 @@
 		display: grid;
 		gap: var(--space-6);
 		max-width: 24rem;
+	}
+	.toggle {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-12);
+		max-width: 32rem;
+		cursor: pointer;
+	}
+	.toggle > span {
+		display: grid;
+		gap: var(--space-2);
+	}
+	.toggle-title {
+		font-weight: 500;
 	}
 	.row {
 		display: flex;

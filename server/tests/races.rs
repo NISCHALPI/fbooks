@@ -268,3 +268,60 @@ async fn removing_a_book_of_someone_leaving(db: PgPool) {
         no_server_error(&[&removed, &deleted]);
     }
 }
+
+/// Two admins each take a book out of one group of three editions at the same moment. The third
+/// must not be left in a group of its own.
+#[sqlx::test]
+async fn unlinking_two_editions_at_once(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let admin = join(&server, &owner, "ada").await;
+    sqlx::query("UPDATE users SET role = 'admin' WHERE name = 'ada'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let top = tag(&server, &owner, "Mathematics", None).await;
+    for round in 0..ROUNDS {
+        let mut books = Vec::new();
+        for n in 0..3 {
+            let copy = submit(&server, &owner, &format!("e{round}-{n}"), &[&top]).await;
+            let approve = format!("/api/admin/submissions/{copy}/approve");
+            let (status, _) = send(&server, &owner, &approve, json!({ "tag_ids": [top] })).await;
+            assert_eq!(status, 204);
+            books.push(copy);
+        }
+        for other in &books[1..] {
+            let link = format!("/api/admin/books/{}/editions", books[0]);
+            let (status, _) = send(&server, &owner, &link, json!({ "other_id": other })).await;
+            assert_eq!(status, 204);
+        }
+        let unlink = |id: &str| format!("/api/admin/books/{id}/editions");
+        let (first, second) = tokio::join!(
+            async {
+                answer(
+                    delete(&unlink(&books[0]))
+                        .signed(&owner)
+                        .send(&server)
+                        .await,
+                )
+                .await
+            },
+            async {
+                answer(
+                    delete(&unlink(&books[1]))
+                        .signed(&admin)
+                        .send(&server)
+                        .await,
+                )
+                .await
+            },
+        );
+        no_server_error(&[&first, &second]);
+        let left: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM books WHERE edition_group IS NOT NULL")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(left, 0, "round {round}");
+    }
+}

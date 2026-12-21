@@ -227,6 +227,31 @@ pub async fn set_tags(
 }
 
 #[derive(Deserialize, ToSchema)]
+pub struct Downloads {
+    /// False makes the book read-only: members can read it here but not save the file.
+    allowed: bool,
+}
+
+#[utoipa::path(
+    put,
+    operation_id = "set_downloads",
+    path = "/api/admin/books/{id}/downloads",
+    tag = "moderation",
+    params(("id" = Uuid, Path)),
+    request_body = Downloads,
+    responses((status = NO_CONTENT), (status = NOT_FOUND, body = ErrorBody)),
+)]
+pub async fn set_downloads(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Json(body): Json<Downloads>,
+) -> Result<StatusCode, ApiError> {
+    catalog::set_downloads(&app.db, &user, id, body.allowed).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize, ToSchema)]
 pub struct OtherEdition {
     other_id: Uuid,
 }

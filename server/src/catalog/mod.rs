@@ -462,6 +462,38 @@ pub async fn change_tags(
     Ok(())
 }
 
+/// Lets members save a catalog book's file, or makes it read-only. Doing what is already so does
+/// nothing, and goes in no history.
+pub async fn set_downloads(
+    db: &PgPool,
+    admin: &CurrentUser,
+    id: Uuid,
+    allowed: bool,
+) -> Result<(), ApiError> {
+    let mut transaction = db.begin().await?;
+    let book = lock(&mut transaction, id).await?;
+    let changed = sqlx::query!(
+        "UPDATE books SET downloads_allowed = $2, updated_at = now()
+         WHERE id = $1 AND downloads_allowed <> $2",
+        id,
+        allowed,
+    )
+    .execute(&mut *transaction)
+    .await?
+    .rows_affected()
+        > 0;
+    if changed {
+        let event = if allowed {
+            "downloads_turned_on"
+        } else {
+            "downloads_turned_off"
+        };
+        record(&mut transaction, admin, book.entry(event, None)).await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
 // Removing ---------------------------------------------------------------------------------------
 
 /// Takes a published book out of the catalog. Members who have it keep it. Returns whether nobody
@@ -868,15 +900,29 @@ pub async fn link_editions(
 
 pub async fn unlink_edition(db: &PgPool, admin: &CurrentUser, id: Uuid) -> Result<(), ApiError> {
     let mut transaction = db.begin().await?;
-    let group = sqlx::query_scalar!(
-        "SELECT edition_group FROM books WHERE id = $1 AND owner_id IS NULL FOR UPDATE",
-        id,
-    )
-    .fetch_optional(&mut *transaction)
-    .await?
-    .ok_or_else(ApiError::not_found)?;
-    let Some(group) = group else {
-        return Ok(());
+    // Lock the whole group, in the same order as linking, so that two admins unlinking from one
+    // group at once take turns and the second sees what the first left. If it was merged into
+    // another group meanwhile, look again.
+    let group = loop {
+        let group = sqlx::query_scalar!(
+            "SELECT edition_group FROM books WHERE id = $1 AND owner_id IS NULL",
+            id,
+        )
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+        let Some(group) = group else {
+            return Ok(());
+        };
+        let members = sqlx::query_scalar!(
+            "SELECT id FROM books WHERE edition_group = $1 ORDER BY id FOR UPDATE",
+            group,
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+        if members.contains(&id) {
+            break group;
+        }
     };
     sqlx::query!("UPDATE books SET edition_group = NULL WHERE id = $1", id)
         .execute(&mut *transaction)

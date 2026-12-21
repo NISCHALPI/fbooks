@@ -17,6 +17,8 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Download from '@lucide/svelte/icons/download';
+	import Lock from '@lucide/svelte/icons/lock';
+	import { tip } from '#lib/ui/tooltip.js';
 	import Pencil from '@lucide/svelte/icons/pencil';
 
 	type Details = components['schemas']['BookDetails'];
@@ -176,7 +178,9 @@
 				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} eager />
 			</div>
 			<a class="btn read" href="/read/{b.id}"><BookOpen size={18} /> Read</a>
-			<a class="btn secondary read" href="/api/books/{b.id}/file?download=true" download><Download size={18} /> Download</a>
+			{#if b.downloads_allowed}
+				<a class="btn secondary read" href="/api/books/{b.id}/file?download=true" download><Download size={18} /> Download</a>
+			{/if}
 		</div>
 		<div class="body">
 			<header>
@@ -187,6 +191,9 @@
 					<span class="chip">{formatBytes(b.size_bytes)}</span>
 					{#if b.has_text_layer === false}<span class="chip">Scanned</span>{/if}
 					{#if b.is_catalog}<span class="chip pub">Catalog book</span>{/if}
+					{#if !b.downloads_allowed}
+						<span class="chip" use:tip={'Read it here. Downloads are off for this book.'}><Lock size={13} /> Read-only</span>
+					{/if}
 				</div>
 			</header>
 

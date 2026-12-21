@@ -20,6 +20,8 @@
 		restored: 'restored',
 		taken_down: 'took down',
 		details_edited: 'edited',
+		downloads_turned_off: 'made read-only',
+		downloads_turned_on: 'allowed downloads of',
 		personal_book_removed: 'removed the personal book',
 		account_soft_deleted: 'removed',
 		account_deletion_undone: 'brought back',

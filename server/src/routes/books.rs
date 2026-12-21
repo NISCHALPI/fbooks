@@ -60,7 +60,7 @@ pub async fn upload(
     mut body: Body,
 ) -> Result<(StatusCode, Json<Book>), ApiError> {
     let max_bytes = app.settings.max_upload_file_mb.saturating_mul(1024 * 1024);
-    let _slot = match admit(&app, user.id, &headers, max_bytes).await {
+    let slot = match admit(&app, user.id, &headers, max_bytes).await {
         Ok(slot) => slot,
         // Answering while the file is still on its way would cut off the proxy in the middle of
         // sending it, and the sender would get "bad gateway" instead of the reason.
@@ -72,10 +72,15 @@ pub async fn upload(
 
     let arrived = ingest::receive(&app, body, max_bytes).await?;
     // On its own task: once the file is here, a dropped connection must not stop this half way.
+    // The member's upload slot goes with it, and is only given back once the work is done.
     let name = query.filename.unwrap_or_default();
-    let id = tokio::spawn(ingest::add(app.clone(), user.id, arrived, name))
-        .await
-        .map_err(|_| ApiError::internal())??;
+    let work = ingest::add(app.clone(), user.id, arrived, name);
+    let id = tokio::spawn(async move {
+        let _slot = slot;
+        work.await
+    })
+    .await
+    .map_err(|_| ApiError::internal())??;
     // Not there a moment after being added: the account was deleted meanwhile.
     let book = library::books(&app.db, &user, &[id])
         .await?
@@ -460,6 +465,16 @@ fn disposition(download: bool, title: &str, extension: &str) -> String {
     )
 }
 
+/// Opened in a tab, or followed as a link, rather than fetched by the reader. Browsers say which in
+/// `Sec-Fetch-Mode`. A book with downloads off is only handed to the reader: this keeps honest
+/// people from saving it, but anyone who can read a book can in the end keep its bytes.
+fn opened_as_page(request: &Request) -> bool {
+    request
+        .headers()
+        .get("sec-fetch-mode")
+        .is_some_and(|mode| mode == "navigate")
+}
+
 /// The original file, with support for asking for part of it.
 #[utoipa::path(
     get,
@@ -470,6 +485,7 @@ fn disposition(download: bool, title: &str, extension: &str) -> String {
     responses(
         (status = OK, content_type = "application/octet-stream", body = Vec<u8>),
         (status = PARTIAL_CONTENT, content_type = "application/octet-stream", body = Vec<u8>),
+        (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
     ),
 )]
@@ -481,6 +497,9 @@ pub async fn file(
     request: Request,
 ) -> Result<Response, ApiError> {
     let found = library::file_of(&app.db, &user, id).await?;
+    if !found.downloads_allowed && (query.download.unwrap_or(false) || opened_as_page(&request)) {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "downloads_off"));
+    }
     let path = app.storage.book(&found.sha256, found.format);
     let mut response = ServeFile::new(path).try_call(request).await?;
     if response.status() == StatusCode::NOT_FOUND {
@@ -506,6 +525,9 @@ pub async fn file(
             header::CACHE_CONTROL,
             HeaderValue::from_static("private, max-age=3600"),
         );
+        // The answer depends on whether it was opened as a page (see `opened_as_page`), so the
+        // browser must not hand a tab the copy it kept for the reader.
+        headers.insert(header::VARY, HeaderValue::from_static("Sec-Fetch-Mode"));
         headers.insert(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

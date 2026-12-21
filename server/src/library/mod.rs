@@ -66,6 +66,9 @@ pub struct Book {
     pub is_owner: bool,
     /// You may change its details: your personal book, or a catalog book if you are an admin.
     pub can_edit: bool,
+    /// The file may be saved. Always so for personal books; an admin can turn it off for a catalog
+    /// book, which can then only be read here.
+    pub downloads_allowed: bool,
     pub in_library: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -137,7 +140,7 @@ pub async fn books(
     let rows = sqlx::query!(
         r#"SELECT b.id, b.title, b.author, b.description, b.language, b.isbn, b.publisher,
                   b.published_year, b.edition, b.created_at, b.catalog_status,
-                  f.format, f.size_bytes, f.has_cover, f.has_text_layer,
+                  b.downloads_allowed, f.format, f.size_bytes, f.has_cover, f.has_text_layer,
                   b.owner_id IS NULL AS "is_catalog!",
                   coalesce(b.owner_id = $1, false) AS "is_owner!",
                   l.user_id IS NOT NULL AS "in_library!",
@@ -179,6 +182,7 @@ pub async fn books(
                 .map(CatalogStatus::from_stored),
             is_owner: row.is_owner,
             can_edit: row.is_owner || (row.is_catalog && admin),
+            downloads_allowed: row.downloads_allowed,
             in_library: row.in_library,
             created_at: row.created_at,
             progress_percent: row.progress_percent,
@@ -200,12 +204,13 @@ pub struct BookFile {
     pub format: Format,
     pub title: String,
     pub has_cover: bool,
+    pub downloads_allowed: bool,
 }
 
 /// What is needed to hand out a book's file or cover, or "not found".
 pub async fn file_of(db: &PgPool, user: &CurrentUser, id: Uuid) -> Result<BookFile, ApiError> {
     let row = sqlx::query!(
-        "SELECT b.title, f.sha256, f.format, f.has_cover
+        "SELECT b.title, f.sha256, f.format, f.has_cover, b.downloads_allowed
          FROM books b JOIN files f ON f.sha256 = b.file_sha256
          WHERE b.id = $1 AND can_read(b, $2, $3)",
         id,
@@ -220,6 +225,7 @@ pub async fn file_of(db: &PgPool, user: &CurrentUser, id: Uuid) -> Result<BookFi
         format: Format::from_stored(&row.format),
         title: row.title,
         has_cover: row.has_cover,
+        downloads_allowed: row.downloads_allowed,
     })
 }
 
