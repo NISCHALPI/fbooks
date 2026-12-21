@@ -1,4 +1,4 @@
-//! "Fetch details": asks Open Library, then Crossref, about an ISBN or a title (#5, Q24).
+//! "Fetch details": asks Open Library, then Crossref, about an ISBN or a title.
 //!
 //! Only the ISBN or the title is sent, which is what the terms say.
 

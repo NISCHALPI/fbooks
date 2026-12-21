@@ -7,7 +7,7 @@
 
 	type Member = components['schemas']['Member'];
 
-	/** The titles of someone's personal books (Q5). Nothing else about them can be seen. */
+	/** The titles of someone's personal books. Nothing else about them can be seen. */
 	let { member, onremoved }: { member: Member; onremoved: () => void } = $props();
 
 	let titles = $state.raw<components['schemas']['PersonalTitle'][] | null>(null);

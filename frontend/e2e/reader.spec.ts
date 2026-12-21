@@ -40,6 +40,8 @@ async function openBook(page: Page, title: string) {
 	await page.getByRole('link', { name: new RegExp(title) }).last().click();
 	await expect(page.getByTestId('stage')).toBeVisible();
 	await expect(where(page)).toHaveText(/\S/); // the book has opened: shortcuts are live
+	// Nothing covers the pages any more, so the mouse reaches them.
+	await expect(page.getByText('Opening…')).toHaveCount(0);
 }
 
 async function savedProgress(page: Page, title: string) {

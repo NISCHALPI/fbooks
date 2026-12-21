@@ -215,7 +215,6 @@ test.describe.serial('the shared catalog', () => {
 		await p.goto(copy);
 		await expect(p.getByText('This book is no longer in the catalog.')).toBeVisible();
 		await p.getByRole('button', { name: 'Remove from my library' }).click();
-		// Q18
 		await expect(p.getByRole('dialog')).toContainText('won’t be able to add it again');
 		await answer(p, '', 'Remove');
 		await expect(p).toHaveURL(/\/library$/);

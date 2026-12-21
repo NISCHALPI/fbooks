@@ -34,6 +34,7 @@
 
 	const path = $derived(page.url.pathname);
 	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
+	// Before agreeing, the terms page is the only one; after, it stays open to read again.
 	const agreeing = $derived(path === '/terms');
 	// Removed: all they can do is download their books.
 	const leaving = $derived(!!session.user?.leaving);
@@ -74,7 +75,7 @@
 			if (path !== '/leaving') goto('/leaving', { replace: true });
 		} else if (mustAgree) {
 			if (!agreeing) goto('/terms', { replace: true });
-		} else if (session.user && (isPublic || agreeing || path === '/leaving'))
+		} else if (session.user && (isPublic || path === '/leaving'))
 			goto('/library', { replace: true });
 	});
 

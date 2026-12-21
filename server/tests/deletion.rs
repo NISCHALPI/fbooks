@@ -1,4 +1,4 @@
-//! Deleting accounts (#15): soft, hard and deleting yourself, the download, and the purge.
+//! Deleting accounts: soft, hard and deleting yourself, the download, and the purge.
 
 mod common;
 
@@ -426,7 +426,6 @@ async fn a_suspended_person_who_is_removed_can_still_download(db: PgPool) {
     assert_eq!(sign_in_again(&w, "mel").await.status(), 403);
 }
 
-// Q19, Q25
 #[sqlx::test]
 async fn after_seven_days_the_account_goes(db: PgPool) {
     let w = world(&db).await;
@@ -456,7 +455,7 @@ async fn after_seven_days_the_account_goes(db: PgPool) {
         count(&db, "SELECT count(*) FROM users WHERE name = 'mel'").await,
         0
     );
-    // Only the accepted catalog book is left, and its file (Q19).
+    // Only the accepted catalog book is left, and its file.
     assert_eq!(count(&db, "SELECT count(*) FROM books").await, 1);
     assert_eq!(count(&db, "SELECT count(*) FROM annotations").await, 0);
     assert_eq!(count(&db, "SELECT count(*) FROM files").await, 1);
@@ -483,7 +482,7 @@ async fn after_seven_days_the_account_goes(db: PgPool) {
         1
     );
 
-    // Only an owner can invite them back (Q25).
+    // Only an owner can invite them back.
     refused(rejoin(&w, &w.ada, "mel").await, 403, "removed");
     assert_eq!(rejoin(&w, &w.owner, "mel").await.0, 204);
 }
@@ -632,9 +631,8 @@ async fn deleting_during_an_upload_leaves_no_file(db: PgPool) {
     assert_eq!(kept_files(w.folder.path()), 0);
 }
 
-// Before the terms (Q20) -------------------------------------------------------------------------
+// Before the terms -------------------------------------------------------------------------
 
-// Q20
 #[sqlx::test]
 async fn someone_who_declines_new_terms_can_download_and_go(db: PgPool) {
     let w = world(&db).await;

@@ -130,7 +130,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Who did what to the catalog, and account deletions (#11). */
+        /** Who did what to the catalog, and account deletions. */
         get: operations["catalog_history"];
         put?: never;
         post?: never;
@@ -328,7 +328,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Lowering a limit blocks new uploads and deletes nothing (#13). */
+        /** Lowering a limit blocks new uploads and deletes nothing. */
         put: operations["set_upload_limit"];
         post?: never;
         delete?: never;
@@ -659,10 +659,10 @@ export interface paths {
             cookie?: never;
         };
         get: operations["book_details"];
-        /** Personal books are edited by their owner, catalog books by admins (#1). */
+        /** Personal books are edited by their owner, catalog books by admins. */
         put: operations["edit_book"];
         post?: never;
-        /** Deletes your own personal book. Notes, progress and reading time stay (Q10, Q11). */
+        /** Deletes your own personal book. Notes, progress and reading time stay. */
         delete: operations["delete_book"];
         options?: never;
         head?: never;
@@ -925,7 +925,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your marks on books you can no longer open, grouped by book (Q10). */
+        /** Your marks on books you can no longer open, grouped by book. */
         get: operations["kept_notes"];
         put?: never;
         post?: never;
@@ -1327,6 +1327,8 @@ export interface components {
             more: boolean;
         };
         Invite: {
+            /** @description Whether the person asking may revoke it: owners any, admins their own. */
+            can_revoke: boolean;
             /** Format: date-time */
             created_at: string;
             created_by: string;
@@ -2093,6 +2095,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             404: {
                 headers: {
@@ -3270,7 +3280,7 @@ export interface operations {
     book_file: {
         parameters: {
             query?: {
-                /** @description Save the file instead of showing it (#10). */
+                /** @description Save the file instead of showing it. */
                 download?: boolean;
             };
             header?: never;

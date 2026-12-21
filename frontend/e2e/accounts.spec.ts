@@ -127,7 +127,7 @@ test('members delete their own account; an owner cannot', async ({ page, browser
 	await expect(dan.page.getByRole('alert')).toContainText('invite-only');
 	await dan.context.close();
 
-	// Someone who won't agree to the terms can leave from there (Q20).
+	// Someone who won't agree to the terms can leave from there.
 	const gus = await join(page, browser, 'gus');
 	await expect(gus.page.getByRole('link', { name: 'Download my books' })).toBeVisible();
 	await gus.page.getByRole('button', { name: 'Delete my account' }).click();
@@ -137,4 +137,15 @@ test('members delete their own account; an owner cannot', async ({ page, browser
 
 	await page.goto('/admin?tab=history');
 	await expect(page.getByTestId('history').first()).toContainText('gus deleted their own account');
+});
+
+test('after agreeing, the terms can be read again from the account page', async ({ page }) => {
+	await signInAsOwner(page);
+	await page.goto('/account');
+	await page.getByRole('link', { name: 'Read the terms' }).click();
+	await expect(page).toHaveURL(/\/terms$/);
+	await expect(page.getByRole('heading', { name: 'Your personal books are private' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'I agree' })).toHaveCount(0);
+	// The app's own navigation is there, not the bare agreeing screen.
+	await expect(page.getByRole('link', { name: 'Library' }).first()).toBeVisible();
 });

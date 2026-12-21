@@ -46,7 +46,7 @@ export async function addToLibrary(id: string): Promise<boolean | null> {
 	return !!res?.response.ok;
 }
 
-/** Asks first if the book can't be added again (Q18). Says whether it was removed, or `null`. */
+/** Asks first if the book can't be added again. Says whether it was removed, or `null`. */
 export async function removeFromLibrary(
 	id: string,
 	title: string,

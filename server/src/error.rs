@@ -101,7 +101,7 @@ impl From<sqlx::Error> for ApiError {
             return Self::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_text");
         }
         // 23503: a row named something that is no longer there, such as a book deleted between
-        // the check that it may be read and the save of a note on it (BUGS.md #21).
+        // the check that it may be read and the save of a note on it.
         if let sqlx::Error::Database(database) = &error
             && database.code().as_deref() == Some("23503")
         {

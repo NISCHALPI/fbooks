@@ -103,6 +103,9 @@
 		key: (e) => onKey(e),
 		zoomChanged(z) {
 			prefs.setZoom(z);
+		},
+		contents(items) {
+			toc = items;
 		}
 	};
 
@@ -222,7 +225,7 @@
 				const { EpubEngine } = await import('#lib/reader/epub.js');
 				engine = new EpubEngine(stage, data, book.id, host, s);
 			}
-			toc = await engine.open(decision.start);
+			await engine.open(decision.start);
 			status = 'ready';
 			if (engine) timer.start();
 		} catch (e) {

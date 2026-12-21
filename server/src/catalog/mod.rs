@@ -47,7 +47,7 @@ pub fn reason(text: &str) -> Result<String, ApiError> {
     extract::clean(text, MAX_REASON, true).ok_or_else(|| ApiError::invalid("reason_required"))
 }
 
-/// Shown in the app to someone it concerns; fbooks sends no email (Q6).
+/// Shown in the app to someone it concerns; fbooks sends no email.
 pub async fn notify(
     db: &mut PgConnection,
     user: Uuid,
@@ -120,7 +120,7 @@ impl Locked {
 }
 
 async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Locked, ApiError> {
-    // A book's file never changes (Q12), so it can be read before the lock.
+    // A book's file never changes, so it can be read before the lock.
     let sha256 = sqlx::query_scalar!(
         "SELECT file_sha256 FROM books WHERE id = $1 AND owner_id IS NULL",
         id,
@@ -131,7 +131,7 @@ async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Locked, ApiError> {
     lock_file(db, &sha256).await?;
     // Not `FOR UPDATE`: that would also block the key-share lock a foreign key takes, so a tag
     // change (tree lock, then a `book_tags` row pointing here) and an approval (this lock, then
-    // the tree lock) would deadlock (BUGS.md #17). Deleting the book takes the stronger lock then.
+    // the tree lock) would deadlock. Deleting the book takes the stronger lock then.
     let row = sqlx::query!(
         r#"SELECT b.title, b.catalog_status AS "status!", b.submitted_by, u.name AS "submitter?"
            FROM books b LEFT JOIN users u ON u.id = b.submitted_by
@@ -205,9 +205,9 @@ pub struct NewTagName {
 pub struct Submission {
     pub details: NewDetails,
     pub tag_ids: Vec<Uuid>,
-    /// A tag the catalog doesn't have yet, for the admin to decide on (Q13).
+    /// A tag the catalog doesn't have yet, for the admin to decide on.
     pub suggestion: Option<NewTagName>,
-    /// "I am allowed to share this" (Q15).
+    /// "I am allowed to share this".
     pub may_share: bool,
 }
 
@@ -519,7 +519,7 @@ pub async fn remove(
 }
 
 /// Removes a published book. Given a request, it is that request being approved: if someone
-/// answered it meanwhile, nothing happens (BUGS.md #19).
+/// answered it meanwhile, nothing happens.
 async fn remove_answering(
     db: &PgPool,
     storage: &Storage,
@@ -554,7 +554,7 @@ async fn remove_answering(
     Ok(())
 }
 
-/// The submitter asks for their published book to be removed (#8).
+/// The submitter asks for their published book to be removed.
 pub async fn request_removal(
     db: &PgPool,
     user: &CurrentUser,
@@ -650,7 +650,7 @@ pub async fn refuse_removal(
     Ok(())
 }
 
-/// Puts a removed book back, while anyone still has it (Q16).
+/// Puts a removed book back, while anyone still has it.
 pub async fn restore(db: &PgPool, admin: &CurrentUser, id: Uuid) -> Result<(), ApiError> {
     let mut transaction = db.begin().await?;
     let book = lock(&mut transaction, id).await?;
@@ -679,7 +679,7 @@ pub async fn restore(db: &PgPool, admin: &CurrentUser, id: Uuid) -> Result<(), A
 }
 
 /// Removes a file from the catalog and from every member's library, for good, and stops it being
-/// submitted again (Q1, Q23). Personal books with the file stay.
+/// submitted again. Personal books with the file stay.
 pub async fn take_down(
     db: &PgPool,
     storage: &Storage,
@@ -753,7 +753,7 @@ pub async fn take_down(
 
 // Libraries --------------------------------------------------------------------------------------
 
-/// Adds a published book. Someone with their own copy of the file is told, and chooses (Q14).
+/// Adds a published book. Someone with their own copy of the file is told, and chooses.
 pub async fn add_to_library(
     db: &PgPool,
     user: &CurrentUser,
@@ -830,7 +830,7 @@ pub async fn remove_from_library(
 
 // Editions ---------------------------------------------------------------------------------------
 
-/// Says that two catalog books are editions, or better scans, of one another (Q12).
+/// Says that two catalog books are editions, or better scans, of one another.
 pub async fn link_editions(
     db: &PgPool,
     admin: &CurrentUser,

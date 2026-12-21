@@ -9,16 +9,59 @@ an admin reviews.
 - **Deployment:** Docker Compose, on your [Tailscale](https://tailscale.com) network as its own
   device (`deploy/`)
 
-The rules for who may do what are in [BUGS.md](BUGS.md).
-
 Contents:
 
+- [What it does](#what-it-does)
+- [Who can do what](#who-can-do-what)
 - [Setting it up](#setting-it-up) with `./setup.sh`
 - [Letting other people in](#letting-other-people-in)
 - [Running without Tailscale](#running-without-tailscale)
 - [Running it](#running-it): starting and stopping, updates, backups, restoring, health checks, limits
 - [Troubleshooting](#troubleshooting)
 - [Developing](#developing)
+
+## What it does
+
+- **Read anywhere.** PDFs and EPUBs open in the browser, on a phone or a computer. Your place is
+  saved as you read and picked up on your other devices, and two devices never overwrite each
+  other's place.
+- **Keep what you find.** Bookmarks, highlights in four colours and notes, with search inside the
+  book. Notes stay readable, and can be exported, after a book is gone.
+- **Your library.** Upload by dropping files anywhere, sort and tag your books, and see what you
+  were reading last. Stats show your reading time and a year of reading days.
+- **A shared catalog.** Submit a book with its details (or fetch them by ISBN or title), an admin
+  reviews it, and then every member can add it. Books are browsed by a tree of tags.
+- **Easy to run.** Invites, storage limits per member, reports, a history of what happened to the
+  catalog, backup and restore scripts, and light and dark themes that follow your device.
+
+## Who can do what
+
+There are three roles. The **owner** runs the server: their email is in the server's settings, and
+several people can be owners. **Admins** are members the owner has chosen to help. **Members** are
+everyone else.
+
+| | Member | Admin | Owner |
+|---|:-:|:-:|:-:|
+| Read, annotate and upload their own books | ✓ | ✓ | ✓ |
+| Submit books to the catalog, and add catalog books | ✓ | ✓ | ✓ |
+| Review submissions, edit, remove or take down catalog books, manage tags | | ✓ | ✓ |
+| Create invites | | ✓ | ✓ |
+| Suspend or remove members, set their storage, see their book titles | | ✓ | ✓ |
+| Do the same to admins, make someone an admin, delete an account at once, set the default storage | | | ✓ |
+| Invite back someone who was removed | | | ✓ |
+
+- **Personal books are private.** Only their owner can open them or see their notes. Admins can see
+  the titles of members' books, and remove one with a reason the member is shown. The owner
+  promises never to open anyone's personal books; the software can't stop whoever runs the server
+  from looking, and the terms say so.
+- **Nobody acts on an owner, or on themselves.** Owners can't act on each other.
+- **The catalog keeps its own copy.** Submitting makes a separate copy, so editing or deleting your
+  own book doesn't change the catalog's. A removed catalog book can be put back while anyone still
+  has it; a take-down removes it from every library and is final.
+- **Leaving.** Members can delete their own account at any time. Someone removed by an admin has 7
+  days to download their books. Everyone agrees to the terms before using fbooks, and again when
+  they change; they can be read again from **Your account**.
+- **No email.** fbooks sends none. Approvals, refusals and removals show up as notices in the app.
 
 ## How it fits together
 

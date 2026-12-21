@@ -1,4 +1,4 @@
-//! Deleting accounts (#15).
+//! Deleting accounts.
 //!
 //! A **soft delete** locks someone out of everything but downloading their books, and can be
 //! undone until the time is up. Then they are **purged**. A **hard delete** and deleting yourself
@@ -193,20 +193,20 @@ pub async fn keep_owners(db: &mut PgConnection, settings: &Settings) -> Result<(
 pub enum How<'a> {
     /// By the person, at once. They may come back with any invite.
     Themselves(&'a CurrentUser),
-    /// By an owner, at once. Only an owner's invite lets them back (Q25).
+    /// By an owner, at once. Only an owner's invite lets them back.
     Hard { by: &'a CurrentUser, role: &'a str },
     /// The end of a soft delete. Only an owner's invite lets them back.
     Purge,
 }
 
 /// Deletes the account, its personal books, notes and reading history, and withdraws its waiting
-/// submissions (Q19). Accepted catalog books stay. Returns false if a purge found it wasn't due.
+/// submissions. Accepted catalog books stay. Returns false if a purge found it wasn't due.
 pub async fn delete(app: &App, id: Uuid, how: How<'_>) -> Result<bool, ApiError> {
     let mut transaction = app.db.begin().await?;
 
     // Every book the deletion touches is locked before the person, the order used everywhere
     // else: whoever acts on one of them (an admin approving, removing or answering, the member
-    // submitting) holds the book and then needs the person (BUGS.md #18).
+    // submitting) holds the book and then needs the person.
     sqlx::query!(
         "SELECT id FROM books WHERE owner_id = $1 OR submitted_by = $1
          ORDER BY id FOR UPDATE",
@@ -310,7 +310,9 @@ pub async fn delete(app: &App, id: Uuid, how: How<'_>) -> Result<bool, ApiError>
         user.deletion_reason.as_deref(),
     )
     .await?;
-    // Everything of theirs goes with the row.
+    // Their invites stay as a record of who joined through them, but let nobody else in.
+    revoke_invites_of(&mut transaction, id).await?;
+    // Everything else of theirs goes with the row.
     sqlx::query!("DELETE FROM users WHERE id = $1", id)
         .execute(&mut *transaction)
         .await?;

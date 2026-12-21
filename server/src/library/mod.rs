@@ -93,7 +93,7 @@ pub struct NewDetails {
 }
 
 impl NewDetails {
-    /// Tidied and cut to length. A catalog book needs an author as well as a title (#5).
+    /// Tidied and cut to length. A catalog book needs an author as well as a title.
     pub fn checked(self, for_catalog: bool) -> Result<NewDetails, ApiError> {
         let optional = |value: Option<String>, max, lines| {
             value.and_then(|value| extract::clean(&value, max, lines))
@@ -229,7 +229,7 @@ pub async fn must_read(db: &PgPool, user: &CurrentUser, id: Uuid) -> Result<(), 
 }
 
 /// Starting to read a published catalog book puts it in the reader's library, so a later removal
-/// doesn't cut them off (Q17). Not if they have their own copy of the file: they can't be cut off,
+/// doesn't cut them off. Not if they have their own copy of the file: they can't be cut off,
 /// and would see the book twice.
 pub async fn keep_while_reading(db: &PgPool, user: Uuid, book: Uuid) -> Result<(), sqlx::Error> {
     sqlx::query!(

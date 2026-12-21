@@ -77,10 +77,12 @@ pub async fn create_invite(
     }
     let token = new_token();
     let id = sqlx::query_scalar!(
-        "INSERT INTO invites (token_hash, created_by, made_by_owner, locked_email, max_uses, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO invites (token_hash, created_by, created_by_name, made_by_owner, locked_email,
+                              max_uses, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
         hash_token(&token),
         user.id,
+        user.name,
         user.role == Role::Owner,
         locked_email,
         max_uses,
@@ -116,16 +118,22 @@ pub struct Invite {
     created_by: String,
     /// Names of the people who joined with it.
     joined: Vec<String>,
+    /// Whether the person asking may revoke it: owners any, admins their own.
+    can_revoke: bool,
 }
 
 #[utoipa::path(get, path = "/api/admin/invites", tag = "admin", responses((status = OK, body = Vec<Invite>)))]
-pub async fn list_invites(State(app): State<App>) -> Result<Json<Vec<Invite>>, ApiError> {
+pub async fn list_invites(
+    State(app): State<App>,
+    user: CurrentUser,
+) -> Result<Json<Vec<Invite>>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT i.id, i.locked_email, i.max_uses, i.uses, i.expires_at, i.created_at,
-                  i.revoked_at IS NOT NULL AS "revoked!", u.name AS created_by,
+                  i.revoked_at IS NOT NULL AS "revoked!", i.created_by AS maker,
+                  coalesce(u.name, i.created_by_name) AS "created_by!",
                   ARRAY(SELECT j.name FROM invite_redemptions r JOIN users j ON j.id = r.user_id
                         WHERE r.invite_id = i.id ORDER BY r.redeemed_at) AS "joined!"
-           FROM invites i JOIN users u ON u.id = i.created_by
+           FROM invites i LEFT JOIN users u ON u.id = i.created_by
            ORDER BY i.created_at DESC"#,
     )
     .fetch_all(&app.db)
@@ -151,6 +159,7 @@ pub async fn list_invites(State(app): State<App>) -> Result<Json<Vec<Invite>>, A
             created_at: row.created_at,
             created_by: row.created_by,
             joined: row.joined,
+            can_revoke: may_revoke(&user, row.maker),
         })
         .collect();
     Ok(Json(invites))
@@ -161,22 +170,37 @@ pub async fn list_invites(State(app): State<App>) -> Result<Json<Vec<Invite>>, A
     path = "/api/admin/invites/{id}/revoke",
     tag = "admin",
     params(("id" = Uuid, Path)),
-    responses((status = NO_CONTENT), (status = NOT_FOUND, body = ErrorBody)),
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+    ),
 )]
 pub async fn revoke_invite(
     State(app): State<App>,
+    user: CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    let done = sqlx::query!(
+    let maker = sqlx::query_scalar!("SELECT created_by FROM invites WHERE id = $1", id)
+        .fetch_optional(&app.db)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+    if !may_revoke(&user, maker) {
+        return Err(ApiError::forbidden());
+    }
+    sqlx::query!(
         "UPDATE invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1",
         id,
     )
     .execute(&app.db)
     .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::not_found());
-    }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Owners may revoke any invite; admins only their own, since an owner's is the one that lets a
+/// removed person back in.
+fn may_revoke(user: &CurrentUser, maker: Option<Uuid>) -> bool {
+    user.role == Role::Owner || maker == Some(user.id)
 }
 
 // Members ----------------------------------------------------------------------------------------
@@ -423,7 +447,7 @@ pub async fn set_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
-// Deleting accounts (#15) -------------------------------------------------------------------------
+// Deleting accounts -------------------------------------------------------------------------
 
 #[derive(Deserialize, ToSchema)]
 pub struct Removal {
@@ -523,7 +547,7 @@ pub struct NewLimit {
     limit_bytes: Option<i64>,
 }
 
-/// Lowering a limit blocks new uploads and deletes nothing (#13).
+/// Lowering a limit blocks new uploads and deletes nothing.
 #[utoipa::path(
     put,
     path = "/api/admin/members/{id}/upload-limit",

@@ -295,7 +295,7 @@
         "tags": [
           "moderation"
         ],
-        "summary": "Who did what to the catalog, and account deletions (#11).",
+        "summary": "Who did what to the catalog, and account deletions.",
         "operationId": "catalog_history",
         "parameters": [
           {
@@ -399,6 +399,15 @@
         ],
         "responses": {
           "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -803,7 +812,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Lowering a limit blocks new uploads and deletes nothing (#13).",
+        "summary": "Lowering a limit blocks new uploads and deletes nothing.",
         "operationId": "set_upload_limit",
         "parameters": [
           {
@@ -1671,7 +1680,7 @@
         "tags": [
           "books"
         ],
-        "summary": "Personal books are edited by their owner, catalog books by admins (#1).",
+        "summary": "Personal books are edited by their owner, catalog books by admins.",
         "operationId": "edit_book",
         "parameters": [
           {
@@ -1728,7 +1737,7 @@
         "tags": [
           "books"
         ],
-        "summary": "Deletes your own personal book. Notes, progress and reading time stay (Q10, Q11).",
+        "summary": "Deletes your own personal book. Notes, progress and reading time stay.",
         "operationId": "delete_book",
         "parameters": [
           {
@@ -1958,7 +1967,7 @@
           {
             "name": "download",
             "in": "query",
-            "description": "Save the file instead of showing it (#10).",
+            "description": "Save the file instead of showing it.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -2620,7 +2629,7 @@
         "tags": [
           "reading"
         ],
-        "summary": "Your marks on books you can no longer open, grouped by book (Q10).",
+        "summary": "Your marks on books you can no longer open, grouped by book.",
         "operationId": "kept_notes",
         "responses": {
           "200": {
@@ -3762,9 +3771,14 @@
           "created_at",
           "state",
           "created_by",
-          "joined"
+          "joined",
+          "can_revoke"
         ],
         "properties": {
+          "can_revoke": {
+            "type": "boolean",
+            "description": "Whether the person asking may revoke it: owners any, admins their own."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"

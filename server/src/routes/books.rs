@@ -339,7 +339,7 @@ pub async fn details(
     Ok(Json(details_of(&app, &user, id).await?))
 }
 
-/// Personal books are edited by their owner, catalog books by admins (#1).
+/// Personal books are edited by their owner, catalog books by admins.
 #[utoipa::path(
     put,
     operation_id = "edit_book",
@@ -387,7 +387,7 @@ pub async fn edit(
     if done.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
-    // Changes to the catalog are traceable (#11).
+    // Changes to the catalog are traceable.
     if book.is_catalog {
         catalog::edited(&mut transaction, &user, id).await?;
     }
@@ -395,7 +395,7 @@ pub async fn edit(
     Ok(Json(details_of(&app, &user, id).await?))
 }
 
-/// Deletes your own personal book. Notes, progress and reading time stay (Q10, Q11).
+/// Deletes your own personal book. Notes, progress and reading time stay.
 #[utoipa::path(
     delete,
     operation_id = "delete_book",
@@ -433,7 +433,7 @@ pub async fn delete(
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct FileQuery {
-    /// Save the file instead of showing it (#10).
+    /// Save the file instead of showing it.
     download: Option<bool>,
 }
 

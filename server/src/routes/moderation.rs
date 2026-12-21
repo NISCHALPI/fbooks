@@ -454,7 +454,7 @@ pub struct HistoryPage {
     more: bool,
 }
 
-/// Who did what to the catalog, and account deletions (#11).
+/// Who did what to the catalog, and account deletions.
 #[utoipa::path(
     get,
     operation_id = "catalog_history",
@@ -489,7 +489,7 @@ pub async fn history(
     Ok(Json(HistoryPage { entries, more }))
 }
 
-// Members' personal books (Q5) -------------------------------------------------------------------
+// Members' personal books -------------------------------------------------------------------
 
 /// A title, and nothing that would say what is in the book.
 #[derive(Serialize, ToSchema)]

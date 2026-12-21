@@ -55,11 +55,14 @@ export interface EngineHost {
 	key(e: KeyboardEvent): boolean;
 	/** The engine changed the zoom itself (pinch / ctrl+wheel). */
 	zoomChanged(zoom: number): void;
+	/** The table of contents. It may come after the book is showing: a PDF's outline loads late. */
+	contents(items: TocItem[]): void;
 }
 
 export interface ReaderEngine {
 	readonly kind: 'epub' | 'pdf';
-	open(initial: string | null): Promise<TocItem[]>;
+	/** Resolves once the book is showing; the contents come through the host. */
+	open(initial: string | null): Promise<void>;
 	/** Resolves once the book is showing that place. */
 	goToLocator(locator: string): Promise<void>;
 	goTo(tocId: string): void;

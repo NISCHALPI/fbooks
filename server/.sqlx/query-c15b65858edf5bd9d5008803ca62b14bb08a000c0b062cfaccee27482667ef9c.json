@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO invites (token_hash, created_by, made_by_owner, locked_email, max_uses, expires_at)\n         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+  "query": "INSERT INTO invites (token_hash, created_by, created_by_name, made_by_owner, locked_email,\n                              max_uses, expires_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -19,6 +19,7 @@
       "Left": [
         "Bytea",
         "Uuid",
+        "Text",
         "Bool",
         "Text",
         "Int4",
@@ -29,5 +30,5 @@
       false
     ]
   },
-  "hash": "f74264db4118f1192afad527a09f507eb4dcb4936354fd0dc5aaa4edec64c7a1"
+  "hash": "c15b65858edf5bd9d5008803ca62b14bb08a000c0b062cfaccee27482667ef9c"
 }

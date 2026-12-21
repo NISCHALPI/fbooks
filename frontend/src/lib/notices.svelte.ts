@@ -3,7 +3,7 @@ import type { components } from '#lib/api/server-schema.js';
 
 export type Notice = components['schemas']['Notice'];
 
-/** fbooks sends no email: approvals, refusals and removals are told here (Q6). */
+/** fbooks sends no email: approvals, refusals and removals are told here. */
 class Inbox {
 	items = $state.raw<Notice[]>([]);
 	unread = $state(0);

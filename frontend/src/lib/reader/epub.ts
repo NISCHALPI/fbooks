@@ -47,7 +47,7 @@ export class EpubEngine implements ReaderEngine {
 		this.book = (ePub as any)(data);
 	}
 
-	async open(initial: string | null): Promise<TocItem[]> {
+	async open(initial: string | null): Promise<void> {
 		await this.book.ready;
 		this.rendition = this.book.renderTo(this.el, {
 			width: '100%',
@@ -82,7 +82,7 @@ export class EpubEngine implements ReaderEngine {
 		walk(nav.toc, 0);
 
 		void this.prepareLocations();
-		return toc;
+		this.host.contents(toc);
 	}
 
 	/** Page-number-like percentages need a pass over the whole book; cache it per book. */
