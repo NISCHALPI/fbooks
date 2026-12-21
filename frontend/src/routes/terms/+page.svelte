@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-	import { DOWNLOAD_URL, deleteAccount } from '#lib/account.js';
+	import { DOWNLOAD_URL, deleteAccount, signOut } from '#lib/account.js';
 	import { server } from '#lib/api/client.js';
 	import { session } from '#lib/session.svelte.js';
 	import { goto } from '$app/navigation';
@@ -61,11 +61,6 @@
 			error = 'The terms have just changed. Please read them again.';
 		} else error = 'That didn’t work. Try again.';
 		busy = false;
-	}
-
-	async function signOut() {
-		await session.logout();
-		await goto('/login');
 	}
 </script>
 

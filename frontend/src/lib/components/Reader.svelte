@@ -40,12 +40,12 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Book = components['schemas']['Book'];
-	let { book }: { book: Book } = $props();
+	let { book, userId }: { book: Book; userId: string } = $props();
 
 	const prefs = new ReaderPrefs();
 	// The page keys this component by book id, so `book` never changes during its life.
 	// svelte-ignore state_referenced_locally
-	const sync = new ProgressSync(book.id);
+	const sync = new ProgressSync(userId, book.id);
 	// svelte-ignore state_referenced_locally
 	const marks = new Annotations(book.id);
 	const search = new BookSearch();

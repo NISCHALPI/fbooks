@@ -284,6 +284,7 @@ test.describe.serial('reader', () => {
 		const books = await (await page.request.get('/api/books')).json();
 		const id = books.items.find((b: { title: string }) => b.title === 'Long Notes').id;
 		await page.goto('/library'); // leave any open reader, so it can't save over this
+		const me = await (await page.request.get('/api/auth/me')).json();
 		const url = `/api/books/${id}/progress`;
 		const headers = { Origin: ORIGIN };
 		await expect(async () => {
@@ -301,7 +302,7 @@ test.describe.serial('reader', () => {
 				: { locator: local, percent: 6.7, revision: 0 };
 		await page.evaluate(
 			([k, v]) => localStorage.setItem(k, v),
-			[`fbooks.pos.${id}`, JSON.stringify(stored)]
+			[`fbooks.pos.${me.id}.${id}`, JSON.stringify(stored)]
 		);
 	}
 
@@ -619,6 +620,164 @@ test.describe.serial('reader', () => {
 		const box = (await m.page.getByRole('dialog').boundingBox())!;
 		expect(box.width).toBeLessThanOrEqual(390);
 		expect(box.y + box.height).toBeCloseTo(780, -1);
+		await m.ctx.close();
+	});
+
+	/** Safari never calls a listener added inside a sandboxed frame. Makes this browser do the same. */
+	function deafFrames() {
+		const real = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument')!.get!;
+		const view = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')!.get!;
+		const deafen = (frame: HTMLIFrameElement) => {
+			const w = view.call(frame);
+			if (w && frame.hasAttribute('sandbox')) w.EventTarget.prototype.addEventListener = () => {};
+			return w;
+		};
+		Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+			get() {
+				return deafen(this);
+			}
+		});
+		Object.defineProperty(HTMLIFrameElement.prototype, 'contentDocument', {
+			get() {
+				deafen(this);
+				return real.call(this);
+			}
+		});
+	}
+
+	test('EPUB, as in Safari on a phone: taps and swipes turn pages, links work, holding selects', async ({ browser }) => {
+		const m = await signIn(browser, PHONE);
+		watchCsp(m.page, csp);
+		await m.page.addInitScript(deafFrames);
+		await openBook(m.page, 'Topology Notes');
+		await expect(m.page.frameLocator('iframe').locator('h1')).toBeVisible();
+		await expect(m.page.getByTestId('shield')).toBeAttached();
+		await m.page.keyboard.press('t');
+		await m.page.getByRole('button', { name: 'Chapter 1' }).click();
+		await expect(where(m.page)).toHaveText('Chapter 1');
+
+		const start = await locator(m.page);
+		await m.page.touchscreen.tap(360, 400);
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', start);
+		await m.page.touchscreen.tap(30, 400);
+		await expect(where(m.page)).toHaveAttribute('data-locator', start);
+
+		const cdp = await m.ctx.newCDPSession(m.page);
+		const touch = (type: string, x?: number, y = 400) =>
+			cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] } as never);
+		await touch('touchStart', 300);
+		await touch('touchMove', 200);
+		await touch('touchMove', 90);
+		await touch('touchEnd');
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', start);
+		await touch('touchStart', 90);
+		await touch('touchMove', 200);
+		await touch('touchMove', 300);
+		await touch('touchEnd');
+		await expect(where(m.page)).toHaveAttribute('data-locator', start);
+
+		await m.page.touchscreen.tap(195, 400);
+		await expect(m.page.locator('.bar.top')).toHaveClass(/hidden/);
+		await m.page.touchscreen.tap(195, 400);
+		await expect(m.page.locator('.bar.top')).not.toHaveClass(/hidden/);
+
+		// Two quick taps are two page turns, not a double click on a word.
+		const bar = m.page.getByRole('toolbar', { name: 'Highlight selected text' });
+		await m.page.touchscreen.tap(360, 400);
+		await m.page.touchscreen.tap(360, 400);
+		await m.page.waitForTimeout(500);
+		await expect(bar).toBeHidden();
+		await m.page.touchscreen.tap(30, 400);
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', start);
+		await m.page.touchscreen.tap(30, 400);
+		await expect(where(m.page)).toHaveAttribute('data-locator', start);
+
+		// Holding a word selects it, and a tap elsewhere only puts the selection away.
+		const heading = (await m.page.frameLocator('iframe').locator('h1').boundingBox())!;
+		const [x, y] = [heading.x + 15, heading.y + heading.height / 2];
+		await touch('touchStart', x, y);
+		await m.page.waitForTimeout(700);
+		await touch('touchEnd');
+		await expect(bar).toBeVisible();
+		await m.page.touchscreen.tap(360, 500);
+		await expect(bar).toBeHidden();
+		await expect(where(m.page)).toHaveAttribute('data-locator', start);
+
+		// A link does what epub.js set it to do.
+		await m.page.locator('iframe').evaluate((frame: HTMLIFrameElement) => {
+			const h1 = frame.contentDocument!.querySelector('h1')!;
+			h1.innerHTML = `<a href="c3.xhtml">${h1.textContent}</a>`;
+			h1.querySelector('a')!.onclick = () => (document.title = 'followed') as never;
+		});
+		await m.page.touchscreen.tap(x, y);
+		await expect(m.page).toHaveTitle('followed');
+		// Any other link's handler could only be the book's own.
+		await m.page.locator('iframe').evaluate((frame: HTMLIFrameElement) => {
+			const a = frame.contentDocument!.querySelector('h1 a')! as HTMLAnchorElement;
+			a.setAttribute('href', 'https://example.com/');
+			a.onclick = () => (document.title = 'pwned') as never;
+		});
+		await m.page.touchscreen.tap(x, y);
+		await m.page.waitForTimeout(300);
+		await expect(m.page).toHaveTitle('followed');
+		await m.ctx.close();
+	});
+
+	test('EPUB, as in Safari on a computer: dragging selects, copies and highlights; keys still work', async ({ browser }) => {
+		const m = await signIn(browser);
+		watchCsp(m.page, csp);
+		await m.page.addInitScript(deafFrames);
+		await openBook(m.page, 'Topology Notes');
+		await m.page.keyboard.press('t');
+		await m.page.getByRole('button', { name: 'Chapter 4' }).click();
+		const h1 = m.page.frameLocator('iframe').locator('h1', { hasText: 'Chapter 4' });
+		await expect(h1).toBeVisible();
+		const box = (await h1.boundingBox())!;
+		const y = box.y + box.height / 2;
+		await m.page.mouse.move(box.x + 1, y);
+		await m.page.mouse.down();
+		await m.page.mouse.move(box.x + 40, y);
+		await m.page.mouse.move(box.x + box.width - 2, y);
+		await m.page.mouse.up();
+		const bar = m.page.getByRole('toolbar', { name: 'Highlight selected text' });
+		await expect(bar).toBeVisible();
+		const copied = await m.page.evaluate(() => {
+			const e = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), cancelable: true });
+			document.dispatchEvent(e);
+			return e.clipboardData!.getData('text/plain');
+		});
+		expect(copied).toContain('Chapter 4');
+		await bar.getByRole('button', { name: 'Highlight green' }).click();
+		await expect(m.page.locator('.fb-highlight')).not.toHaveCount(0);
+
+		const here = await locator(m.page);
+		await m.page.keyboard.press('ArrowRight');
+		await expect(where(m.page)).not.toHaveAttribute('data-locator', here);
+		await m.page.keyboard.press('m');
+		const mark = m.page.getByTestId('mark').filter({ hasText: 'Highlight' });
+		await mark.getByRole('button', { name: 'Delete' }).click();
+		await expect(mark).toHaveCount(0);
+		await m.ctx.close();
+	});
+
+	test('PDF: pages show in a browser without the newest JavaScript', async ({ browser }) => {
+		const m = await signIn(browser);
+		const older = `for (const type of [Map, WeakMap]) {
+			delete type.prototype.getOrInsert;
+			delete type.prototype.getOrInsertComputed;
+		}
+		delete Math.sumPrecise;`;
+		await m.page.addInitScript(older);
+		let workers = 0;
+		await m.ctx.route(/pdf\.worker.*\.mjs/, async (route) => {
+			workers++;
+			const response = await route.fetch();
+			await route.fulfill({ response, body: `${older}\n${await response.text()}` });
+		});
+		await openBook(m.page, 'Long Notes');
+		await expect(m.page.locator('.pdf-page canvas').first()).toBeVisible();
+		await expect(m.page.locator('.textLayer').first()).toContainText(/Page \d+ of 30/);
+		expect(workers).toBeGreaterThan(0);
 		await m.ctx.close();
 	});
 

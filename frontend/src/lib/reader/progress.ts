@@ -82,9 +82,10 @@ export class ProgressSync {
 	private url: string;
 	private storeKey: string;
 
-	constructor(bookId: string) {
+	/** The place kept on this device is the reader's own: a browser may be shared. */
+	constructor(userId: string, bookId: string) {
 		this.url = `/api/books/${bookId}/progress`;
-		this.storeKey = `fbooks.pos.${bookId}`;
+		this.storeKey = `fbooks.pos.${userId}.${bookId}`;
 	}
 
 	local(): Stored | null {

@@ -459,6 +459,44 @@ async fn owners_cannot_act_on_each_other_and_leaving_the_list_makes_a_member(db:
 }
 
 #[sqlx::test]
+async fn an_owner_who_changes_address_stays_the_owner(db: PgPool) {
+    const NEW: &str = "new@example.com";
+    let sign_in = async |server: &Router, identity: &str, email: &str| {
+        let body = json!({ "identity": identity, "email": email });
+        cookie_from(&test_sign_in(server, body).await)
+    };
+    let before = server(db.clone(), &[]);
+    let first = sign_in(&before, "olga", OWNER_EMAIL).await;
+    accept_terms(&before, &first).await;
+    let id = id_of(&before, &first).await;
+    let ada = join(&before, &first, "ada").await;
+    let ada_id = id_of(&before, &ada).await;
+
+    // An address that isn't on the list changes nothing.
+    let same = sign_in(&before, "olga", NEW).await;
+    assert_eq!(me(&before, &same).await["email"], OWNER_EMAIL);
+    let still_ada = sign_in(&before, "ada", "other@example.com").await;
+    assert_eq!(me(&before, &still_ada).await["email"], "ada@example.com");
+
+    // The server restarts with the new address on the list instead of the old one.
+    let list = [("FBOOKS_OWNER_EMAILS", NEW)];
+    apply_owner_list(&db, &settings(&list)).await.unwrap();
+    let after = server(db.clone(), &list);
+    assert_eq!(me(&after, &first).await["role"], "member");
+    let back = sign_in(&after, "olga", "New@Example.com").await;
+    let olga = me(&after, &back).await;
+    assert_eq!(olga["role"], "owner");
+    assert_eq!(olga["email"], NEW);
+    assert_eq!(id_of(&after, &back).await, id);
+
+    // An address another account has stays with that account.
+    let ada_again = sign_in(&after, "ada", NEW).await;
+    assert_eq!(id_of(&after, &ada_again).await, ada_id);
+    assert_eq!(me(&after, &ada_again).await["role"], "member");
+    assert_eq!(users(&db).await, 2);
+}
+
+#[sqlx::test]
 async fn starting_up_leaves_admins_and_their_invites_alone(db: PgPool) {
     let server = server(db.clone(), &[]);
     let owner = owner(&server).await;

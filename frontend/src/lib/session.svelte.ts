@@ -17,11 +17,6 @@ class Session {
 		this.user = data ?? null; // 401 => signed out
 		this.loaded = true;
 	}
-
-	async logout() {
-		await server.POST('/api/auth/logout');
-		this.user = null;
-	}
 }
 
 export const session = new Session();

@@ -1,5 +1,6 @@
 import ePub, { EpubCFI } from 'epubjs';
 import { excerpt, findMatches } from './match.js';
+import { Shield, framesCallListeners } from './shield.js';
 import {
 	HIGHLIGHT_COLORS,
 	THEMES,
@@ -21,6 +22,7 @@ const FLASH_MS = 4000;
 /**
  * EPUB content is untrusted HTML. epub.js renders it in an iframe; with
  * `allowScriptedContent: false` that iframe is sandboxed, so scripts inside a book never run.
+ * Safari then doesn't call our listeners inside it either; `Shield` stands in for them there.
  */
 export class EpubEngine implements ReaderEngine {
 	readonly kind = 'epub' as const;
@@ -34,6 +36,7 @@ export class EpubEngine implements ReaderEngine {
 	private highlights = new Map<string, HighlightColor>();
 	private wanted: { locator: string; color: HighlightColor }[] = [];
 	private selectedIn: any = null;
+	private shield: Shield | null = null;
 	private flashed: { cfi: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
 	constructor(
@@ -58,7 +61,22 @@ export class EpubEngine implements ReaderEngine {
 		});
 		this.registerThemes();
 		this.applyNow();
-		this.rendition.hooks.content.register((contents: any) => this.wire(contents));
+		if (framesCallListeners()) {
+			this.rendition.hooks.content.register((contents: any) => this.wire(contents));
+		} else {
+			this.shield = new Shield(this.el, {
+				frames: () =>
+					this.rendition
+						.getContents()
+						.map((contents: any) => ({ contents, frame: contents.window.frameElement })),
+				touch: (from, to, ms) => this.touched(from, to, ms),
+				hasSelection: () => !!this.selectedIn,
+				clearSelection: () => {
+					this.clearSelection();
+					this.host.selection(null);
+				}
+			});
+		}
 		this.rendition.on('relocated', (loc: any) => this.relocated(loc));
 		this.rendition.on('selected', (cfi: string, contents: any) => this.selected(cfi, contents));
 		this.drawHighlights();
@@ -260,7 +278,10 @@ export class EpubEngine implements ReaderEngine {
 
 	private relocated(loc: any) {
 		if (this.destroyed || !loc?.start) return;
-		if (loc.start.cfi !== this.current?.start?.cfi) this.host.selection(null);
+		if (loc.start.cfi !== this.current?.start?.cfi) {
+			this.host.selection(null);
+			if (this.shield) this.clearSelection();
+		}
 		this.current = loc;
 		let percent: number;
 		if (loc.atEnd) percent = 100;
@@ -300,27 +321,41 @@ export class EpubEngine implements ReaderEngine {
 		);
 		doc.addEventListener('touchend', (e) => {
 			if (!start || e.changedTouches.length !== 1) return;
-			const dx = e.changedTouches[0].clientX - start.x;
-			const dy = e.changedTouches[0].clientY - start.y;
-			const quick = Date.now() - start.t < TAP_MAX_MS;
 			const s = start;
 			start = null;
 			// Dragging a selection handle sideways is not a page turn.
 			if (contents.window.getSelection()?.toString()) return;
-			if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
-				this.host.tap(dx < 0 ? 'next' : 'prev');
-				return;
-			}
-			if (!quick || Math.hypot(dx, dy) > TAP_MAX_MOVE_PX) return;
-			if ((e.target as Element | null)?.closest?.('a')) return; // let links work
 			// The book's iframe is as wide as all of the chapter's columns and is scrolled sideways
-			// inside the stage, so a position inside it must be mapped to the visible stage.
+			// inside the stage, so a position inside it must be mapped to the window.
 			const frame = contents.window.frameElement as HTMLElement | null;
-			const offset = frame?.getBoundingClientRect().left ?? 0;
-			const stage = this.el.getBoundingClientRect();
-			const x = (offset + s.x - stage.left) / (stage.width || 1);
-			this.host.tap(x < 0.3 ? 'prev' : x > 0.7 ? 'next' : 'center');
+			const { left, top } = frame?.getBoundingClientRect() ?? { left: 0, top: 0 };
+			const to = e.changedTouches[0];
+			this.touched(
+				{ x: left + s.x, y: top + s.y },
+				{ x: left + to.clientX, y: top + to.clientY },
+				Date.now() - s.t,
+				!!(e.target as Element | null)?.closest?.('a') // let links work
+			);
 		});
+	}
+
+	/** A finished touch, in window coordinates: a swipe or a tap on one side turns the page. */
+	private touched(
+		from: { x: number; y: number },
+		to: { x: number; y: number },
+		ms: number,
+		onLink = false
+	) {
+		const dx = to.x - from.x;
+		const dy = to.y - from.y;
+		if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+			this.host.tap(dx < 0 ? 'next' : 'prev');
+			return;
+		}
+		if (onLink || ms >= TAP_MAX_MS || Math.hypot(dx, dy) > TAP_MAX_MOVE_PX) return;
+		const stage = this.el.getBoundingClientRect();
+		const x = (from.x - stage.left) / (stage.width || 1);
+		this.host.tap(x < 0.3 ? 'prev' : x > 0.7 ? 'next' : 'center');
 	}
 
 	private registerThemes() {
@@ -382,6 +417,7 @@ export class EpubEngine implements ReaderEngine {
 	destroy() {
 		this.destroyed = true;
 		if (this.flashed) clearTimeout(this.flashed.timer);
+		this.shield?.destroy();
 		try {
 			this.rendition?.destroy();
 			this.book?.destroy();
