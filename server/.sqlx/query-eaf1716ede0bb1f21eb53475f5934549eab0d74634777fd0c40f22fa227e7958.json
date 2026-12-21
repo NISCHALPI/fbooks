@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE removal_requests\n         SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4\n         WHERE book_id = $1 AND status = 'open' AND ($5::uuid IS NULL OR id = $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eaf1716ede0bb1f21eb53475f5934549eab0d74634777fd0c40f22fa227e7958"
+}

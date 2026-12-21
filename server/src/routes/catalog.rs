@@ -501,10 +501,8 @@ pub async fn report(
         .check(&app.settings, Limit::Reports, &user.id.to_string())?;
     // One open report per person and book is enough.
     sqlx::query!(
-        "INSERT INTO reports (book_id, reporter_id, reason)
-         SELECT $1, $2, $3 WHERE NOT EXISTS (
-             SELECT 1 FROM reports WHERE book_id = $1 AND reporter_id = $2 AND status = 'open'
-         )",
+        "INSERT INTO reports (book_id, reporter_id, reason) VALUES ($1, $2, $3)
+         ON CONFLICT (book_id, reporter_id) WHERE status = 'open' DO NOTHING",
         id,
         user.id,
         why,

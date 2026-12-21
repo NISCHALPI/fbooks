@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM books WHERE submitted_by = $1 AND catalog_status = 'pending'\n         ORDER BY id FOR UPDATE",
+  "query": "SELECT id FROM books WHERE owner_id = $1 OR submitted_by = $1\n         ORDER BY id FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "a356b85fa215624b661db6be1a871fda7fbabd52590b1f1d4047896d380de011"
+  "hash": "02144ed6b7b6e635ad7f789f329eddcf2c84127e7bb79610dcf15cdf670dc267"
 }
