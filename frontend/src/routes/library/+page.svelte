@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import ScrollRow from '#lib/ui/ScrollRow.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { tip } from '#lib/ui/tooltip.js';
 	import { fullDate, timeAgo } from '#lib/time.js';
@@ -270,10 +271,10 @@
 {#if !filtered && shelf.length}
 	<section class="mb-10" aria-labelledby="shelf-h">
 		<h2 id="shelf-h" class="mb-3 text-lg">Continue reading</h2>
-		<ul class="shelf">
+		<ScrollRow>
 			{#each shelf as b (b.id)}
 				<li>
-					<a href="/read/{b.id}" class="group block no-underline" data-sveltekit-preload-code="hover">
+					<a href="/read/{b.id}" class="group block no-underline [overflow-wrap:anywhere]" data-sveltekit-preload-code="hover">
 						<div class="transition-transform duration-200 group-hover:-translate-y-1">
 							<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} eager />
 						</div>
@@ -282,7 +283,7 @@
 					</a>
 				</li>
 			{/each}
-		</ul>
+		</ScrollRow>
 	</section>
 {/if}
 
@@ -551,22 +552,6 @@
 			display: none;
 		}
 	}
-	.shelf {
-		list-style: none;
-		margin: 0 -1rem;
-		padding: 0.5rem 1rem 1rem;
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: clamp(118px, 30vw, 150px);
-		gap: 1.25rem;
-		overflow-x: auto;
-		scroll-snap-type: x proximity;
-		scroll-padding-inline: 1rem;
-		scrollbar-width: none;
-	}
-	.shelf li {
-		scroll-snap-align: start;
-	}
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -644,6 +629,7 @@
 	}
 	.book {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -658,6 +644,7 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 	.meta {
 		margin-top: 0.15rem;

@@ -531,7 +531,7 @@ test.describe.serial('reader', () => {
 
 		await page.getByRole('link', { name: 'Stats' }).click();
 		await expect(page.getByRole('heading', { name: 'Continue reading' })).toBeVisible();
-		await expect(page.locator('.shelf').getByRole('link', { name: /Long Notes/ })).toBeVisible();
+		await expect(page.getByRole('region', { name: 'Continue reading' }).getByRole('link', { name: /Long Notes/ })).toBeVisible();
 		await expect(page.getByTestId('finished')).toHaveText(/^\d+$/);
 		await page.locator('.chart .col').last().hover();
 		await expect(page.getByTestId('readout')).toContainText(':');

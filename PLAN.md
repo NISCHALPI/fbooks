@@ -201,12 +201,19 @@ Notes from building it:
 
 ## Visual fixes (any time)
 
-- [ ] Catalog sidebar overflow and long titles (#2, #3, #7).
-- [ ] Scrolling rows with arrows (#6).
-- [ ] Tag tree with connecting lines (#4).
-- [ ] Reading stats table and chart (#9).
+- [x] Catalog sidebar overflow and long titles (#2, #3, #7).
+- [x] Scrolling rows with arrows (#6).
+- [x] Tag tree with connecting lines (#4).
+- [x] Reading stats table and chart (#9).
 
-Each is checked in a browser with long titles and a narrow window.
+Each was checked in a browser with long titles, at 1200 px and at 360 px wide.
+
+Choices made (change any of them):
+
+- The rows' arrows are for a mouse; on a touch screen you swipe, and the faded edge shows there is more.
+- Every branch of a tag tree starts open.
+- The 30-day chart's scale never goes below 10 minutes, and its table lists only days with reading.
+- The year's squares now size themselves so the Mon, Wed and Fri labels are no longer cut off on a computer.
 
 ## Filled in by me (change any of them)
 
