@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.submitted_at AS \"submitted_at!\", u.name AS \"submitted_by?\",\n                  ARRAY(SELECT tag_id FROM book_tags t WHERE t.book_id = b.id) AS \"tag_ids!\",\n                  s.name AS \"suggested_name?\", s.parent_id AS \"suggested_parent?\"\n           FROM books b\n           LEFT JOIN users u ON u.id = b.submitted_by\n           LEFT JOIN tag_suggestions s ON s.book_id = b.id\n           WHERE b.catalog_status = 'pending'\n           ORDER BY b.submitted_at, b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "submitted_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "submitted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "submitted_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tag_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "suggested_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tag_suggestions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "suggested_parent?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tag_suggestions",
+            "name": "parent_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "2ac10f61544bf49d594ae331697f22252ad939b3314878dd1ca823deecd0cdeb"
+}

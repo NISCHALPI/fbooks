@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, happened_at, event, actor_name, subject_name, book_title, reason\n         FROM history\n         WHERE ($1::bigint IS NULL OR id < $1)\n           AND ($2 OR event <> 'personal_book_removed' OR subject_id = $3\n                OR details ->> 'subject_role' = 'member')\n         ORDER BY id DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "happened_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "happened_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "event",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "event"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "actor_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "actor_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subject_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "subject_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "book_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "book_title"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "history",
+            "name": "reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "7924e3c4e337e530955de3cfb3acc7248725d4567b72dcd117d14b0bb3f1f717"
+}

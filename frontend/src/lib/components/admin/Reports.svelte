@@ -2,52 +2,96 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
+	import { problem } from '#lib/catalog.js';
+	import { fullDate } from '#lib/time.js';
 	import { onMount } from 'svelte';
 
-	type Report = components['schemas']['ReportOut'];
+	type Complaint = components['schemas']['Complaint'];
 
-	let reports = $state.raw<Report[]>([]);
+	let reports = $state.raw<Complaint[]>([]);
+	let requests = $state.raw<Complaint[]>([]);
 	let error = $state('');
 	let loaded = $state(false);
 
 	async function load() {
-		const res = await api.GET('/api/admin/reports').catch(() => null);
-		if (res?.data) {
-			reports = res.data;
+		const [a, b] = await Promise.all([
+			server.GET('/api/admin/reports').catch(() => null),
+			server.GET('/api/admin/removal-requests').catch(() => null)
+		]);
+		if (a?.data && b?.data) {
+			reports = a.data;
+			requests = b.data;
 			loaded = true;
 		} else error = 'Couldn’t load reports.';
 	}
 	onMount(() => void load());
 
-	async function act(call: () => Promise<{ response: Response }>) {
+	async function act(call: () => Promise<{ response: Response; error?: unknown }>) {
 		error = '';
 		const res = await call().catch(() => null);
-		if (!res?.response.ok) error = 'That didn’t work. Try again.';
+		if (!res?.response.ok) error = problem(res?.error);
 		await load();
 	}
 
-	function dismiss(r: Report) {
-		const params = { path: { report_id: r.id } };
-		return act(() => api.POST('/api/admin/reports/{report_id}/dismiss', { params }));
-	}
+	const dismiss = (r: Complaint) =>
+		act(() => server.POST('/api/admin/reports/{id}/dismiss', { params: { path: { id: r.id } } }));
 
-	async function takeDown(r: Report) {
+	async function takeDown(r: Complaint) {
 		const reason = await dialogs.prompt({
 			title: `Take down “${r.title}”?`,
-			body: 'It leaves the catalog and every member’s library, and can’t be submitted again.',
-			label: 'Reason (the owner will see this)',
+			body: 'It leaves the catalog and every member’s library for good, and the file can’t be submitted again.',
+			label: 'Reason (members who had it will see this)',
 			confirm: 'Take down',
 			danger: true
 		});
 		if (!reason) return;
-		const params = { path: { book_id: r.book_id } };
-		return act(() => api.POST('/api/admin/books/{book_id}/takedown', { params, body: { reason } }));
+		const params = { path: { id: r.book_id } };
+		await act(() => server.POST('/api/admin/books/{id}/takedown', { params, body: { reason } }));
+	}
+
+	async function answer(r: Complaint, approve: boolean) {
+		const note = await dialogs.prompt({
+			title: `${approve ? 'Remove' : 'Keep'} “${r.title}”?`,
+			body: approve
+				? 'It leaves the catalog. Members who have it keep it.'
+				: 'It stays in the catalog.',
+			label: 'Note for them (optional)',
+			confirm: approve ? 'Remove it' : 'Refuse',
+			optional: true
+		});
+		if (note === null) return;
+		const params = { path: { id: r.id } };
+		await act(() =>
+			approve
+				? server.POST('/api/admin/removal-requests/{id}/approve', { params, body: { note } })
+				: server.POST('/api/admin/removal-requests/{id}/refuse', { params, body: { note } })
+		);
 	}
 </script>
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
+
+{#if requests.length}
+	<h2>Removal requests</h2>
+	<ul>
+		{#each requests as r (r.id)}
+			<li class="card" data-testid="removal-request">
+				<div>
+					<a href="/book/{r.book_id}"><strong>{r.title}</strong></a>
+					<div class="muted small">Asked by {r.by ?? 'a former member'} · {fullDate(r.created_at)}</div>
+				</div>
+				<p>{r.reason}</p>
+				<div class="actions">
+					<button class="btn" onclick={() => answer(r, true)}>Remove it</button>
+					<button class="btn secondary" onclick={() => answer(r, false)}>Refuse</button>
+				</div>
+			</li>
+		{/each}
+	</ul>
+	<h2>Reports</h2>
+{/if}
 
 {#if loaded && !reports.length}
 	<EmptyState icon={ShieldCheck} title="All clear" compact>No open reports.</EmptyState>
@@ -56,35 +100,35 @@
 	{#each reports as r (r.id)}
 		<li class="card" data-testid="report">
 			<div>
-				{#if r.visibility === 'public'}
-					<a href="/book/{r.book_id}"><strong>{r.title}</strong></a>
-				{:else}
-					<strong>{r.title}</strong> <span class="muted small">(no longer in the catalog)</span>
-				{/if}
+				<a href="/book/{r.book_id}"><strong>{r.title}</strong></a>
 				<div class="muted small">
-					Reported by {r.reporter_name ?? 'a former member'} · {new Date(r.created_at).toLocaleDateString()}
+					Reported by {r.by ?? 'a former member'} · {fullDate(r.created_at)}
 				</div>
 			</div>
 			<p>{r.reason}</p>
 			<div class="actions">
 				<button class="btn secondary" onclick={() => dismiss(r)}>Dismiss</button>
-				<button class="btn secondary danger" onclick={() => takeDown(r)}>Take down</button>
+				<button class="btn secondary danger-text" onclick={() => takeDown(r)}>Take down</button>
 			</div>
 		</li>
 	{/each}
 </ul>
 
 <style>
+	h2 {
+		font-size: 1.1rem;
+	}
 	ul {
 		list-style: none;
 		padding: 0;
-		margin: 0;
+		margin: 0 0 1.5rem;
 		display: grid;
 		gap: 0.75rem;
 	}
 	li {
 		display: grid;
 		gap: 0.6rem;
+		padding: 1rem;
 		overflow-wrap: anywhere;
 	}
 	li p {
@@ -99,7 +143,7 @@
 		gap: 0.5rem;
 		flex-wrap: wrap;
 	}
-	.danger {
+	.danger-text {
 		color: var(--danger);
 	}
 </style>

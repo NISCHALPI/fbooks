@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO notices (user_id, kind, book_id, book_title, reason)\n         SELECT id, $2, $3, $4, $5 FROM users WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d773ac4f00f6814685c13832744bfd3f8f4f1879bc8e89f6e2ed0d34add5ae49"
+}

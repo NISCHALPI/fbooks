@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { onMount } from 'svelte';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import ReadingHeatmap from '#lib/components/ReadingHeatmap.svelte';
+	import ScrollRow from '#lib/ui/ScrollRow.svelte';
 
-	type Stats = components['schemas']['StatsOut'];
+	type Stats = components['schemas']['Stats'];
 
 	let stats = $state.raw<Stats | null>(null);
 	let failed = $state(false);
@@ -14,9 +15,9 @@
 	async function load() {
 		failed = false;
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		let res = await api.GET('/api/stats', { params: { query: { tz } } }).catch(() => null);
+		let res = await server.GET('/api/stats', { params: { query: { tz } } }).catch(() => null);
 		// A zone name the database doesn't know yet: UTC days are better than no page.
-		if (res?.response.status === 422) res = await api.GET('/api/stats').catch(() => null);
+		if (res?.response.status === 422) res = await server.GET('/api/stats', {}).catch(() => null);
 		if (res?.data) stats = res.data;
 		else failed = true;
 	}
@@ -33,7 +34,13 @@
 	const date = (iso: string) =>
 		new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-	const max = $derived(Math.max(60, ...(stats?.days.map((d) => d.seconds) ?? [])));
+	// The top of the chart: a round number of minutes, never so small that a short visit fills it.
+	const SCALES = [10, 20, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
+	const top = $derived.by(() => {
+		const most = Math.max(0, ...(stats?.days.map((d) => d.seconds) ?? []));
+		return (SCALES.find((minutes) => minutes * 60 >= most) ?? 1440) * 60;
+	});
+	const readDays = $derived([...(stats?.days ?? [])].reverse().filter((d) => d.seconds > 0));
 </script>
 
 <svelte:head><title>Reading stats · fbooks</title></svelte:head>
@@ -54,7 +61,7 @@
 		{#if stats.continue_reading.length === 0}
 			<p class="muted">Books you're partway through will appear here. <a href="/library">Go to your library</a></p>
 		{:else}
-			<ul class="shelf">
+			<ScrollRow>
 				{#each stats.continue_reading as b (b.id)}
 					<li>
 						<a class="book" href="/read/{b.id}">
@@ -67,7 +74,7 @@
 						</a>
 					</li>
 				{/each}
-			</ul>
+			</ScrollRow>
 		{/if}
 	</section>
 
@@ -95,27 +102,39 @@
 			</span>
 		</div>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="chart" aria-hidden="true" onpointerleave={() => (hovered = null)}>
-			{#each stats.days as d, i (d.day)}
-				<div class="col" class:on={hovered === i} class:last={i === stats.days.length - 1} onpointerenter={() => (hovered = i)}>
-					{#if d.seconds > 0}<span class="mark" style:height="{Math.max(2, (d.seconds / max) * 100)}%"></span>{/if}
-				</div>
-			{/each}
-		</div>
-		<div class="axis muted small" aria-hidden="true">
-			<span>{date(stats.days[0].day)}</span>
-			<span>Today</span>
+		<div class="plot">
+			<div class="scale muted" aria-hidden="true" data-testid="scale">
+				<span>{duration(top)}</span>
+				<span>{duration(top / 2)}</span>
+				<span>0</span>
+			</div>
+			<div class="chart" aria-hidden="true" onpointerleave={() => (hovered = null)}>
+				{#each stats.days as d, i (d.day)}
+					<div class="col" class:on={hovered === i} class:last={i === stats.days.length - 1} onpointerenter={() => (hovered = i)}>
+						{#if d.seconds > 0}<span class="mark" style:height="{Math.max(2, (d.seconds / top) * 100)}%"></span>{/if}
+					</div>
+				{/each}
+			</div>
+			<div class="axis muted small" aria-hidden="true">
+				<span>{date(stats.days[0].day)}</span>
+				<span>Today</span>
+			</div>
 		</div>
 		<details>
 			<summary>Show as a table</summary>
-			<table>
-				<thead><tr><th scope="col">Day</th><th scope="col">Time read</th></tr></thead>
-				<tbody>
-					{#each [...stats.days].reverse() as d (d.day)}
-						<tr><td>{date(d.day)}</td><td>{duration(d.seconds)}</td></tr>
-					{/each}
-				</tbody>
-			</table>
+			{#if readDays.length}
+				<table>
+					<thead><tr><th scope="col">Day</th><th scope="col">Time read</th></tr></thead>
+					<tbody>
+						{#each readDays as d (d.day)}
+							<tr><td>{date(d.day)}</td><td>{duration(d.seconds)}</td></tr>
+						{/each}
+					</tbody>
+				</table>
+				<p class="muted small">Days without reading are left out.</p>
+			{:else}
+				<p class="muted">No reading in the last 30 days.</p>
+			{/if}
 		</details>
 	</section>
 {/if}
@@ -129,18 +148,6 @@
 	}
 	.small {
 		font-size: 0.8rem;
-	}
-	.shelf {
-		list-style: none;
-		margin: 0 -1rem;
-		padding: 0.5rem 1rem 0.75rem;
-		display: flex;
-		gap: 1.25rem;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-	.shelf li {
-		flex: 0 0 130px;
 	}
 	.book {
 		display: grid;
@@ -160,6 +167,7 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 	.track {
 		height: 4px;
@@ -206,11 +214,34 @@
 		font-size: 0.9rem;
 		font-variant-numeric: tabular-nums;
 	}
+	.plot {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 0.6rem;
+		margin-top: 1.25rem;
+	}
+	/* Each label sits level with its line: the top, the middle and the bottom of the chart. */
+	.scale {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		align-items: flex-end;
+		/* Half a line past each end, so the middle of each label is on its line. */
+		height: calc(160px + 1.2em);
+		margin-block: -0.6em;
+		font-size: 0.75rem;
+		line-height: 1.2;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+	.axis {
+		grid-column: 2;
+	}
 	.chart {
 		display: flex;
 		gap: 3px;
 		height: 160px;
-		margin-top: 1rem;
+		border-top: 1px solid var(--border);
 		border-bottom: 1px solid var(--border-strong);
 		/* Faint guide lines at a quarter, half and three quarters. */
 		background-image: linear-gradient(to top, var(--border) 1px, transparent 1px);
@@ -251,6 +282,8 @@
 		font-size: 0.9rem;
 	}
 	table {
+		width: 100%;
+		max-width: 26rem;
 		border-collapse: collapse;
 		margin-top: 0.5rem;
 		font-variant-numeric: tabular-nums;
@@ -258,8 +291,17 @@
 	th,
 	td {
 		text-align: left;
-		padding: 0.25rem 1.5rem 0.25rem 0;
+		padding: 0.4rem 0;
 		border-bottom: 1px solid var(--border);
+	}
+	th {
+		font-size: 0.8rem;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	th:last-child,
+	td:last-child {
+		text-align: right;
 	}
 	.link {
 		background: none;

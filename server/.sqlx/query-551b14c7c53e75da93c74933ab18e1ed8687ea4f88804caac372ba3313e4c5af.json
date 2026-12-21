@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE books SET edition_group = $1 WHERE id = ANY($2) OR edition_group = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "551b14c7c53e75da93c74933ab18e1ed8687ea4f88804caac372ba3313e4c5af"
+}

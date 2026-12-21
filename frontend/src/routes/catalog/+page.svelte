@@ -6,9 +6,11 @@
 	import Compass from '@lucide/svelte/icons/compass';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
+	import { addToLibrary } from '#lib/catalog.js';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import ScrollRow from '#lib/ui/ScrollRow.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { toasts } from '#lib/ui/overlays.svelte.js';
 	import CatalogCard from '#lib/components/CatalogCard.svelte';
@@ -62,7 +64,7 @@
 	const browsing = $derived(!q && !selected.length && !format && sort === 'newest');
 	const showShelves = $derived(browsing && total >= SHELVES_FROM && shelves.length > 0);
 
-	const owned = (i: Item) => i.in_library || !!added[i.book.id];
+	const owned = (i: Item) => i.book.in_library || !!added[i.book.id];
 
 	let request = 0;
 	let treeOpen = $state(false);
@@ -76,7 +78,7 @@
 		const mine = ++request;
 		loading = true;
 		failed = false;
-		const res = await api
+		const res = await server
 			.GET('/api/catalog', {
 				params: {
 					query: {
@@ -121,7 +123,7 @@
 				failed = true;
 				loading = false;
 			});
-		api
+		server
 			.GET('/api/catalog/shelves')
 			.then((r) => (shelves = r.data ?? []))
 			.catch(() => {}); // shelves are extra; the grid still works without them
@@ -157,16 +159,15 @@
 		const id = item.book.id;
 		if (adding[id] || owned(item)) return;
 		adding[id] = true;
-		const res = await api
-			.POST('/api/books/{book_id}/library', { params: { path: { book_id: id } } })
-			.catch(() => null);
+		const done = await addToLibrary(id);
 		adding[id] = false;
-		if (res && !res.error) {
+		if (done) {
 			added[id] = true;
 			toasts.show(`Added “${item.book.title}” to your library.`, {
 				action: { label: 'Read now', run: () => void goto(`/read/${id}`) }
 			});
-		} else toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
+		} else if (done === false)
+			toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
 	}
 </script>
 
@@ -245,13 +246,13 @@
 								See all {shelf.total}<ChevronRight size={16} />
 							</a>
 						</div>
-						<ul class="shelf">
+						<ScrollRow>
 							{#each shelf.items as i (i.book.id)}
 								<li>
 									<CatalogCard item={i} owned={owned(i)} adding={!!adding[i.book.id]} testid="shelf-book" onopen={(it) => (previewing = it)} onadd={add} />
 								</li>
 							{/each}
-						</ul>
+						</ScrollRow>
 					</section>
 				{/each}
 				<h2 class="all-head">All books</h2>
@@ -303,6 +304,8 @@
 	}
 	aside {
 		display: grid;
+		/* A long tag name wraps inside the column and never widens it. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.75rem;
 		min-width: 0;
 	}
@@ -392,25 +395,6 @@
 	}
 	.see-all:hover {
 		text-decoration: underline;
-	}
-	.shelf {
-		list-style: none;
-		margin: 0 -1rem;
-		padding: 0.5rem 1rem 0.75rem;
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: clamp(118px, 30vw, 140px);
-		gap: 1.25rem;
-		overflow-x: auto;
-		scroll-snap-type: x proximity;
-		scroll-padding-inline: 1rem;
-		scrollbar-width: none;
-	}
-	.shelf::-webkit-scrollbar {
-		display: none;
-	}
-	.shelf li {
-		scroll-snap-align: start;
 	}
 	.all-head {
 		margin: 0.5rem 0 1rem;

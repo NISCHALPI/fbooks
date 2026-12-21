@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT coalesce(u.upload_limit_bytes, s.default_upload_limit_bytes) AS \"limit!\"\n           FROM users u, app_settings s WHERE u.id = $1 FOR UPDATE OF u",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "limit!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "592aa0c3e8832ecbc7e3abbf9b688b11ff6a241b357c576853f29bbc56b6bf6f"
+}

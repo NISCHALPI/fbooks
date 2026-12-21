@@ -1,11 +1,11 @@
-import { api } from '#lib/api/client.js';
-import type { components } from '#lib/api/schema.js';
+import { server } from '#lib/api/client.js';
+import type { components } from '#lib/api/server-schema.js';
 
-export type Tag = components['schemas']['TagOut'];
+export type Tag = components['schemas']['Tag'];
 export type Scope = 'catalog' | 'personal';
 
 export async function loadTags(scope: Scope): Promise<Tag[]> {
-	const { data } = await api.GET('/api/tags', { params: { query: { scope } } });
+	const { data } = await server.GET('/api/tags', { params: { query: { scope } } });
 	if (!data) throw new Error('Could not load tags');
 	return data;
 }

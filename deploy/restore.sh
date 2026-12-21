@@ -9,7 +9,6 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export COMPOSE_FILE="${COMPOSE_FILE:-$here/docker-compose.yml}"
 
 yes=""
 if [ "${1:-}" = "--yes" ]; then
@@ -22,6 +21,8 @@ fi
 }
 dump="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 files="$(cd "$(dirname "$dump")/../files" && pwd)"
+# From here on: deploy/, so that COMPOSE_FILE in .env picks the same files as your own commands.
+cd "$here"
 
 if [ -z "$yes" ]; then
 	read -r -p "Replace the live database with $(basename "$dump")? Type 'restore' to continue: " answer
@@ -36,8 +37,11 @@ sql -c 'CREATE DATABASE fbooks_incoming'
 docker compose exec -T db pg_restore -U fbooks -d fbooks_incoming --exit-on-error <"$dump"
 
 docker compose stop caddy api
-docker compose run --rm --no-deps -T -v "$files:/backup:ro" --entrypoint sh api -c '
-	mkdir -p /data/files && rsync -rt --ignore-existing /backup/ /data/files/
+docker compose run --rm --no-deps -T --user 0:0 -v "$files:/backup:ro" api sh -euc '
+	for kind in books covers; do
+		[ -d "/backup/$kind" ] || continue
+		rsync -rtog --ignore-existing --chown=fbooks:fbooks "/backup/$kind" /data/
+	done
 ' </dev/null
 
 old="fbooks_before_$(date -u +%Y%m%d_%H%M%S)"
@@ -48,4 +52,4 @@ sql --single-transaction \
 docker compose up -d
 echo "Restored. The previous database is still there as $old."
 echo "Once you are happy, remove it with:"
-echo "  docker compose -f $here/docker-compose.yml exec db dropdb -U fbooks $old"
+echo "  cd $here && docker compose exec db dropdb -U fbooks $old"

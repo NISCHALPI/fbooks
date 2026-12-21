@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT user_id AS \"user!\" FROM library_items WHERE book_id = ANY($1)\n           UNION\n           SELECT submitted_by FROM books WHERE id = ANY($1) AND submitted_by IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4a4a7c37e12a2b5cb1dc275ec6e7f81bfcb67bdd56116dbd1549ec2b3844430b"
+}

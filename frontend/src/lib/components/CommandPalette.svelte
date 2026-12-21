@@ -5,8 +5,8 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { session } from '#lib/session.svelte.js';
 	import { theme } from '#lib/theme.svelte.js';
 	import type { Component } from 'svelte';
@@ -24,7 +24,7 @@
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
 
-	type BookOut = components['schemas']['BookOut'];
+	type BookOut = components['schemas']['Book'];
 	type Entry = {
 		id: string;
 		group: string;
@@ -52,7 +52,7 @@
 		{ id: 'p-upload', group: 'Go to', label: 'Upload books', icon: Upload, run: to('/upload') },
 		{ id: 'p-stats', group: 'Go to', label: 'Reading stats', icon: ChartColumn, run: to('/stats') },
 		{ id: 'p-tags', group: 'Go to', label: 'Manage my tags', icon: Tags, run: to('/library/tags') },
-		...(session.user?.role === 'admin'
+		...(session.isAdmin
 			? [{ id: 'p-admin', group: 'Go to', label: 'Admin', icon: ShieldCheck, run: to('/admin') }]
 			: []),
 		{
@@ -98,7 +98,7 @@
 				run: to(`/read/${b.id}`)
 			})),
 			...shared
-				.filter((i) => !i.in_library)
+				.filter((i) => !i.book.in_library)
 				.map((i) => ({
 					id: `c-${i.book.id}`,
 					group: 'Catalog',
@@ -129,7 +129,7 @@
 			active = 0;
 			dialog.showModal();
 			input?.focus();
-			void api
+			void server
 				.GET('/api/books', { params: { query: { reading: true, sort: 'recent', limit: 3 } } })
 				.then((r) => (reading = r.data?.items ?? []))
 				.catch(() => {});
@@ -150,8 +150,8 @@
 		searching = true;
 		timer = setTimeout(async () => {
 			const [a, b] = await Promise.all([
-				api.GET('/api/books', { params: { query: { q, limit: 6 } } }).catch(() => null),
-				api.GET('/api/catalog', { params: { query: { q, limit: 6 } } }).catch(() => null)
+				server.GET('/api/books', { params: { query: { q, limit: 6 } } }).catch(() => null),
+				server.GET('/api/catalog', { params: { query: { q, limit: 6 } } }).catch(() => null)
 			]);
 			if (mineReq !== request) return; // typing moved on
 			mine = a?.data?.items ?? [];

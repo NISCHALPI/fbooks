@@ -5,8 +5,11 @@
 	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.js';
+	import { inbox } from '#lib/notices.svelte.js';
+	import Bell from '@lucide/svelte/icons/bell';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import { theme } from '#lib/theme.svelte.js';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import LibraryBig from '@lucide/svelte/icons/library-big';
 	import Compass from '@lucide/svelte/icons/compass';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -31,6 +34,11 @@
 
 	const path = $derived(page.url.pathname);
 	const isPublic = $derived(path.startsWith('/login') || path.startsWith('/invite/'));
+	const agreeing = $derived(path === '/terms');
+	// Removed: all they can do is download their books.
+	const leaving = $derived(!!session.user?.leaving);
+	// Signed in, but nothing works until the terms are agreed to.
+	const mustAgree = $derived(!!session.user && !session.user.terms_accepted && !leaving);
 	// The reader covers the whole screen and brings its own toolbars.
 	const bare = $derived(path.startsWith('/read/'));
 
@@ -39,7 +47,7 @@
 		{ href: '/catalog', label: 'Catalog', icon: Compass },
 		{ href: '/upload', label: 'Upload', icon: Upload },
 		{ href: '/stats', label: 'Stats', icon: ChartColumn },
-		...(session.user?.role === 'admin'
+		...(session.isAdmin
 			? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }]
 			: [])
 	]);
@@ -53,11 +61,21 @@
 	);
 
 	onMount(() => session.load());
+	// News may have arrived since; looked for on moving between pages, but not while reading.
+	$effect(() => {
+		if (path.startsWith('/read/')) return;
+		if (session.user?.terms_accepted && !leaving) untrack(() => void inbox.load());
+	});
 
 	$effect(() => {
 		if (!session.loaded) return;
 		if (!session.user && !isPublic) goto('/login', { replace: true });
-		else if (session.user && isPublic) goto('/library', { replace: true });
+		else if (leaving) {
+			if (path !== '/leaving') goto('/leaving', { replace: true });
+		} else if (mustAgree) {
+			if (!agreeing) goto('/terms', { replace: true });
+		} else if (session.user && (isPublic || agreeing || path === '/leaving'))
+			goto('/library', { replace: true });
 	});
 
 	// A quick cross-fade between pages where the browser supports it.
@@ -79,6 +97,13 @@
 
 	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 	const profileItems = $derived<MenuItem[]>([
+		{
+			label: inbox.unread ? `Notices (${inbox.unread})` : 'Notices',
+			icon: Bell,
+			onselect: () => void goto('/notices')
+		},
+		{ label: 'Your account', icon: UserRound, onselect: () => void goto('/account') },
+		{ separator: true },
 		{ heading: 'Theme' },
 		{ label: 'System', icon: Monitor, checked: theme.value === 'system', onselect: () => theme.set('system') },
 		{ label: 'Light', icon: Sun, checked: theme.value === 'light', onselect: () => theme.set('light') },
@@ -109,14 +134,14 @@
 	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
 {/snippet}
 
-{#if bare && session.user}
+{#if bare && session.user && !mustAgree && !leaving}
 	<main id="main">{@render children()}</main>
-{:else if !session.loaded || (!session.user && !isPublic)}
+{:else if !session.loaded || (!session.user && !isPublic) || (mustAgree && !agreeing) || (leaving && path !== '/leaving')}
 	<div class="grid min-h-dvh place-items-center" aria-live="polite">
 		<span class="text-2xl opacity-60"><Logo /></span>
 	</div>
-{:else if !session.user}
-	<!-- Sign-in and invite pages: no navigation. -->
+{:else if !session.user || mustAgree || leaving}
+	<!-- Sign-in, invite, terms and leaving pages: no navigation. -->
 	<div class="relative min-h-dvh">
 		<div class="absolute top-3 right-3">{@render themeButton('icon-btn')}</div>
 		<main id="main" class="mx-auto grid min-h-dvh w-[min(26rem,100%-2rem)] content-center py-12">
@@ -144,7 +169,7 @@
 				<Menu items={profileItems} label="Account" placement="above" header={profileHeader}>
 					{#snippet trigger(props)}
 						<button class="profile-btn" {...props} aria-label="Account menu for {session.user?.name}">
-							<span class="avatar" aria-hidden="true">{initial}</span>
+							<span class="avatar" class:news={inbox.unread} aria-hidden="true">{initial}</span>
 							<span class="min-w-0 flex-1 truncate text-left text-sm font-medium">{session.user?.name}</span>
 							<ChevronsUpDown size={15} class="text-muted" />
 						</button>
@@ -160,7 +185,7 @@
 				<Menu items={profileItems} label="Account" align="end" header={profileHeader}>
 					{#snippet trigger(props)}
 						<button class="icon-btn" {...props} aria-label="Account menu for {session.user?.name}">
-							<span class="avatar small" aria-hidden="true">{initial}</span>
+							<span class="avatar small" class:news={inbox.unread} aria-hidden="true">{initial}</span>
 						</button>
 					{/snippet}
 				</Menu>
@@ -323,6 +348,20 @@
 	.profile-btn:hover,
 	.profile-btn[aria-expanded='true'] {
 		background: var(--sunken);
+	}
+	.avatar.news {
+		position: relative;
+	}
+	.avatar.news::after {
+		content: '';
+		position: absolute;
+		top: -1px;
+		right: -1px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--danger);
+		border: 2px solid var(--surface);
 	}
 	.avatar.small {
 		width: 26px;

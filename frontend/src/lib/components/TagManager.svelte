@@ -1,8 +1,10 @@
 <script lang="ts">
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Select from '#lib/ui/Select.svelte';
+	import TagBranches from '#lib/components/TagBranches.svelte';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
-	import { api } from '#lib/api/client.js';
+	import { server } from '#lib/api/client.js';
+	import { errorCode } from '#lib/errors.js';
 	import { label, loadTags, type Scope, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
 
@@ -56,8 +58,7 @@
 		try {
 			const res = await call();
 			if (!res.response.ok) {
-				const code = (res.error as { detail?: { code?: string } } | undefined)?.detail?.code;
-				error = messages[code ?? ''] ?? 'That didn’t work. Check the values and try again.';
+				error = messages[errorCode(res.error)] ?? 'That didn’t work. Check the values and try again.';
 				return false;
 			}
 			await refresh();
@@ -74,7 +75,7 @@
 		e.preventDefault();
 		if (busy) return; // Enter in the field still submits while the button shows its spinner
 		const body = { scope, name: name.trim(), parent_id: parent || null };
-		if (await run(() => api.POST('/api/tags', { body }), 'create')) name = '';
+		if (await run(() => server.POST('/api/tags', { body }), 'create')) name = '';
 	}
 
 	function edit(t: Tag) {
@@ -94,8 +95,8 @@
 				.map((a) => a.trim())
 				.filter(Boolean)
 		};
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.PATCH('/api/tags/{tag_id}', { params, body }), 'edit')) editing = null;
+		const params = { path: { id: t.id } };
+		if (await run(() => server.PATCH('/api/tags/{id}', { params, body }), 'edit')) editing = null;
 	}
 
 	async function merge(t: Tag) {
@@ -108,8 +109,8 @@
 			danger: true
 		});
 		if (!ok) return;
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.POST('/api/tags/{tag_id}/merge', { params, body: { into } })))
+		const params = { path: { id: t.id } };
+		if (await run(() => server.POST('/api/tags/{id}/merge', { params, body: { into } })))
 			editing = null;
 	}
 
@@ -121,8 +122,8 @@
 			danger: true
 		});
 		if (!ok) return;
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.DELETE('/api/tags/{tag_id}', { params }))) editing = null;
+		const params = { path: { id: t.id } };
+		if (await run(() => server.DELETE('/api/tags/{id}', { params }))) editing = null;
 	}
 
 	/** Where a tag can go: the top level, or under any tag but `except`. */
@@ -154,44 +155,42 @@
 	{/if}
 </form>
 
-<ul>
-	{#each ordered as { tag: t, depth } (t.id)}
-		<li style="margin-left:{depth}rem" data-testid="tag-row">
-			{#if editing === t.id}
-				<form class="card edit" onsubmit={(e) => save(e, t)}>
-					<label>Name <input bind:value={form.name} required maxlength="100" aria-invalid={error && errorAt === 'edit' ? 'true' : undefined} /></label>
-					{#if error && errorAt === 'edit'}<p class="field-error" role="alert"><CircleAlert size={14} /> {error}</p>{/if}
-					<div class="field">
-						<span>Inside</span>
-						<Select bind:value={form.parent} options={places(t.id)} label="Inside" full />
-					</div>
-					<label>
-						Other names it can be found by, separated by commas
-						<input bind:value={form.aliases} />
-					</label>
-					<div class="actions">
-						<button class="btn" disabled={busy}>Save</button>
-						<button type="button" class="btn secondary" onclick={() => (editing = null)}>Cancel</button>
-						<button type="button" class="btn secondary danger" disabled={busy} onclick={() => remove(t)}>Delete</button>
-					</div>
-					<div class="field">
-						<span>Or merge it into another tag</span>
-						<Select bind:value={form.into} options={[{ value: '', label: 'Choose a tag…' }, ...places(t.id).slice(1)]} label="Merge into" full />
-					</div>
-					<div><button type="button" class="btn secondary" disabled={busy || !form.into} onclick={() => merge(t)}>Merge</button></div>
-				</form>
-			{:else}
-				<div class="row">
-					<span>
-						{t.name}
-						<span class="muted small">· {t.count}{t.aliases.length ? ` · ${t.aliases.join(', ')}` : ''}</span>
-					</span>
-					<button class="btn secondary" onclick={() => edit(t)}>Edit</button>
-				</div>
-			{/if}
-		</li>
-	{/each}
-</ul>
+{#snippet row(t: Tag)}
+	{#if editing === t.id}
+		<form class="card edit" onsubmit={(e) => save(e, t)}>
+			<label>Name <input bind:value={form.name} required maxlength="100" aria-invalid={error && errorAt === 'edit' ? 'true' : undefined} /></label>
+			{#if error && errorAt === 'edit'}<p class="field-error" role="alert"><CircleAlert size={14} /> {error}</p>{/if}
+			<div class="field">
+				<span>Inside</span>
+				<Select bind:value={form.parent} options={places(t.id)} label="Inside" full />
+			</div>
+			<label>
+				Other names it can be found by, separated by commas
+				<input bind:value={form.aliases} />
+			</label>
+			<div class="actions">
+				<button class="btn" disabled={busy}>Save</button>
+				<button type="button" class="btn secondary" onclick={() => (editing = null)}>Cancel</button>
+				<button type="button" class="btn secondary danger" disabled={busy} onclick={() => remove(t)}>Delete</button>
+			</div>
+			<div class="field">
+				<span>Or merge it into another tag</span>
+				<Select bind:value={form.into} options={[{ value: '', label: 'Choose a tag…' }, ...places(t.id).slice(1)]} label="Merge into" full />
+			</div>
+			<div><button type="button" class="btn secondary" disabled={busy || !form.into} onclick={() => merge(t)}>Merge</button></div>
+		</form>
+	{:else}
+		<div class="row" data-testid="tag-row">
+			<span class="name">
+				{t.name}
+				<span class="muted small">· {t.count}{t.aliases.length ? ` · ${t.aliases.join(', ')}` : ''}</span>
+			</span>
+			<button class="btn ghost small" onclick={() => edit(t)}>Edit<span class="sr-only"> {t.name}</span></button>
+		</div>
+	{/if}
+{/snippet}
+
+<TagBranches {tags} {row} />
 
 <style>
 	.new {
@@ -218,19 +217,19 @@
 		font-weight: 500;
 		color: var(--muted);
 	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 0.35rem;
-	}
+	/* Edit sits right beside the name. */
 	.row {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.5rem;
+		min-height: 36px;
+	}
+	.name {
+		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	.row button {
+		color: var(--accent);
 	}
 	.small {
 		font-size: 0.8rem;
@@ -239,6 +238,7 @@
 		display: grid;
 		gap: 0.75rem;
 		max-width: 28rem;
+		margin-block: 0.35rem;
 	}
 	.edit label {
 		display: grid;

@@ -4,13 +4,16 @@
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import BookPlus from '@lucide/svelte/icons/book-plus';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import NoticeList from '#lib/components/NoticeList.svelte';
+	import { inbox } from '#lib/notices.svelte.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
+	import ScrollRow from '#lib/ui/ScrollRow.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { tip } from '#lib/ui/tooltip.js';
 	import { fullDate, timeAgo } from '#lib/time.js';
@@ -26,7 +29,7 @@
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import { portal } from '#lib/ui/portal.js';
 
-	type Book = components['schemas']['BookOut'];
+	type Book = components['schemas']['Book'];
 	type Sort = 'added' | 'recent' | 'title' | 'author' | 'progress';
 	const PAGE = 48;
 	const SORTS: { value: Sort; label: string }[] = [
@@ -116,7 +119,7 @@
 		const mine = ++request;
 		loading = true;
 		failed = false;
-		const res = await api
+		const res = await server
 			.GET('/api/books', {
 				params: {
 					query: {
@@ -144,13 +147,27 @@
 	}
 
 	async function loadShelf() {
-		const res = await api
+		const res = await server
 			.GET('/api/books', { params: { query: { reading: true, sort: 'recent', limit: 12 } } })
 			.catch(() => null);
 		if (res?.data) shelf = res.data.items;
 	}
 
+	// Notes on books that are gone have a page of their own, linked only when there are some.
+	let keptNotes = $state(false);
+	let submissions = $state(false);
+	const news = $derived(inbox.items.filter((n) => !n.read));
+
 	onMount(() => {
+		void server
+			.GET('/api/notes')
+			.then((r) => (keptNotes = !!r.data?.length))
+			.catch(() => {});
+		void server
+			.GET('/api/submissions')
+			.then((r) => (submissions = !!r.data?.length))
+			.catch(() => {});
+		void inbox.load();
 		loadTags('personal')
 			.then((t) => (tags = t))
 			.catch(() => (tags = []));
@@ -234,13 +251,30 @@
 	/>
 </div>
 
+{#if news.length}
+	<section class="card news" aria-label="New notices">
+		<NoticeList notices={news.slice(0, 3)} />
+		<div class="news-actions">
+			{#if news.length > 3}<a href="/notices">All {news.length}</a>{/if}
+			<button class="btn ghost" onclick={() => inbox.read(news.map((n) => n.id))}>Dismiss</button>
+		</div>
+	</section>
+{/if}
+
+{#if keptNotes || submissions}
+	<p class="links mb-4 text-sm">
+		{#if submissions}<a href="/library/submissions">Your submissions</a>{/if}
+		{#if keptNotes}<a href="/library/notes">Notes from books you can no longer open</a>{/if}
+	</p>
+{/if}
+
 {#if !filtered && shelf.length}
 	<section class="mb-10" aria-labelledby="shelf-h">
 		<h2 id="shelf-h" class="mb-3 text-lg">Continue reading</h2>
-		<ul class="shelf">
+		<ScrollRow>
 			{#each shelf as b (b.id)}
 				<li>
-					<a href="/read/{b.id}" class="group block no-underline" data-sveltekit-preload-code="hover">
+					<a href="/read/{b.id}" class="group block no-underline [overflow-wrap:anywhere]" data-sveltekit-preload-code="hover">
 						<div class="transition-transform duration-200 group-hover:-translate-y-1">
 							<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} eager />
 						</div>
@@ -249,7 +283,7 @@
 					</a>
 				</li>
 			{/each}
-		</ul>
+		</ScrollRow>
 	</section>
 {/if}
 
@@ -309,7 +343,7 @@
 	</EmptyState>
 {:else if !loading && books.length === 0}
 	<EmptyState icon={BookPlus} title="Nothing here yet">
-		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.
+		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can open your uploads; admins can see their titles.
 		{#snippet actions()}
 			<a class="btn" href="/upload"><FileUp size={17} /> Upload your first book</a>
 			<a class="btn secondary" href="/catalog">Explore shared books</a>
@@ -323,7 +357,7 @@
 				<a class="row-main" href="/read/{b.id}" data-sveltekit-preload-code="hover">
 					<div class="thumb"><BookCover id={b.id} title={b.title} hasCover={b.has_cover} /></div>
 					<div class="min-w-0">
-						<div class="row-title">{b.title}</div>
+						<div class="row-title">{b.title}{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}</div>
 						<div class="meta">{b.author ?? 'Unknown author'}</div>
 					</div>
 				</a>
@@ -349,9 +383,9 @@
 {:else}
 	<ul class="grid-books" aria-busy={loading}>
 		{#each books as b (b.id)}
-			<li>
+			<li class:catalog={b.is_catalog} data-testid="library-book">
 				<a class="book group" href="/read/{b.id}" data-sveltekit-preload-code="hover">
-					<div class="transition-transform duration-200 group-hover:-translate-y-1">
+					<div class="art transition-transform duration-200 group-hover:-translate-y-1">
 						<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} />
 					</div>
 					<span class="title">{b.title}</span>
@@ -361,6 +395,7 @@
 					</span>
 				</a>
 				<div class="foot">
+					{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}
 					<span use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
 					{#if b.has_text_layer === false}<span>scanned</span>{/if}
 					<a class="details" href="/book/{b.id}">Details</a>
@@ -517,22 +552,6 @@
 			display: none;
 		}
 	}
-	.shelf {
-		list-style: none;
-		margin: 0 -1rem;
-		padding: 0.5rem 1rem 1rem;
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: clamp(118px, 30vw, 150px);
-		gap: 1.25rem;
-		overflow-x: auto;
-		scroll-snap-type: x proximity;
-		scroll-padding-inline: 1rem;
-		scrollbar-width: none;
-	}
-	.shelf li {
-		scroll-snap-align: start;
-	}
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -610,6 +629,7 @@
 	}
 	.book {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -624,6 +644,7 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 	.meta {
 		margin-top: 0.15rem;
@@ -632,6 +653,41 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.news {
+		display: grid;
+		gap: 0.5rem;
+		padding: 1rem 1.25rem;
+		margin-bottom: 1.25rem;
+	}
+	.news-actions {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.25rem;
+	}
+	.catalog .art :global(.cover) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.from-catalog {
+		display: inline-block;
+		padding: 0 0.4rem;
+		border-radius: 5px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-family: var(--sans);
+		font-size: 0.7rem;
+		font-weight: 650;
+	}
+	.row-title .from-catalog {
+		margin-left: 0.5rem;
+		vertical-align: middle;
 	}
 	.foot {
 		display: flex;

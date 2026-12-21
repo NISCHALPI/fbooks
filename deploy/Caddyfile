@@ -1,4 +1,18 @@
-{$DOMAIN} {
+# Plain HTTP: whatever sits in front (`tailscale serve`, a reverse proxy) holds the certificate.
+{
+	# No admin API: in the Tailscale setup, caddy's localhost is shared with the Tailscale container.
+	admin off
+	servers {
+		# Which peers may say who the visitor is, so sign-in rate limits are per person. Keep this to
+		# the proxy in front and nothing wider. Strict reads X-Forwarded-For from the right, past
+		# anything the visitor made up.
+		trusted_proxies static {$FBOOKS_CADDY_TRUSTED_PROXY_ADDRESSES:127.0.0.1/8 ::1}
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	bind {$FBOOKS_CADDY_LISTEN_ADDRESS:0.0.0.0}
 	encode zstd gzip
 
 	header {
@@ -16,22 +30,26 @@
 	# handle blocks are mutually exclusive and evaluated in order. (A bare try_files would be
 	# applied before reverse_proxy and rewrite every /api/* request to index.html.)
 	handle /api/* {
-		# Only an upload has a reason to be large. The API enforces the real per-file cap.
+		# Only an upload has a reason to be large. The server enforces the real per-file limit and
+		# says so in words the app understands; this one, a little higher, is only a backstop.
 		@upload {
 			method POST
 			path /api/books
 		}
 		request_body @upload {
-			max_size 110MB
+			max_size {$FBOOKS_CADDY_MAX_UPLOAD_MIB:101}MiB
 		}
 		@small not {
 			method POST
 			path /api/books
 		}
 		request_body @small {
-			max_size 1MB
+			max_size 1MiB
 		}
-		reverse_proxy api:8000
+		# The API gets the one address worked out above, not the whole chain.
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	# Build output with a content hash in the name never changes. There is deliberately no

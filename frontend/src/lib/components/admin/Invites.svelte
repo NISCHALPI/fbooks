@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { onMount } from 'svelte';
 
-	type Invite = components['schemas']['InviteOut'];
+	type Invite = components['schemas']['Invite'];
 
 	let invites = $state.raw<Invite[]>([]);
 	let error = $state('');
@@ -16,7 +16,7 @@
 	let busy = $state(false);
 
 	async function load() {
-		const res = await api.GET('/api/admin/invites').catch(() => null);
+		const res = await server.GET('/api/admin/invites').catch(() => null);
 		if (res?.data) invites = res.data;
 		else error = 'Couldn’t load invites.';
 	}
@@ -29,7 +29,7 @@
 		error = '';
 		link = '';
 		copied = false;
-		const res = await api
+		const res = await server
 			.POST('/api/admin/invites', {
 				body: { locked_email: email.trim() || null, max_uses: uses, expires_in_days: expires }
 			})
@@ -60,8 +60,8 @@
 		});
 		if (!ok) return;
 		error = '';
-		const res = await api
-			.POST('/api/admin/invites/{invite_id}/revoke', { params: { path: { invite_id: i.id } } })
+		const res = await server
+			.POST('/api/admin/invites/{id}/revoke', { params: { path: { id: i.id } } })
 			.catch(() => null);
 		if (!res?.response.ok) error = 'Couldn’t revoke that invite.';
 		await load();
@@ -109,7 +109,8 @@
 					<span class="state" data-state={i.state}>{i.state}</span>
 					<div class="muted small">
 						Used {i.uses} of {i.max_uses} · expires {date(i.expires_at)}
-						{#if i.joined.length}· joined: {i.joined.map((j) => j.name).join(', ')}{/if}
+						· made by {i.created_by}
+						{#if i.joined.length}· joined: {i.joined.join(', ')}{/if}
 					</div>
 				</div>
 				{#if i.state === 'active'}

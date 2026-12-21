@@ -13,7 +13,10 @@ export default defineConfig({
 			command: 'bash e2e/start-backend.sh',
 			url: 'http://localhost:8000/api/healthz',
 			reuseExistingServer: false,
-			timeout: 60_000
+			// Long enough for a first build of the server.
+			timeout: 600_000,
+			// Without this Playwright kills the docker command and leaves the container running.
+			gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 }
 		},
 		{
 			// The production build, so the real Content-Security-Policy (a meta tag) is in force.

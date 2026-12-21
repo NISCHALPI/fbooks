@@ -1,21 +1,10 @@
-import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { signInAsOwner } from './helpers';
 
-const FIXTURES = path.resolve('e2e/.fixtures');
+const FIXTURES = path.resolve('e2e/samples');
 const ORIGIN = 'http://localhost:5173';
-
-test.beforeAll(() => {
-	// Generated once per run (start-backend.sh clears the folder): the files must stay identical so
-	// uploading them again is recognised as a duplicate.
-	if (existsSync(path.join(FIXTURES, 'long.pdf'))) return;
-	execSync(`uv run python -W ignore scripts/make_samples.py ${FIXTURES}`, {
-		cwd: path.resolve('../backend'),
-		stdio: 'inherit'
-	});
-});
 
 /** Collects every CSP violation (also those raised inside the book iframe). */
 function watchCsp(page: Page, sink: string[]) {
@@ -27,10 +16,7 @@ function watchCsp(page: Page, sink: string[]) {
 async function signIn(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}) {
 	const ctx = await browser.newContext({ baseURL: ORIGIN, ...opts });
 	const page = await ctx.newPage();
-	await page.goto('/login');
-	await page.getByLabel('Identity').fill('admin');
-	await page.getByLabel('Verified email (optional)').fill('admin@example.com');
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInAsOwner(page);
 	await expect(page).toHaveURL(/\/library$/);
 	return { ctx, page };
 }
@@ -302,15 +288,15 @@ test.describe.serial('reader', () => {
 			const cur = await (await page.request.get(url)).json();
 			const res = await page.request.put(url, {
 				headers,
-				data: { locator: serverAt, percent: serverPct, base: cur.updated_at }
+				data: { locator: serverAt, percent: serverPct, base_revision: cur.revision }
 			});
 			expect(res.status()).toBe(200);
 		}).toPass();
 		const saved = await (await page.request.get(url)).json();
 		const stored =
 			local === 'in-sync'
-				? { locator: serverAt, percent: serverPct, syncedAt: saved.updated_at }
-				: { locator: local, percent: 6.7, syncedAt: '2000-01-01T00:00:00Z' };
+				? { locator: serverAt, percent: serverPct, revision: saved.revision }
+				: { locator: local, percent: 6.7, revision: 0 };
 		await page.evaluate(
 			([k, v]) => localStorage.setItem(k, v),
 			[`fbooks.pos.${id}`, JSON.stringify(stored)]
@@ -545,7 +531,7 @@ test.describe.serial('reader', () => {
 
 		await page.getByRole('link', { name: 'Stats' }).click();
 		await expect(page.getByRole('heading', { name: 'Continue reading' })).toBeVisible();
-		await expect(page.locator('.shelf').getByRole('link', { name: /Long Notes/ })).toBeVisible();
+		await expect(page.getByRole('region', { name: 'Continue reading' }).getByRole('link', { name: /Long Notes/ })).toBeVisible();
 		await expect(page.getByTestId('finished')).toHaveText(/^\d+$/);
 		await page.locator('.chart .col').last().hover();
 		await expect(page.getByTestId('readout')).toContainText(':');
@@ -586,8 +572,11 @@ test.describe.serial('reader', () => {
 
 	// ---- phones ----------------------------------------------------------------------
 
+	// No page-change animation: while one runs, a tap lands on it instead of on the book.
+	const PHONE = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' } as const;
+
 	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {
-		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		const m = await signIn(browser, PHONE);
 		watchCsp(m.page, csp);
 		await openBook(m.page, 'Topology Notes');
 		const frame = m.page.frameLocator('iframe');
@@ -644,7 +633,7 @@ test.describe.serial('reader', () => {
 	});
 
 	test('on a phone: tapping a PDF hides and shows the toolbars; pinching zooms it', async ({ browser }) => {
-		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		const m = await signIn(browser, PHONE);
 		await openBook(m.page, 'Long Notes');
 		await expect(m.page.locator('.pdf-page canvas').first()).toBeVisible();
 		const w0 = (await m.page.locator('.pdf-page').first().boundingBox())!.width;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tag_aliases (tag_id, alias) VALUES ($1, $2)\n                         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c32c7516cb061627dfcadd2b03d180df76c5146b99ca8c2147e3e6ed10874fe"
+}
