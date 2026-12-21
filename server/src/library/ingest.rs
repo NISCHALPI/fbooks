@@ -18,6 +18,7 @@ use crate::{
     app::App,
     error::ApiError,
     extract::{self, Extracted, Format, MAX_TITLE, Refused},
+    storage::Room,
 };
 
 /// A sender that goes quiet for this long has given up.
@@ -109,7 +110,12 @@ pub async fn discard(body: &mut Body, max_bytes: u64) {
 
 /// Streams the body to disk, counting what actually arrives (a declared length can lie, or be
 /// missing). The half-written file removes itself if this fails or is abandoned.
-pub async fn receive(app: &App, mut body: Body, max_bytes: u64) -> Result<Arrived, ApiError> {
+pub async fn receive(
+    app: &App,
+    mut body: Body,
+    max_bytes: u64,
+    mut room: Room,
+) -> Result<Arrived, ApiError> {
     let file = app.storage.new_file()?;
     let mut out = tokio::fs::File::from_std(file.reopen()?);
     let mut hash = Sha256::new();
@@ -130,6 +136,7 @@ pub async fn receive(app: &App, mut body: Body, max_bytes: u64) -> Result<Arrive
         }
         hash.update(&data);
         out.write_all(&data).await?;
+        room.used(data.len() as u64);
     }
     out.flush().await?;
     if size == 0 {

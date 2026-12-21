@@ -60,6 +60,11 @@ impl ApiError {
         Self::new(StatusCode::NOT_FOUND, "not_found")
     }
 
+    /// The disk is too full to take more files.
+    pub fn server_full() -> Self {
+        Self::new(StatusCode::INSUFFICIENT_STORAGE, "server_full")
+    }
+
     pub fn internal() -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
     }
@@ -116,6 +121,9 @@ impl From<sqlx::Error> for ApiError {
 impl From<std::io::Error> for ApiError {
     fn from(error: std::io::Error) -> Self {
         tracing::error!("file error: {error}");
+        if error.kind() == std::io::ErrorKind::StorageFull {
+            return Self::server_full();
+        }
         Self::internal()
     }
 }

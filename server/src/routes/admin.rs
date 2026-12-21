@@ -585,6 +585,8 @@ pub struct ServerStorage {
     books_bytes: i64,
     disk_total_bytes: u64,
     disk_free_bytes: u64,
+    /// With less than this free, nothing can be uploaded.
+    min_free_bytes: u64,
     /// The default applies to admins too, so only an owner changes it.
     can_change_default: bool,
 }
@@ -607,6 +609,7 @@ pub async fn storage(
         books_bytes: row.books,
         disk_total_bytes,
         disk_free_bytes,
+        min_free_bytes: app.storage.min_free_bytes,
         can_change_default: user.role == Role::Owner,
     }))
 }

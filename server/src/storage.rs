@@ -5,20 +5,75 @@
 use std::{
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard},
 };
 
 use tempfile::{NamedTempFile, TempDir};
 
-use crate::extract::Format;
+use crate::{error::ApiError, extract::Format};
 
 #[derive(Clone, Debug)]
 pub struct Storage {
     root: PathBuf,
+    /// Never used up by files: the database is usually on the same disk, and stops without room.
+    pub min_free_bytes: u64,
+    /// Bytes promised to files that are still being written.
+    promised: Arc<Mutex<u64>>,
+}
+
+/// Room on the disk set aside for a file being written. What is left of it is given back when this
+/// is dropped.
+pub struct Room {
+    promised: Arc<Mutex<u64>>,
+    left: u64,
+}
+
+impl Room {
+    /// These bytes are on the disk now, so they no longer need to be set aside.
+    pub fn used(&mut self, bytes: u64) {
+        let bytes = bytes.min(self.left);
+        self.left -= bytes;
+        *lock(&self.promised) -= bytes;
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        self.used(self.left);
+    }
+}
+
+fn lock(promised: &Mutex<u64>) -> MutexGuard<'_, u64> {
+    promised
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Storage {
-    pub fn new(root: PathBuf) -> Self {
-        Self { root }
+    pub fn new(root: PathBuf, min_free_bytes: u64) -> Self {
+        Self {
+            root,
+            min_free_bytes,
+            promised: Arc::default(),
+        }
+    }
+
+    /// Sets aside room for a file of this size, or refuses if that would leave the disk too full.
+    pub fn room_for(&self, bytes: u64) -> Result<Room, ApiError> {
+        let mut promised = lock(&self.promised);
+        let (_, free) = self.disk_space()?;
+        let needed = bytes
+            .saturating_add(*promised)
+            .saturating_add(self.min_free_bytes);
+        if needed > free {
+            tracing::warn!("refused a file of {bytes} bytes: only {free} bytes free on the disk");
+            return Err(ApiError::server_full());
+        }
+        *promised += bytes;
+        Ok(Room {
+            promised: self.promised.clone(),
+            left: bytes,
+        })
     }
 
     pub fn book(&self, sha256: &[u8], format: Format) -> PathBuf {
@@ -113,4 +168,28 @@ impl Storage {
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_is_promised_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let storage = Storage::new(folder.path().to_owned(), 0);
+        let (_, free) = storage.disk_space().unwrap();
+        // More than half, so that there is never room for two, whatever else uses the disk.
+        let most = free / 10 * 6;
+        let mut first = storage.room_for(most).unwrap();
+        assert!(storage.room_for(most).is_err());
+        first.used(most);
+        drop(storage.room_for(most).unwrap());
+        drop(first);
+        assert_eq!(*lock(&storage.promised), 0);
+
+        let careful = Storage::new(folder.path().to_owned(), most);
+        assert!(careful.room_for(most).is_err());
+        assert!(careful.room_for(1).is_ok());
+    }
 }

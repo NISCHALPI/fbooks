@@ -12,7 +12,13 @@ use tempfile::NamedTempFile;
 use uuid::Uuid;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use crate::{app::App, error::ApiError, extract::Format, library::ingest::Slot, storage::Storage};
+use crate::{
+    app::App,
+    error::ApiError,
+    extract::Format,
+    library::ingest::Slot,
+    storage::{Room, Storage},
+};
 
 /// Bytes of a file name, without its ending. File systems allow 255 for all of it.
 const MAX_NAME: usize = 150;
@@ -21,6 +27,7 @@ struct Book {
     title: String,
     format: Format,
     sha256: Vec<u8>,
+    size_bytes: i64,
 }
 
 struct Note {
@@ -110,6 +117,7 @@ fn write_zip(
     storage: &Storage,
     books: &[Book],
     notes: &[Note],
+    room: &mut Room,
 ) -> Result<(), zip::result::ZipError> {
     let mut zip = ZipWriter::new(BufWriter::new(out));
     let mut taken = HashSet::new();
@@ -130,7 +138,7 @@ fn write_zip(
             .large_file(file.metadata()?.len() >= u64::from(u32::MAX));
         let name = entry_name(&mut taken, &book.title, book.format.as_str());
         zip.start_file(name, options)?;
-        io::copy(&mut file, &mut zip)?;
+        room.used(io::copy(&mut file, &mut zip)?);
     }
     if !notes.is_empty() {
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -153,7 +161,7 @@ pub async fn build(app: &App, user: Uuid) -> Result<(NamedTempFile, Slot), ApiEr
         .map_err(|_| ApiError::internal())?;
 
     let books = sqlx::query!(
-        "SELECT b.title, f.sha256, f.format FROM books b JOIN files f ON f.sha256 = b.file_sha256
+        "SELECT b.title, f.sha256, f.format, f.size_bytes FROM books b JOIN files f ON f.sha256 = b.file_sha256
          WHERE b.owner_id = $1 ORDER BY lower(b.title), b.created_at",
         user,
     )
@@ -164,6 +172,7 @@ pub async fn build(app: &App, user: Uuid) -> Result<(NamedTempFile, Slot), ApiEr
         title: row.title,
         format: Format::from_stored(&row.format),
         sha256: row.sha256,
+        size_bytes: row.size_bytes,
     })
     .collect::<Vec<_>>();
     // All of their notes, those on catalog books and on books since deleted included.
@@ -180,13 +189,16 @@ pub async fn build(app: &App, user: Uuid) -> Result<(NamedTempFile, Slot), ApiEr
     .fetch_all(&app.db)
     .await?;
 
+    // The notes and the names add little to the books, which are stored as they are.
+    let size = books.iter().map(|book| book.size_bytes.max(0) as u64).sum();
     let storage = app.storage.clone();
+    let mut room = storage.room_for(size)?;
     let file = storage.new_file()?;
     let out = file.reopen()?;
     let (slot, built) = tokio::task::spawn_blocking(move || {
         // Held until the work ends, even if whoever asked has gone.
         let _turn = turn;
-        let built = write_zip(out, &storage, &books, &notes);
+        let built = write_zip(out, &storage, &books, &notes, &mut room);
         (slot, built)
     })
     .await

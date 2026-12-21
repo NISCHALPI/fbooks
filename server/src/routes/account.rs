@@ -27,6 +27,7 @@ use crate::{
     responses(
         (status = OK, content_type = "application/zip", body = Vec<u8>),
         (status = TOO_MANY_REQUESTS, body = ErrorBody),
+        (status = INSUFFICIENT_STORAGE, body = ErrorBody),
     ),
 )]
 pub async fn download(State(app): State<App>, user: CurrentUser) -> Result<Response, ApiError> {

@@ -70,7 +70,10 @@ impl App {
     pub fn new(settings: Settings, db: PgPool) -> Self {
         // Settings made sure the secret is long enough for this.
         let cookie_key = Key::derive_from(settings.sign_in_cookie_secret.as_bytes());
-        let storage = Storage::new(settings.file_storage_dir.clone());
+        let storage = Storage::new(
+            settings.file_storage_dir.clone(),
+            settings.min_free_disk_mb.saturating_mul(1024 * 1024),
+        );
         Self {
             storage,
             extraction: Arc::new(Semaphore::new(MAX_PARALLEL_EXTRACTIONS)),

@@ -14,6 +14,8 @@ function describe(status: number, body: unknown): string {
 			return tooLarge((body as { max_bytes: number }).max_bytes);
 		case 'quota_exceeded':
 			return FULL;
+		case 'server_full':
+			return 'The server is out of space. Tell an admin, then retry later.';
 		case 'duplicate':
 			return 'Already in your library.';
 		case 'unsupported_format':

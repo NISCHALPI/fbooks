@@ -37,6 +37,7 @@ pub struct Settings {
     pub dev_frontend_origins: Vec<String>,
     pub allow_test_sign_in: bool,
     pub max_upload_file_mb: u64,
+    pub min_free_disk_mb: u64,
     pub stay_signed_in_days: u32,
     pub invite_valid_days: u32,
     pub max_sign_in_attempts_per_10_minutes: u32,
@@ -187,6 +188,7 @@ impl Settings {
             dev_frontend_origins,
             allow_test_sign_in,
             max_upload_file_mb: number("FBOOKS_MAX_UPLOAD_FILE_MB", 100)?.into(),
+            min_free_disk_mb: number("FBOOKS_MIN_FREE_DISK_MB", 2048)?.into(),
             stay_signed_in_days: number("FBOOKS_STAY_SIGNED_IN_DAYS", 30)?,
             invite_valid_days: number("FBOOKS_INVITE_VALID_DAYS", 7)?,
             max_sign_in_attempts_per_10_minutes: number(
