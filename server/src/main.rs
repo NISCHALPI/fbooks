@@ -5,12 +5,13 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use fbooks::{app, database, settings::Settings};
+use fbooks::{app, database, seed, settings::Settings};
 use tokio::{net::TcpListener, signal::unix};
 
 const PORT: u16 = 8000;
 
-const USAGE: &str = "usage: fbooks [serve | healthcheck | dump-openapi | reset-test-database]";
+const USAGE: &str =
+    "usage: fbooks [serve | healthcheck | seed [tags.json] | dump-openapi | reset-test-database]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -18,6 +19,20 @@ async fn main() -> anyhow::Result<()> {
     match command.as_deref() {
         None | Some("serve") => serve().await,
         Some("healthcheck") => healthcheck(),
+        Some("seed") => {
+            let json = match std::env::args().nth(2) {
+                Some(path) => {
+                    std::fs::read_to_string(&path).with_context(|| format!("cannot read {path}"))?
+                }
+                None => seed::DEFAULT_TAGS.to_owned(),
+            };
+            let tags = seed::parse(&json).context("the tag file is not as expected")?;
+            let settings = Settings::from_env()?;
+            let db = database::connect(&settings.database_url).await?;
+            let created = seed::tags(&db, &tags).await.context("nothing was loaded")?;
+            println!("created {created} tags");
+            Ok(())
+        }
         Some("dump-openapi") => {
             println!("{}", app::openapi().to_pretty_json()?);
             Ok(())

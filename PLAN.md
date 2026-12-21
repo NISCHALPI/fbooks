@@ -90,13 +90,27 @@ Notes from building it:
 
 One first migration, built from BUGS.md.
 
-- [ ] **Users:** member or admin; owner comes from `FBOOKS_OWNER_EMAILS` and is never stored. Soft-delete details, own upload limit, terms accepted.
-- [ ] **Books:** personal (has an owner) or catalog (has none). Catalog status, who submitted it, linked editions, ISBN, publisher, year, edition.
-- [ ] **Notes, progress, reading time:** survive a deleted book (Q10, Q11).
-- [ ] History, removal requests, notices, tag suggestions, blocked files, blocked people (stored hashed), app settings.
-- [ ] A `seed` command for the starting tags. The first migration sets a default storage limit of 2 GB per member.
+- [x] **Users:** member or admin; owner comes from `FBOOKS_OWNER_EMAILS` and is never stored. Soft-delete details, own upload limit, terms accepted.
+- [x] **Books:** personal (has an owner) or catalog (has none). Catalog status, who submitted it, linked editions, ISBN, publisher, year, edition.
+- [x] **Notes, progress, reading time:** survive a deleted book (Q10, Q11).
+- [x] History, removal requests, notices, tag suggestions, blocked files, blocked people (stored hashed), app settings.
+- [x] A `seed` command for the starting tags. The first migration sets a default storage limit of 2 GB per member.
 
 **Done when:** the database itself refuses impossible states, such as a catalog book with an owner.
+
+What the database refuses (one test each):
+
+- A catalog book with an owner, or a personal book with a catalog status or a submitter.
+- A catalog book without an author, or one waiting for review with no submitter.
+- A second copy of the same file for one member, or in the catalog (published or waiting).
+- Deleting a file that a book still uses.
+- Another member's personal book or personal tag in your library.
+- A catalog tag on a personal book, a personal tag among a catalog book's own tags, a tag under a tag of someone else.
+- Reports, removal requests and tag suggestions about a personal book.
+- "owner" as a stored role, a half-recorded deletion or terms agreement, an invite used more often than allowed.
+- Changing or deleting history, a submission without the permission tick box, a removal without its reason.
+
+And deleting does this: notes, progress and reading time outlive their book and keep its title; deleting a member removes their notes, keeps catalog books they submitted and keeps their name in history.
 
 ### 3. Accounts (#14, #16)
 
@@ -113,7 +127,7 @@ One first migration, built from BUGS.md.
 - [ ] Library, search, personal tags, progress, notes, bookmarks, stats.
 - [ ] Port the error reading in `upload.svelte.ts` and `reader/progress.ts` to the new shape (they still read `.detail`, which the type check cannot catch).
 - [ ] Turn `library.spec.ts` and `reader.spec.ts` back on.
-- [ ] Tests: saving progress with the date the server sent back succeeds; a file at the size limit is accepted and one byte over is refused.
+- [ ] Tests: saving progress with the revision the server sent back succeeds; a file at the size limit is accepted and one byte over is refused.
 - [ ] Storage limits and disk space in the admin page.
 
 **Done when:** hostile-upload tests pass, and the library and reader browser tests pass.
@@ -132,6 +146,7 @@ One first migration, built from BUGS.md.
 
 - [ ] Soft, hard and self deletion.
 - [ ] Download-only sign-in, the zip, and the scheduled purge.
+- [ ] History needs a "system" actor: the scheduled purge has no person doing it.
 
 **Done when:** every row of the roles table and every Q in BUGS.md has a test.
 
@@ -139,7 +154,7 @@ One first migration, built from BUGS.md.
 
 - [ ] Dockerfile: build in stages, run on Debian slim with poppler, rsync and `prlimit`.
 - [ ] Compose files, Caddy and `.env.example` with the new setting names. Caddy's upload limit follows `FBOOKS_MAX_UPLOAD_FILE_MB` instead of a fixed 110 MB.
-- [ ] `setup.sh` rewritten for them, without needing Python on the computer.
+- [ ] `setup.sh` rewritten for them, without needing Python on the computer. It runs `fbooks seed`.
 - [ ] `backup.sh` and `restore.sh` checked against the new server.
 - [ ] README rewritten; `backend/` removed.
 - [ ] Check speed with a few thousand books: library list, catalog search, partial file request.
@@ -159,6 +174,8 @@ Each is checked in a browser with long titles and a narrow window.
 ## Filled in by me (change any of them)
 
 - The setting names above.
+- A book removed from the catalog doesn't stop the same file being submitted again; restoring it is then refused.
+- A take-down deletes the catalog book (history and the file block remain).
 - Build Rust inside Docker rather than installing it on the laptop.
 - Keep poppler instead of a Rust PDF library: it works and runs apart from the server.
 - Speed goal: the three requests in phase 7 each answer in under 100 ms on the laptop.

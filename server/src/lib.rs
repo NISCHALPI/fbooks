@@ -5,6 +5,7 @@ pub mod database;
 pub mod error;
 pub mod rate_limit;
 pub mod routes;
+pub mod seed;
 pub mod session;
 pub mod settings;
 pub mod visitor;

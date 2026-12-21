@@ -81,7 +81,12 @@ pub async fn test_sign_in(
             provider: "test",
             provider_user_id: identity,
             verified_email: body.email.as_deref(),
-            name: body.name.as_deref().unwrap_or(identity),
+            name: body
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .unwrap_or(identity),
         },
     )
     .await?;
