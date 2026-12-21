@@ -39,7 +39,7 @@ export default defineConfig({
 			}
 		})
 	],
-	// The browser talks to one origin (the Vite server); /api goes to FastAPI.
+	// The browser talks to one origin (the Vite server); /api goes to the server.
 	server: { proxy: { '/api': 'http://localhost:8000' } },
 	preview: { proxy: { '/api': 'http://localhost:8000' } }
 });

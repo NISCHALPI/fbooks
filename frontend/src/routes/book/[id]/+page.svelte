@@ -214,7 +214,7 @@
 			{#if error}<p class="alert" role="alert">{error}</p>{/if}
 			{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 
-			{#if (d.in_library && !b.is_owner) || (!d.in_library && b.visibility === 'public') || (!b.is_owner && b.visibility === 'public') || (session.user?.role === 'admin' && b.visibility === 'public')}
+			{#if (d.in_library && !b.is_owner) || (!d.in_library && b.visibility === 'public') || (!b.is_owner && b.visibility === 'public') || (session.isAdmin && b.visibility === 'public')}
 				<div class="actions">
 					{#if d.in_library}
 						{#if !b.is_owner}
@@ -226,7 +226,7 @@
 					{#if !b.is_owner && b.visibility === 'public'}
 						<button class="btn ghost" disabled={busy} onclick={report}>Report</button>
 					{/if}
-					{#if session.user?.role === 'admin' && b.visibility === 'public'}
+					{#if session.isAdmin && b.visibility === 'public'}
 						<button class="btn danger" disabled={busy} onclick={takeDown}>Take down</button>
 					{/if}
 				</div>

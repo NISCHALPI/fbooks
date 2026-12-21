@@ -1,19 +1,9 @@
-import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const ORIGIN = 'http://localhost:5173';
 const headers = { Origin: ORIGIN };
-const FIXTURES = path.resolve('e2e/.fixtures');
-
-test.beforeAll(() => {
-	if (existsSync(path.join(FIXTURES, 'long.pdf'))) return;
-	execSync(`uv run python -W ignore scripts/make_samples.py ${FIXTURES}`, {
-		cwd: path.resolve('../backend'),
-		stdio: 'inherit'
-	});
-});
+const FIXTURES = path.resolve('e2e/samples');
 
 async function signIn(browser: Browser, sub: string, email: string, invite?: string) {
 	const ctx = await browser.newContext({ baseURL: ORIGIN });

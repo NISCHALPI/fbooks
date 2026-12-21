@@ -1,4 +1,4 @@
-# Dev: just Postgres on localhost. Run the API with `uv run uvicorn app.main:app --reload`.
+# Dev: just Postgres on localhost. The server runs through server/dev.sh.
 services:
   db:
     image: postgres:17
@@ -8,6 +8,11 @@ services:
       POSTGRES_DB: fbooks
     ports:
       - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Over TCP, so it waits for the real server and not the one that runs while initialising.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fbooks"]
+      interval: 2s
+      retries: 30
     volumes:
       - pgdata_dev:/var/lib/postgresql/data
       - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro

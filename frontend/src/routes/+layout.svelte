@@ -39,7 +39,7 @@
 		{ href: '/catalog', label: 'Catalog', icon: Compass },
 		{ href: '/upload', label: 'Upload', icon: Upload },
 		{ href: '/stats', label: 'Stats', icon: ChartColumn },
-		...(session.user?.role === 'admin'
+		...(session.isAdmin
 			? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }]
 			: [])
 	]);

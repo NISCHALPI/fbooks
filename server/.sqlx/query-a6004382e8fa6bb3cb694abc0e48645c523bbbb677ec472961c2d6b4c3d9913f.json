@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (name, email)\n         SELECT $1, CASE WHEN EXISTS (SELECT 1 FROM users WHERE email = lower($2))\n                         THEN NULL ELSE lower($2) END\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a6004382e8fa6bb3cb694abc0e48645c523bbbb677ec472961c2d6b4c3d9913f"
+}

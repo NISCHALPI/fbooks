@@ -16,7 +16,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"gen:api": "cd ../backend && uv run python -W ignore scripts/dump_openapi.py ../frontend/openapi.json && cd ../frontend && openapi-typescript openapi.json -o src/lib/api/schema.d.ts"
+		"gen:api": "SQLX_OFFLINE=true ../server/dev.sh cargo run -q --locked -- dump-openapi > openapi.server.json && openapi-typescript openapi.server.json -o src/lib/api/server-schema.d.ts"
 	},
 	"devDependencies": {
 		"@fontsource-variable/instrument-sans": "^5.3.1",

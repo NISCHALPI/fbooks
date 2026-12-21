@@ -52,7 +52,7 @@
 		{ id: 'p-upload', group: 'Go to', label: 'Upload books', icon: Upload, run: to('/upload') },
 		{ id: 'p-stats', group: 'Go to', label: 'Reading stats', icon: ChartColumn, run: to('/stats') },
 		{ id: 'p-tags', group: 'Go to', label: 'Manage my tags', icon: Tags, run: to('/library/tags') },
-		...(session.user?.role === 'admin'
+		...(session.isAdmin
 			? [{ id: 'p-admin', group: 'Go to', label: 'Admin', icon: ShieldCheck, run: to('/admin') }]
 			: []),
 		{

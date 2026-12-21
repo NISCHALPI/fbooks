@@ -1,0 +1,19 @@
+# The Rust toolchain for working on the server, so nothing is installed on the computer itself.
+# Used through ./dev.sh. poppler is here because the server runs it on uploaded PDFs.
+FROM rust:1.100-slim-trixie
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils rsync \
+    && rm -rf /var/lib/apt/lists/*
+RUN rustup component add rustfmt clippy
+RUN cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres \
+    && rm -rf /usr/local/cargo/registry
+
+# Run as the person on the host, so files written into server/ belong to them.
+ARG UID=1000
+ARG GID=1000
+# Named volumes are mounted here; they copy this ownership the first time.
+RUN mkdir -p /usr/local/cargo/registry /target && chown "$UID:$GID" /usr/local/cargo/registry /target
+USER $UID:$GID
+ENV CARGO_TARGET_DIR=/target HOME=/tmp
+WORKDIR /work

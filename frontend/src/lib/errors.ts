@@ -1,9 +1,7 @@
-/** FastAPI errors are either {detail: "text"} or {detail: {code, ...}}. */
+/** Every error from the server is {code, ...details}. */
 export function errorCode(body: unknown): string {
-	const detail = (body as { detail?: unknown } | null)?.detail;
-	if (typeof detail === 'string') return detail;
-	if (detail && typeof detail === 'object' && 'code' in detail) return String((detail as { code: unknown }).code);
-	return 'unknown';
+	const code = (body as { code?: unknown } | null)?.code;
+	return typeof code === 'string' ? code : 'unknown';
 }
 
 const LOGIN_MESSAGES: Record<string, string> = {

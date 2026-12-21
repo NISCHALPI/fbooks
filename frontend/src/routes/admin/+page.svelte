@@ -19,7 +19,7 @@
 
 <svelte:head><title>Admin · fbooks</title></svelte:head>
 
-{#if session.user?.role !== 'admin'}
+{#if !session.isAdmin}
 	<h1>Page not found</h1>
 	<p><a href="/library">Back to your library</a></p>
 {:else}

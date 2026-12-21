@@ -24,3 +24,6 @@ data/
 
 # Backups made by deploy/backup.sh
 deploy/backups/
+
+# Rust build output (the dev container keeps its own in a volume)
+server/target/
