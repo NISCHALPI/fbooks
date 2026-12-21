@@ -2,7 +2,14 @@
 
 mod common;
 
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::BTreeSet,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 use axum::{
     Router,
@@ -467,6 +474,32 @@ async fn a_file_at_the_size_limit_is_accepted_and_one_byte_over_is_refused(db: P
     let response = send(in_pieces(over)).await;
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     nothing_left_over(&db, folder.path(), "too large").await;
+}
+
+// Behind a proxy, answering before the file has all arrived turns the reason into "bad gateway".
+#[sqlx::test]
+async fn a_refused_upload_is_read_to_the_end_first(db: PgPool) {
+    let (server, _folder) = library(db, &[("FBOOKS_MAX_UPLOAD_FILE_MB", "1")]);
+    let owner = owner(&server).await;
+    let size = 1024 * 1024 + 4096;
+
+    // Refused on the declared length, and part way through one that declares none.
+    for declared in [true, false] {
+        let read = Arc::new(AtomicUsize::new(0));
+        let count = read.clone();
+        let pieces = (0..size / 4096).map(move |_| {
+            count.fetch_add(4096, Ordering::SeqCst);
+            Ok::<_, std::io::Error>(vec![b'x'; 4096])
+        });
+        let mut call = post("/api/books").signed(&owner);
+        if declared {
+            call = call.header("content-length", &size.to_string());
+        }
+        let body = Body::from_stream(futures_util::stream::iter(pieces));
+        let response = call.body(body).send(&server).await;
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(read.load(Ordering::SeqCst), size, "declared: {declared}");
+    }
 }
 
 #[sqlx::test]

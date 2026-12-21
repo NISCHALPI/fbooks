@@ -19,7 +19,10 @@ use crate::{
     app::App,
     catalog,
     error::{ApiError, ErrorBody},
-    library::{self, Book, FINISHED_PERCENT, NewDetails, ingest},
+    library::{
+        self, Book, FINISHED_PERCENT, NewDetails,
+        ingest::{self, Slot},
+    },
     rate_limit::Limit,
     session::CurrentUser,
 };
@@ -54,14 +57,44 @@ pub async fn upload(
     user: CurrentUser,
     Query(query): Query<UploadName>,
     headers: HeaderMap,
-    body: Body,
+    mut body: Body,
 ) -> Result<(StatusCode, Json<Book>), ApiError> {
-    app.limiter
-        .check(&app.settings, Limit::Uploads, &user.id.to_string())?;
-    let _slot = app.uploading.take(user.id)?;
-
-    // Refuse early what says it is too big. What arrives is counted whatever it says.
     let max_bytes = app.settings.max_upload_file_mb.saturating_mul(1024 * 1024);
+    let _slot = match admit(&app, user.id, &headers, max_bytes).await {
+        Ok(slot) => slot,
+        // Answering while the file is still on its way would cut off the proxy in the middle of
+        // sending it, and the sender would get "bad gateway" instead of the reason.
+        Err(refusal) => {
+            ingest::discard(&mut body, max_bytes).await;
+            return Err(refusal);
+        }
+    };
+
+    let arrived = ingest::receive(&app, body, max_bytes).await?;
+    // On its own task: once the file is here, a dropped connection must not stop this half way.
+    let name = query.filename.unwrap_or_default();
+    let id = tokio::spawn(ingest::add(app.clone(), user.id, arrived, name))
+        .await
+        .map_err(|_| ApiError::internal())??;
+    // Not there a moment after being added: the account was deleted meanwhile.
+    let book = library::books(&app.db, &user, &[id])
+        .await?
+        .pop()
+        .ok_or_else(ApiError::not_signed_in)?;
+    Ok((StatusCode::CREATED, Json(book)))
+}
+
+/// What can be said about an upload before any of it is read: whether this member may send one
+/// now, and whether what it says it is would fit. What arrives is counted whatever it says.
+async fn admit(
+    app: &App,
+    user: Uuid,
+    headers: &HeaderMap,
+    max_bytes: u64,
+) -> Result<Slot, ApiError> {
+    app.limiter
+        .check(&app.settings, Limit::Uploads, &user.to_string())?;
+    let slot = app.uploading.take(user)?;
     let declared = headers
         .get(header::CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
@@ -70,7 +103,7 @@ pub async fn upload(
         if declared > max_bytes {
             return Err(ingest::too_large(max_bytes));
         }
-        let storage = storage_of(&app, user.id).await?;
+        let storage = storage_of(app, user).await?;
         let after = i64::try_from(declared)
             .unwrap_or(i64::MAX)
             .saturating_add(storage.used_bytes);
@@ -78,15 +111,7 @@ pub async fn upload(
             return Err(ingest::over_limit(storage.limit_bytes));
         }
     }
-
-    let arrived = ingest::receive(&app, body, max_bytes).await?;
-    // On its own task: once the file is here, a dropped connection must not stop this half way.
-    let name = query.filename.unwrap_or_default();
-    let id = tokio::spawn(ingest::add(app.clone(), user.id, arrived, name))
-        .await
-        .map_err(|_| ApiError::internal())??;
-    let book = library::book(&app.db, &user, id).await?;
-    Ok((StatusCode::CREATED, Json(book)))
+    Ok(slot)
 }
 
 #[derive(Serialize, ToSchema)]
@@ -104,8 +129,10 @@ async fn storage_of(app: &App, user: Uuid) -> Result<MyStorage, ApiError> {
            FROM users u, app_settings s WHERE u.id = $1"#,
         user,
     )
-    .fetch_one(&mut *connection)
-    .await?;
+    .fetch_optional(&mut *connection)
+    .await?
+    // Deleted since the request was let in.
+    .ok_or_else(ApiError::not_signed_in)?;
     Ok(MyStorage {
         used_bytes: library::used_bytes(&mut connection, user).await?,
         limit_bytes,

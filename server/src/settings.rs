@@ -205,6 +205,12 @@ impl Settings {
         self.mode == Mode::Production
     }
 
+    /// Whether cookies are marked `Secure`. It follows the public address, not the mode: local
+    /// mode runs as production over plain http, where some browsers drop a `Secure` cookie.
+    pub fn secure_cookies(&self) -> bool {
+        self.public_url.scheme() == "https"
+    }
+
     /// Whether a browser on this origin may make changes.
     pub fn allows_origin(&self, origin: &str) -> bool {
         origin == self.public_url.origin().ascii_serialization()
@@ -297,6 +303,8 @@ mod tests {
     fn local_mode_may_use_http() {
         let settings = load(&[("FBOOKS_PUBLIC_URL", "http://localhost:8080")]).unwrap();
         assert!(settings.allows_origin("http://localhost:8080"));
+        assert!(!settings.secure_cookies());
+        assert!(load(&[]).unwrap().secure_cookies());
     }
 
     #[test]

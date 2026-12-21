@@ -94,6 +94,19 @@ pub fn over_limit(limit_bytes: i64) -> ApiError {
     ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "quota_exceeded").with("limit_bytes", limit_bytes)
 }
 
+/// Reads what is left of a refused upload and throws it away, so that the refusal arrives. No
+/// further than the proxy lets through, one MiB past the file limit, and not from a silent sender.
+pub async fn discard(body: &mut Body, max_bytes: u64) {
+    let mut left = max_bytes.saturating_add(1024 * 1024);
+    while let Ok(Some(Ok(frame))) = tokio::time::timeout(IDLE_LIMIT, body.frame()).await {
+        let size = frame.data_ref().map_or(0, |data| data.len() as u64);
+        let Some(rest) = left.checked_sub(size) else {
+            break;
+        };
+        left = rest;
+    }
+}
+
 /// Streams the body to disk, counting what actually arrives (a declared length can lie, or be
 /// missing). The half-written file removes itself if this fails or is abandoned.
 pub async fn receive(app: &App, mut body: Body, max_bytes: u64) -> Result<Arrived, ApiError> {
@@ -112,6 +125,7 @@ pub async fn receive(app: &App, mut body: Body, max_bytes: u64) -> Result<Arrive
         };
         size += data.len() as u64;
         if size > max_bytes {
+            discard(&mut body, max_bytes.saturating_sub(size)).await;
             return Err(too_large(max_bytes));
         }
         hash.update(&data);

@@ -13,3 +13,5 @@ RUN npm run build
 FROM caddy:2
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/build /srv
+# The upload limit here is one MiB above the server's, so that the server is the one to refuse.
+CMD ["sh", "-c", "FBOOKS_CADDY_MAX_UPLOAD_MIB=$(( ${FBOOKS_MAX_UPLOAD_FILE_MB:-100} + 1 )) exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]

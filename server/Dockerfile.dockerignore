@@ -1,0 +1,9 @@
+# Only what the build reads.
+*
+!Cargo.toml
+!Cargo.lock
+!.sqlx
+!migrations
+!seed
+!terms.md
+!src

@@ -146,7 +146,7 @@ struct FoundSession {
 }
 
 pub fn cookie_name(settings: &Settings) -> &'static str {
-    if settings.is_production() {
+    if settings.secure_cookies() {
         // The prefix makes the browser refuse to let another host on the domain set it.
         "__Host-fbooks_session"
     } else {
@@ -159,7 +159,7 @@ pub fn cookie(settings: &Settings, token: String) -> Cookie<'static> {
     Cookie::build((cookie_name(settings), token))
         .path("/")
         .http_only(true)
-        .secure(settings.is_production())
+        .secure(settings.secure_cookies())
         .same_site(SameSite::Lax)
         .max_age(lifetime(settings))
         .build()

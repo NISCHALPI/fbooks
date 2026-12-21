@@ -1,12 +1,15 @@
 # fbooks
 
 A private, invite-only library for a small community. Members upload PDFs and EPUBs, read them in
-the browser on any device, keep bookmarks and notes, and can share books into a catalog that an
-admin curates.
+the browser on any device, keep bookmarks and notes, and can submit books to a shared catalog that
+an admin reviews.
 
-- **Backend:** FastAPI, SQLAlchemy, PostgreSQL 17, Python 3.13 (`backend/`)
+- **Server:** Rust (axum) and PostgreSQL 17 (`server/`)
 - **Frontend:** SvelteKit single-page app with PDF.js and epub.js (`frontend/`)
-- **Deployment:** Docker Compose, on your [Tailscale](https://tailscale.com) network as its own device (`deploy/`)
+- **Deployment:** Docker Compose, on your [Tailscale](https://tailscale.com) network as its own
+  device (`deploy/`)
+
+The rules for who may do what are in [BUGS.md](BUGS.md).
 
 Contents:
 
@@ -31,12 +34,13 @@ a device on your tailnet ──► https://fbooks.<tailnet>.ts.net
 |---|---|---|
 | `tailscale` | Joins your tailnet as the device `fbooks`, holds the HTTPS certificate, forwards to `caddy` | your tailnet, port 443 |
 | `caddy` | Serves the app, forwards `/api` to `api`. Shares the `tailscale` container's network | `tailscale` only |
-| `api` | The FastAPI server. Runs database migrations by itself when it starts | `caddy` only |
+| `api` | The fbooks server. Brings the database tables up to date when it starts | `caddy` only |
 | `db` | PostgreSQL 17, on a network with no route outside Docker | `api` only |
 
 No port is opened on the server, and the server itself doesn't need Tailscale. You need no domain
-name, port forwarding or certificate of your own. The server does need internet access, to reach
-Tailscale and GitHub.
+name, port forwarding or certificate of your own. The server does need internet access: for
+Tailscale, for signing in with GitHub or Google, and for "Fetch details" (Open Library and
+Crossref, which are sent an ISBN or a title and nothing else).
 
 The Compose files in `deploy/` are `docker-compose.yml` (the app, publishing nothing) plus one of
 `docker-compose.tailscale.yml` or `docker-compose.local.yml`. `COMPOSE_FILE` in `deploy/.env`
@@ -53,14 +57,15 @@ and covers) and `fbooks_tailscale` (the device's login).
 
 - [Docker Engine](https://docs.docker.com/engine/install/) with Compose 2.24 or newer, usable
   without `sudo` (`sudo usermod -aG docker $USER`, then log in again);
-- `git` and `python3`;
+- `git`;
 - `/dev/net/tun`, which most servers have (some container-based virtual servers don't).
 
 **In your tailnet's [DNS settings](https://login.tailscale.com/admin/dns)**, turn on **MagicDNS**
 and **HTTPS Certificates**. The certificate puts the device's full name, such as
 `fbooks.tail1234.ts.net`, in public certificate logs.
 
-**A GitHub account**, to register the sign-in. People sign in with it; fbooks keeps no passwords.
+**A GitHub or Google account**, to register the sign-in. People sign in with it; fbooks keeps no
+passwords.
 
 ### 2. Run the setup script
 
@@ -72,29 +77,32 @@ cd fbooks
 
 The script:
 
-1. writes `deploy/.env`, generating the database password and signing key;
+1. writes `deploy/.env`, generating the database password and the cookie secret;
 2. starts the Tailscale container. It asks for an **auth key**; press Enter instead to get a
    **login link**, and open it to add the device to your tailnet;
 3. reads the address the device got, and shows the two URLs to register a GitHub OAuth app with,
    under [github.com/settings/developers](https://github.com/settings/developers);
 4. asks for that app's client ID and secret;
-5. asks for your email, which becomes the first admin. Use your primary, verified GitHub address;
-6. builds and starts everything. The first build takes a few minutes.
+5. asks for your email, which makes you the **owner**. Use your primary, verified GitHub address;
+6. builds and starts everything, and loads the starting set of catalog tags. The first build takes
+   several minutes.
 
 If you'd rather use an auth key, create it under
 [Settings → Keys](https://login.tailscale.com/admin/settings/keys) and leave **Ephemeral** off.
 It is used once and not saved.
 
-**Parameters.** `./setup.sh --help` lists them all. Anything not given is asked for.
+**Parameters.** `./setup.sh --help` lists them all. Anything needed and not given is asked for.
 
 | Option | Environment variable | What it is | Default |
 |---|---|---|---|
-| `--hostname` | `TS_HOSTNAME` | Device name, the first part of the address | `fbooks` |
-| | `TS_AUTHKEY` | Tailscale auth key, first login only | login link |
-| `--github-client-id` | `FBOOKS_GITHUB_CLIENT_ID` | From your GitHub OAuth app | asked |
-| | `FBOOKS_GITHUB_CLIENT_SECRET` | From your GitHub OAuth app | asked |
-| `--admin-email` | `FBOOKS_ADMIN_EMAILS` | Your GitHub email; several can be comma-separated | asked |
-| `--local`, `--url`, `--port` | `FBOOKS_BASE_URL`, `FBOOKS_PORT` | [Without Tailscale](#running-without-tailscale) | |
+| `--device-name` | `FBOOKS_TAILSCALE_DEVICE_NAME` | The first part of the address | `fbooks` |
+| | `FBOOKS_TAILSCALE_AUTH_KEY` | Tailscale auth key, first login only | login link |
+| `--github-client-id` | `FBOOKS_GITHUB_OAUTH_CLIENT_ID` | From your GitHub OAuth app | asked |
+| | `FBOOKS_GITHUB_OAUTH_CLIENT_SECRET` | From your GitHub OAuth app | asked |
+| `--google-client-id` | `FBOOKS_GOOGLE_OAUTH_CLIENT_ID` | From your Google OAuth client | none |
+| | `FBOOKS_GOOGLE_OAUTH_CLIENT_SECRET` | From your Google OAuth client | none |
+| `--owner-email` | `FBOOKS_OWNER_EMAILS` | Who owns the server; several can be comma-separated | asked |
+| `--local`, `--url`, `--port` | `FBOOKS_PUBLIC_URL`, `FBOOKS_LOCAL_PORT` | [Without Tailscale](#running-without-tailscale) | |
 
 Secrets have no option, so they don't end up in your shell history. Without a terminal, pass
 everything as variables.
@@ -103,8 +111,8 @@ everything as variables.
 
 **Google sign-in** can be used instead of GitHub, or as well. Create an OAuth client ID of type
 *Web application* at [console.cloud.google.com](https://console.cloud.google.com/apis/credentials)
-with the redirect URI `<address>/api/auth/google/callback`, put its two values in `deploy/.env` and
-run `./setup.sh` again. Google restricts which addresses it accepts, and this hasn't been tried
+with the redirect URI `<address>/api/auth/google/callback`, then pass its two values to
+`./setup.sh` as above. Google restricts which addresses it accepts, and this hasn't been tried
 with a `ts.net` one.
 
 ### 3. Turn off key expiry
@@ -115,16 +123,12 @@ default) and fbooks is unreachable until it does.
 
 ### 4. First sign-in
 
-1. **Sign in as admin.** Open the address the script printed, from a device on your tailnet, with
-   the account whose email you gave. It becomes an admin and needs no invite. The first visit can be
-   slow while the certificate is fetched.
-2. **Create the catalog tags**, either in **Admin → Tags** or by loading the example set, from
-   `deploy/`:
-   ```sh
-   docker compose exec api python -m app.seed
-   ```
-   Books can't be submitted to the catalog until at least one tag exists.
-3. **Set up nightly backups** now, before anyone uploads anything. See [Backups](#backups).
+1. **Sign in.** Open the address the script printed, from a device on your tailnet, with the
+   account whose email you gave. You are the owner and need no invite. The first visit can be slow
+   while the certificate is fetched.
+2. **Agree to the terms.** Everyone does, the owner included.
+3. **Check the catalog tags** under **Admin → Tags**, and change them to suit you.
+4. **Set up nightly backups** now, before anyone uploads anything. See [Backups](#backups).
 
 ## Letting other people in
 
@@ -138,24 +142,41 @@ Sharing gives them that one device, on which only fbooks answers: not the server
 other machines. Share the device rather than inviting people into your tailnet, where Tailscale's
 default access rules would let them reach everything.
 
-**The fbooks invite.** Create one in **Admin → Invites** and send them the link yourself. If you
-fill in **Only for this email**, it must be the primary, verified address on their GitHub account.
+**The fbooks invite.** Create one under **Admin → Invites** and send them the link yourself. An
+invite can be limited to one email, which must be the verified address at their GitHub or Google
+account.
+
+**Admins.** Someone joins as a member first; then you, as owner, can make them an admin under
+**Admin → Members**.
+
+**Taking someone out.** Suspend or remove them under **Admin → Members**, and also remove their
+share of the device in the Tailscale console. A removed member has 7 days to download their books.
 
 ## Running without Tailscale
 
-To put fbooks behind an HTTPS reverse proxy or tunnel of your own:
+To try fbooks, or to use it on one computer:
+
+```sh
+./setup.sh --local
+```
+
+It is then at `http://localhost:8080` (`--port` changes it), and only reachable from that computer.
+Register that address with GitHub, as the script shows.
+
+To put it behind an HTTPS reverse proxy or tunnel of your own:
 
 ```sh
 ./setup.sh --local --url https://books.example.com
 ```
 
-fbooks then listens on `127.0.0.1:8080` on the server (`--port` changes it). Your proxy must:
+Your proxy must:
 
-- serve HTTPS at exactly the address you gave, and forward to `http://127.0.0.1:8080`;
+- run on the same computer, and forward to `http://127.0.0.1:8080`;
+- serve HTTPS at exactly the address you gave;
 - set `X-Forwarded-For`, so sign-in limits count each visitor separately;
-- accept request bodies of up to 110 MB, or large uploads fail.
+- accept request bodies as large as your upload limit (100 MiB by default), or large uploads fail.
 
-The proxy has to run on the server itself. `./setup.sh --tailscale` switches back.
+`./setup.sh --tailscale` switches back.
 
 ## Running it
 
@@ -189,8 +210,8 @@ docker compose build --pull              # newer base images for the app
 docker image prune -f
 ```
 
-Migrations run by themselves when `api` restarts. `docker image prune -f` removes the old image
-layers an update leaves behind; it never touches your data.
+The server brings the database tables up to date when it starts. `docker image prune -f` removes
+the old image layers an update leaves behind; it never touches your data.
 
 ### Backups
 
@@ -203,7 +224,7 @@ The script runs `docker`, so it needs root or a user in the `docker` group, from
 while the app is running.
 
 - Each run writes a new database dump. Dumps are kept 14 days; set `KEEP_DAYS` to change that.
-- It also copies over any new book files.
+- It also copies over any new books and covers.
 
 **Back up to a second drive.** A backup on the same disk doesn't survive that disk failing.
 Plug in a USB drive formatted as ext4 and find its UUID with `lsblk -f`. Then add this line to
@@ -239,7 +260,9 @@ rsync -a /mnt/backup/fbooks/ you@other-machine:fbooks-backups/
 **Two things to know:**
 
 - `.env` is not in the backup, so keep a copy of it somewhere safe.
-- Book files are never removed from the backup, including books that were later deleted or taken down. If you must erase one, delete it from `files/` in the backup yourself.
+- Books are never removed from the backup, including ones later deleted or taken down, and those of
+  deleted accounts. If you must erase one, delete it from `books/` and `covers/` in the backup, and
+  delete the dumps that mention it, yourself. Old dumps are removed after 14 days.
 
 ### Restoring
 
@@ -247,8 +270,11 @@ rsync -a /mnt/backup/fbooks/ you@other-machine:fbooks-backups/
 ./restore.sh /mnt/backup/fbooks/db/fbooks-20260101T031500Z.dump
 ```
 
-It asks you to type `restore` to confirm. It puts back the database and any missing book files
-(it looks for them in the `files/` folder next to `db/`). The app is offline while it runs.
+It asks you to type `restore` to confirm. It puts back the database and any missing books and
+covers (it looks for them in the `files/` folder next to `db/`). The app is offline while it runs.
+
+The database goes back to how it was at that moment. **Accounts deleted since then come back**, and
+have to be deleted again.
 
 The database being replaced is kept under another name, and the script prints how to remove it
 once you're happy.
@@ -258,7 +284,7 @@ once you're happy.
 1. Install what [step 1](#1-what-you-need) lists, and clone the repository.
 2. Copy your saved `.env` to `deploy/.env`, and the backup folder across.
 3. In the Tailscale admin console, remove the old `fbooks` device, so the new one gets the same name
-   and your GitHub URLs keep working.
+   and your sign-in URLs keep working.
 4. Run `./setup.sh`.
 5. From `deploy/`, run `./restore.sh` on the newest dump.
 
@@ -270,79 +296,84 @@ once you're happy.
 | Tailscale | `docker compose exec tailscale tailscale status` | the `fbooks` device, not logged out |
 | Forwarding | `docker compose exec tailscale tailscale serve status` | your address, proxying to `127.0.0.1:80` |
 | The app | open `<address>/api/healthz` | `{"status":"ok"}` |
-| Recent errors | `docker compose logs --tail 100 api` | no tracebacks |
+| Recent errors | `docker compose logs --tail 100 api` | no `ERROR` lines |
 | Disk space | `df -h /` | well under 90% used |
 
-Container logs are capped at 50 MB per container, so they won't fill the disk.
+Container logs are capped at 50 MB per container, so they won't fill the disk. The free disk space
+is also shown in the app, under **Admin → Members**.
 
 ### Limits
 
-| What | Default | Where to change it |
+Storage per member (2 GB to begin with) is set in the app, under **Admin → Members**. The others go
+in `deploy/.env`, followed by `docker compose up -d`:
+
+| What | Default | Setting |
 |---|---|---|
-| Size of one book | 100 MB | `FBOOKS_MAX_UPLOAD_BYTES`, and `max_size` in `deploy/Caddyfile` |
-| Storage per member | 2 GB | `FBOOKS_USER_QUOTA_BYTES` |
-| Uploads per member | 120 an hour | `FBOOKS_RATE_LIMIT_UPLOADS` |
-| Reports per member | 20 an hour | `FBOOKS_RATE_LIMIT_REPORTS` |
-| New tags per member | 300 an hour | `FBOOKS_RATE_LIMIT_NEW_TAGS` |
-| Sign-in attempts and invite checks, per IP | 120 per 10 minutes | `FBOOKS_RATE_LIMIT_PUBLIC` |
+| Size of one book, in MiB | 100 | `FBOOKS_MAX_UPLOAD_FILE_MB` |
+| Uploads per member, an hour | 120 | `FBOOKS_MAX_UPLOADS_PER_HOUR` |
+| Reports per member, an hour | 20 | `FBOOKS_MAX_REPORTS_PER_HOUR` |
+| New tags per member, an hour | 300 | `FBOOKS_MAX_NEW_TAGS_PER_HOUR` |
+| "Fetch details" per member, an hour | 60 | `FBOOKS_MAX_DETAIL_LOOKUPS_PER_HOUR` |
+| Sign-in attempts and invite checks, per address, per 10 minutes | 120 | `FBOOKS_MAX_SIGN_IN_ATTEMPTS_PER_10_MINUTES` |
+| How long a sign-in lasts, in days | 30 | `FBOOKS_STAY_SIGNED_IN_DAYS` |
+| How long an invite works, in days | 7 | `FBOOKS_INVITE_VALID_DAYS` |
 
-Add any of the `FBOOKS_*` variables to `deploy/.env` and run `docker compose up -d` to apply it.
-After changing the Caddyfile, run `docker compose up -d --build caddy`.
-
-Rate limits are counted in memory, which assumes the API runs as a single process (as the image
-does). They reset when it restarts.
+The hourly and sign-in limits are counted in memory, and start again when the server restarts.
 
 ## Troubleshooting
 
 | What you see | Likely cause and fix |
 |---|---|
-| `api` keeps restarting | `docker compose logs api` names the problem. Usually a setting missing from `.env`, or `POSTGRES_PASSWORD` changed after the first start. |
+| `api` keeps restarting | `docker compose logs api` names the problem. Usually a setting missing from `.env`, or `FBOOKS_DATABASE_PASSWORD` changed after the first start. |
 | The address doesn't load | Your device isn't connected to Tailscale, or the containers are down: run `docker compose up -d`, then see [health checks](#checking-its-health). |
 | It stays unreachable after a reboot or a Tailscale restart | `caddy` normally rejoins by itself within a minute. If not, run `docker compose up -d`. |
 | The `tailscale` container asks to log in again | Its key expired, or the device was removed. `docker compose logs tailscale` shows a new login link. Then turn off key expiry (step 3). |
 | The device is called `fbooks-1` | An older `fbooks` device still exists. Remove it, rename this one in the console, then run `./setup.sh` again. |
 | A shared user can't open it | They haven't accepted the share, or your access rules don't let shared users reach port 443. |
-| Sign-in fails with "redirect_uri mismatch" or similar | The callback URL registered with GitHub must be `FBOOKS_BASE_URL` from `.env` followed by `/api/auth/github/callback`. Run `./setup.sh` after renaming the device or tailnet. |
-| Actions fail with "Cross-origin request blocked" | `FBOOKS_BASE_URL` doesn't match the address in your browser. |
+| Sign-in fails with "redirect_uri mismatch" or similar | The callback URL registered with GitHub must be `FBOOKS_PUBLIC_URL` from `.env` followed by `/api/auth/github/callback`. Run `./setup.sh` after renaming the device or tailnet. |
+| Changes are refused as coming from another site | `FBOOKS_PUBLIC_URL` doesn't match the address in your browser. `localhost` and `127.0.0.1` count as different addresses. |
 | Sign-in fails for everyone | Check the clock with `timedatectl`. Sign-in tokens and certificates depend on the time. |
-| An invited person sees "This invite can't be used" | The invite expired, was used up, was revoked, or is for a different email. Create a new one in **Admin → Invites**. |
-| The build stops with "Killed" or runs out of memory | Not enough memory. Add swap, or use a bigger machine. |
-| Uploads of large books fail | They're over the size limit; see [Limits](#limits). |
+| An invited person sees "This invite can't be used" | The invite expired, was used up, was revoked, or is for a different email. Create a new one under **Admin → Invites**. |
+| The build stops with "Killed" or runs out of memory | Not enough memory to build the server. Add swap, or use a bigger machine. |
 
 ## Developing
 
-You need Docker, [uv](https://docs.astral.sh/uv/), Node 22.17+ and poppler (`poppler-utils`).
+You need Docker and Node 24. Rust runs inside Docker (`server/dev.sh`), so it needn't be installed.
 
 ```sh
 # Postgres on localhost:5432
 docker compose -f deploy/docker-compose.dev.yml up -d
 
-# API on :8000
-cd backend
-cp .env.example .env
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+# The server on :8000
+export FBOOKS_MODE=development FBOOKS_ALLOW_TEST_SIGN_IN=true
+export FBOOKS_PUBLIC_URL=http://localhost:5173 FBOOKS_OWNER_EMAILS=you@example.com
+export FBOOKS_DATABASE_URL=postgres://fbooks:fbooks@localhost:5432/fbooks_local_test
+export SQLX_OFFLINE=true   # build from the committed query data in server/.sqlx/
+server/dev.sh cargo run -- reset-test-database   # the first time, and to start over
+server/dev.sh cargo run
 
-# Frontend on :5173, in a second terminal
+# The frontend on :5173, in a second terminal
 cd frontend
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. With the example `.env`, the login page has a development sign-in that
-needs no provider; use `you@example.com` as the email to be an admin. It cannot be enabled in
-production.
+Open http://localhost:5173. The login page then has a test sign-in that needs no provider; use
+`you@example.com` to be the owner. The server refuses to start with it in production.
 
 ### Tests
 
 ```sh
-cd backend && uv run ruff check . && uv run pytest
-cd frontend && npm run check && npx playwright test   # stop the dev servers first
+server/check.sh                                              # needs the development database
+cd frontend && npm run check && npx playwright test          # stop the dev servers first
 ```
 
-After changing API routes or response models, run `npm run gen:api` in `frontend/` to regenerate
-the typed client.
+After changing API routes or response types, run `npm run gen:api` in `frontend/` to regenerate
+the typed client. After changing a database query, run
+`server/dev.sh cargo sqlx prepare -- --all-targets` and commit `server/.sqlx/`.
+
+**Database changes** go in a new file in `server/migrations/`. Once a server has been set up, don't
+edit an earlier one: the server refuses to start on a database made from a different version of it.
 
 **Against a production stack.** One test checks the real build behind Caddy: the
 Content-Security-Policy, the security headers and the `/api` proxy. It only reads, so it is safe to

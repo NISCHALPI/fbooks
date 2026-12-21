@@ -40,7 +40,7 @@ fn attempt_cookie(app: &App, value: String) -> Cookie<'static> {
     Cookie::build((ATTEMPT_COOKIE, value))
         .path("/api/auth")
         .http_only(true)
-        .secure(app.settings.is_production())
+        .secure(app.settings.secure_cookies())
         // Strict would keep it from being sent on the way back from the provider.
         .same_site(SameSite::Lax)
         .max_age(time::Duration::minutes(10))

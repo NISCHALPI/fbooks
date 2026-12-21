@@ -55,9 +55,8 @@ Rarely changed:
 | `FBOOKS_INVITE_VALID_DAYS` | How long an invite link works |
 | `FBOOKS_MAX_SIGN_IN_ATTEMPTS_PER_10_MINUTES` | Per visitor address |
 | `FBOOKS_MAX_UPLOADS_PER_HOUR`, `FBOOKS_MAX_REPORTS_PER_HOUR`, `FBOOKS_MAX_NEW_TAGS_PER_HOUR`, `FBOOKS_MAX_DETAIL_LOOKUPS_PER_HOUR` | Per member |
-| `FBOOKS_TRUSTED_PROXY_ADDRESSES` | Which proxy may say who the visitor is |
 
-Set by Compose or tests, not by you: `FBOOKS_MODE` (production or development), `FBOOKS_DATABASE_URL`, `FBOOKS_FILE_STORAGE_DIR`, `FBOOKS_DEV_FRONTEND_URLS` (extra addresses the cross-site check accepts, such as the Vite dev server), `FBOOKS_CADDY_LISTEN_ADDRESS`, `FBOOKS_ALLOW_TEST_SIGN_IN` (refused in production).
+Set by Compose or tests, not by you: `FBOOKS_MODE` (production or development), `FBOOKS_DATABASE_URL`, `FBOOKS_FILE_STORAGE_DIR`, `FBOOKS_DEV_FRONTEND_URLS` (extra addresses the cross-site check accepts, such as the Vite dev server), `FBOOKS_TRUSTED_PROXY_ADDRESSES` and `FBOOKS_CADDY_TRUSTED_PROXY_ADDRESSES` (which proxy the server, and Caddy, believe about who the visitor is), `FBOOKS_CADDY_LISTEN_ADDRESS`, `FBOOKS_ALLOW_TEST_SIGN_IN` (refused in production).
 
 The per-member storage limit is not a setting: you set it in the app (#13). `COMPOSE_FILE` keeps its name because it belongs to Docker. Compose passes our values on under the names the Postgres and Tailscale images expect.
 
@@ -179,17 +178,26 @@ Notes from building it:
 
 ### 7. Deployment
 
-- [ ] Dockerfile: build in stages, run on Debian slim with poppler, rsync, `prlimit` and `ca-certificates` (without it, sign-in can't reach GitHub or Google).
-- [ ] Decide whether the cookie's `Secure` flag should follow the public address rather than the mode: local mode runs as production over plain http.
-- [ ] Compose files, Caddy and `.env.example` with the new setting names. Caddy's upload limit follows `FBOOKS_MAX_UPLOAD_FILE_MB` instead of a fixed 110 MB.
-- [ ] `setup.sh` rewritten for them, without needing Python on the computer. It runs `fbooks seed`.
-- [ ] `backup.sh` and `restore.sh` checked against the new server.
-- [ ] README rewritten; `backend/` removed.
-- [ ] Check speed with a few thousand books: library list, catalog search, partial file request.
-- [ ] End to end: local mode, backup and restore, the production browser test, Tailscale mode.
+- [x] Dockerfile: build in stages, run on Debian slim with poppler, rsync, `prlimit` and `ca-certificates` (without it, sign-in can't reach GitHub or Google).
+- [x] Decide whether the cookie's `Secure` flag should follow the public address rather than the mode: local mode runs as production over plain http. (It follows the address.)
+- [x] Compose files, Caddy and `.env.example` with the new setting names. Caddy's upload limit follows `FBOOKS_MAX_UPLOAD_FILE_MB` instead of a fixed 110 MB.
+- [x] `setup.sh` rewritten for them, without needing Python on the computer. It runs `fbooks seed`.
+- [x] `backup.sh` and `restore.sh` checked against the new server.
+- [x] README rewritten; `backend/` removed.
+- [x] Check speed with a few thousand books: library list, catalog search, partial file request.
+- [ ] End to end: local mode, backup and restore, the production browser test, Tailscale mode. (All done but Tailscale mode, which needs your auth key.)
 - [ ] Sign in for real with GitHub and Google: so far they are only tested against a stand-in.
 
 **Done when:** on a fresh `./setup.sh` you can sign in, upload, submit, approve and read.
+
+Notes from building it:
+
+- Checked on a fresh local setup: upload, submit, approve and read in a browser, using sessions made directly in the database instead of a real sign-in.
+- Tailscale mode was run up to the login link, and the path from its container through Caddy to the server was checked.
+- With 5,000 catalog books and 6,000 in one library: library list 47–53 ms, catalog search 26–59 ms, 64 KiB from the middle of a 90 MB file 2 ms. The catalog page's shelves take about 220 ms; they were not one of the three.
+- A refused upload is now read to the end before the answer is sent. Without that, Caddy answered "bad gateway" for a file just over the limit.
+- That reading also happens when an upload is refused for being one too many: it costs bandwidth, at most the file limit, and no upload slot is held during it.
+- Fixed from phase 6: deleting an account while its upload was arriving could answer with a server error.
 
 ## Visual fixes (any time)
 
@@ -225,3 +233,6 @@ Each is checked in a browser with long titles and a narrow window.
 - A suspended person who is then removed can still download.
 - Nobody being removed can be made an admin.
 - The download also has your notes on catalog books, since deleting the account deletes them too.
+- Local mode is `http://localhost:8080` unless you give it an HTTPS address of your own.
+- `setup.sh` loads the starting tags only while the catalog has none, so tags you delete stay deleted.
+- Caddy's upload limit is one MiB above the server's, so that the server is the one to refuse.
