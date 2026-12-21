@@ -20,6 +20,7 @@ Contents:
 - [Running it](#running-it): starting and stopping, updates, backups, restoring, health checks, limits
 - [Troubleshooting](#troubleshooting)
 - [Developing](#developing): running it locally, the project layout, tests
+- [License](#license)
 
 ## What it does
 
@@ -461,3 +462,7 @@ PROD_URL=https://fbooks.tail1234.ts.net npx playwright test -c playwright.prod.c
 ```
 
 On a server set up with `--local`, leave `PROD_URL` out: the test then uses `http://localhost:8080`.
+
+## License
+
+fbooks is released under the [MIT License](LICENSE).
