@@ -353,6 +353,9 @@ CREATE TABLE reports (
         REFERENCES books (id, scope_id) ON DELETE CASCADE
 );
 CREATE INDEX ON reports (book_id);
+-- One open report per person and book, even when two arrive at once.
+CREATE UNIQUE INDEX reports_one_open_per_reporter ON reports (book_id, reporter_id)
+    WHERE status = 'open';
 
 -- A submitter asking for their catalog book to be removed.
 CREATE TABLE removal_requests (

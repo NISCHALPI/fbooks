@@ -204,10 +204,11 @@ pub enum How<'a> {
 pub async fn delete(app: &App, id: Uuid, how: How<'_>) -> Result<bool, ApiError> {
     let mut transaction = app.db.begin().await?;
 
-    // Waiting submissions are locked before the person: an admin approving one holds the book
-    // and then needs the person.
+    // Every book the deletion touches is locked before the person, the order used everywhere
+    // else: whoever acts on one of them (an admin approving, removing or answering, the member
+    // submitting) holds the book and then needs the person (BUGS.md #18).
     sqlx::query!(
-        "SELECT id FROM books WHERE submitted_by = $1 AND catalog_status = 'pending'
+        "SELECT id FROM books WHERE owner_id = $1 OR submitted_by = $1
          ORDER BY id FOR UPDATE",
         id,
     )

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.title, b.catalog_status AS \"status!\", b.submitted_by, u.name AS \"submitter?\"\n           FROM books b LEFT JOIN users u ON u.id = b.submitted_by\n           WHERE b.id = $1 AND b.owner_id IS NULL\n           FOR UPDATE OF b",
+  "query": "SELECT b.title, b.catalog_status AS \"status!\", b.submitted_by, u.name AS \"submitter?\"\n           FROM books b LEFT JOIN users u ON u.id = b.submitted_by\n           WHERE b.id = $1 AND b.owner_id IS NULL\n           FOR NO KEY UPDATE OF b",
   "describe": {
     "columns": [
       {
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "2fbd96946591ea3989c8d6db1093b9597dc6a7fe772ec6c9099216a644b529f5"
+  "hash": "2a1775a709b15e92dc4003bda907450b692fbc1f6b0ba0300bde3cbf40e3bbc2"
 }

@@ -195,6 +195,11 @@ export class ProgressSync {
 				}
 				return;
 			}
+			// The book is gone, or this account may no longer read it: asking again won't help.
+			if (res.status === 404 || res.status === 403) {
+				this.blocked = true;
+				return;
+			}
 			if (!res.ok) throw new Error(String(res.status));
 			this.sentKey = this.key(pos);
 			// Also for keepalive saves: a tab that was only hidden comes back and saves again.

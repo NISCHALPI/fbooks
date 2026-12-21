@@ -129,11 +129,14 @@ async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Locked, ApiError> {
     .await?
     .ok_or_else(ApiError::not_found)?;
     lock_file(db, &sha256).await?;
+    // Not `FOR UPDATE`: that would also block the key-share lock a foreign key takes, so a tag
+    // change (tree lock, then a `book_tags` row pointing here) and an approval (this lock, then
+    // the tree lock) would deadlock (BUGS.md #17). Deleting the book takes the stronger lock then.
     let row = sqlx::query!(
         r#"SELECT b.title, b.catalog_status AS "status!", b.submitted_by, u.name AS "submitter?"
            FROM books b LEFT JOIN users u ON u.id = b.submitted_by
            WHERE b.id = $1 AND b.owner_id IS NULL
-           FOR UPDATE OF b"#,
+           FOR NO KEY UPDATE OF b"#,
         id,
     )
     .fetch_optional(db)
@@ -480,22 +483,25 @@ async fn unpublish(db: &mut PgConnection, id: Uuid) -> Result<bool, sqlx::Error>
     sweep(db, id).await
 }
 
-/// Marks the open request for this book as decided. Returns whether there was one.
+/// Marks the open request for this book as decided: the one named, or any. Returns whether there
+/// was one.
 async fn settle_request(
     db: &mut PgConnection,
     admin: &CurrentUser,
     book: Uuid,
+    request: Option<Uuid>,
     approved: bool,
     note: Option<&str>,
 ) -> Result<bool, sqlx::Error> {
     let done = sqlx::query!(
         "UPDATE removal_requests
          SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4
-         WHERE book_id = $1 AND status = 'open'",
+         WHERE book_id = $1 AND status = 'open' AND ($5::uuid IS NULL OR id = $5)",
         book,
         if approved { "approved" } else { "refused" },
         admin.id,
         note,
+        request,
     )
     .execute(db)
     .await?;
@@ -509,12 +515,28 @@ pub async fn remove(
     id: Uuid,
     why: Option<&str>,
 ) -> Result<(), ApiError> {
+    remove_answering(db, storage, admin, id, None, why).await
+}
+
+/// Removes a published book. Given a request, it is that request being approved: if someone
+/// answered it meanwhile, nothing happens (BUGS.md #19).
+async fn remove_answering(
+    db: &PgPool,
+    storage: &Storage,
+    admin: &CurrentUser,
+    id: Uuid,
+    request: Option<Uuid>,
+    why: Option<&str>,
+) -> Result<(), ApiError> {
     let why = why.and_then(|why| extract::clean(why, MAX_REASON, true));
     let mut transaction = db.begin().await?;
     let book = lock(&mut transaction, id).await?;
     book.require(CatalogStatus::Published)?;
     // Removing a book someone asked to have removed answers them.
-    let asked = settle_request(&mut transaction, admin, id, true, why.as_deref()).await?;
+    let asked = settle_request(&mut transaction, admin, id, request, true, why.as_deref()).await?;
+    if request.is_some() && !asked {
+        return Err(wrong_state());
+    }
     let (event, kind) = if asked {
         ("removal_approved", "removal_approved")
     } else {
@@ -585,7 +607,7 @@ pub async fn approve_removal(
     note: Option<&str>,
 ) -> Result<(), ApiError> {
     let id = book_of_request(db, request).await?;
-    remove(db, storage, admin, id, note).await
+    remove_answering(db, storage, admin, id, Some(request), note).await
 }
 
 pub async fn refuse_removal(
@@ -598,7 +620,16 @@ pub async fn refuse_removal(
     let id = book_of_request(db, request).await?;
     let mut transaction = db.begin().await?;
     let book = lock(&mut transaction, id).await?;
-    if !settle_request(&mut transaction, admin, id, false, note.as_deref()).await? {
+    if !settle_request(
+        &mut transaction,
+        admin,
+        id,
+        Some(request),
+        false,
+        note.as_deref(),
+    )
+    .await?
+    {
         return Err(wrong_state());
     }
     record(
