@@ -72,6 +72,16 @@
 		box-shadow: var(--cover-shadow);
 		isolation: isolate;
 	}
+	/* A hairline edge, so a white first page still reads as a book on a light background. */
+	.cover::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+		pointer-events: none;
+	}
 	/* A hint of a spine on every cover. */
 	.cover::after {
 		content: '';
@@ -143,6 +153,7 @@
 	.progress {
 		position: absolute;
 		inset: auto 0 0 0;
+		z-index: 2;
 		height: 4px;
 		background: rgb(0 0 0 / 0.35);
 	}

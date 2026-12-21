@@ -4,6 +4,8 @@
 	import Reader from '#lib/components/Reader.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import BookX from '@lucide/svelte/icons/book-x';
 
 	type Book = components['schemas']['Book'];
 
@@ -21,13 +23,34 @@
 <svelte:head><title>{book ? `${book.title} · fbooks` : 'Reading · fbooks'}</title></svelte:head>
 
 {#if missing}
-	<h1>Book not found</h1>
-	<p class="muted">It may have been removed, or it isn’t in your library.</p>
-	<a class="btn" href="/library">Back to your library</a>
+	<div class="screen">
+		<EmptyState icon={BookX} title="Book not found">
+			It may have been removed, or it isn’t in your library.
+			{#snippet actions()}<a class="btn" href="/library">Back to your library</a>{/snippet}
+		</EmptyState>
+	</div>
 {:else if book}
 	{#key book.id}
 		<Reader {book} />
 	{/key}
 {:else}
-	<p class="muted" aria-live="polite">Opening…</p>
+	<div class="screen" aria-live="polite">
+		<span class="loading-bar late" aria-hidden="true"></span>
+		<span class="sr-only">Opening…</span>
+	</div>
 {/if}
+
+<style>
+	/* The reader has no app chrome around it; these fill the screen the same way it does. */
+	.screen {
+		position: fixed;
+		inset: 0;
+		display: grid;
+		place-content: center;
+		padding: 1rem;
+		background: var(--bg);
+	}
+	.late {
+		animation: appear-late 0.3s ease-out 0.4s both;
+	}
+</style>

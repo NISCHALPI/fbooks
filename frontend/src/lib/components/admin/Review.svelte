@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BookCover from '#lib/components/BookCover.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
@@ -79,32 +80,37 @@
 	{#each items as i (i.book.id)}
 		{@const b = i.book}
 		<li class="card" data-testid="review">
-			<div>
-				<strong>{b.title}</strong>
-				<div class="muted small">
-					{[b.author, b.publisher, b.published_year, b.edition, b.isbn].filter(Boolean).join(' · ')}
-				</div>
-				<div class="muted small">
-					{b.format.toUpperCase()} · from {i.submitted_by ?? 'a former member'}
-				</div>
+			<div class="cover" aria-hidden="true">
+				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} />
 			</div>
-			{#if b.description}<p class="desc">{b.description}</p>{/if}
-			<TagPicker {tags} value={i.picked} disabled={busy} onchange={(ids) => (i.picked = ids)} />
-			{#if i.suggested_tag}
-				<label class="small">
-					Suggested new tag{i.suggested_tag.parent_id && tags.length
-						? ` under ${label(tags, i.suggested_tag.parent_id)}`
-						: ''} (change it, or clear it to leave it out)
-					<input bind:value={i.newName} maxlength="100" />
-				</label>
-			{/if}
-			<div class="actions">
-				<a class="btn secondary" href="/read/{b.id}">Read it</a>
-				<a class="btn secondary" href="/book/{b.id}">Edit details</a>
-				<button class="btn" disabled={busy || (!i.picked.length && !i.newName.trim())} onclick={() => approve(i)}>
-					Approve
-				</button>
-				<button class="btn secondary" disabled={busy} onclick={() => reject(i)}>Reject</button>
+			<div class="body">
+				<div>
+					<strong class="title">{b.title}</strong>
+					<div class="muted small">
+						{[b.author, b.publisher, b.published_year, b.edition, b.isbn].filter(Boolean).join(' · ')}
+					</div>
+					<div class="muted small">
+						{b.format.toUpperCase()} · from {i.submitted_by ?? 'a former member'}
+					</div>
+				</div>
+				{#if b.description}<p class="desc">{b.description}</p>{/if}
+				<TagPicker {tags} value={i.picked} disabled={busy} onchange={(ids) => (i.picked = ids)} />
+				{#if i.suggested_tag}
+					<label class="small">
+						Suggested new tag{i.suggested_tag.parent_id && tags.length
+							? ` under ${label(tags, i.suggested_tag.parent_id)}`
+							: ''} (change it, or clear it to leave it out)
+						<input bind:value={i.newName} maxlength="100" />
+					</label>
+				{/if}
+				<div class="actions">
+					<a class="btn secondary" href="/read/{b.id}">Read it</a>
+					<a class="btn secondary" href="/book/{b.id}">Edit details</a>
+					<button class="btn" disabled={busy || (!i.picked.length && !i.newName.trim())} onclick={() => approve(i)}>
+						Approve
+					</button>
+					<button class="btn secondary" disabled={busy} onclick={() => reject(i)}>Reject</button>
+				</div>
 			</div>
 		</li>
 	{/each}
@@ -120,9 +126,28 @@
 	}
 	li {
 		display: grid;
-		gap: 0.75rem;
+		grid-template-columns: 4.5rem minmax(0, 1fr);
+		align-items: start;
+		gap: 1rem 1.25rem;
 		padding: 1rem;
 		overflow-wrap: anywhere;
+	}
+	.body {
+		display: grid;
+		gap: 0.75rem;
+		min-width: 0;
+	}
+	.title {
+		font-family: var(--serif);
+		font-size: var(--text-16);
+	}
+	@media (max-width: 479px) {
+		li {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.cover {
+			width: 4.5rem;
+		}
 	}
 	.small {
 		font-size: var(--text-14);

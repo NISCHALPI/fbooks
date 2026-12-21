@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Select from '#lib/ui/Select.svelte';
+	import { tip } from '#lib/ui/tooltip.js';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Tags from '@lucide/svelte/icons/tags';
 	import TagBranches from '#lib/components/TagBranches.svelte';
@@ -187,7 +188,8 @@
 		<div class="row" data-testid="tag-row">
 			<span class="name">
 				{t.name}
-				<span class="muted small">· {t.count}{t.aliases.length ? ` · ${t.aliases.join(', ')}` : ''}</span>
+				<span class="count" use:tip={`${t.count} ${t.count === 1 ? 'book' : 'books'}`}>{t.count}<span class="sr-only"> {t.count === 1 ? 'book' : 'books'}</span></span>
+				{#if t.aliases.length}<span class="muted small">also {t.aliases.join(', ')}</span>{/if}
 			</span>
 			<button class="btn ghost small" onclick={() => edit(t)}>Edit<span class="sr-only"> {t.name}</span></button>
 		</div>
@@ -200,7 +202,9 @@
 	</EmptyState>
 {/if}
 
-<TagBranches {tags} {row} />
+{#if tags.length}
+	<div class="card tree"><TagBranches {tags} {row} /></div>
+{/if}
 
 <style>
 	.new {
@@ -240,6 +244,22 @@
 	}
 	.row button {
 		color: var(--accent);
+	}
+	.tree {
+		padding: 0.5rem 0.75rem;
+	}
+	.count {
+		display: inline-block;
+		min-width: 1.5rem;
+		margin-left: 0.35rem;
+		padding: 0 0.4rem;
+		border-radius: 999px;
+		background: var(--sunken);
+		color: var(--muted);
+		font-size: var(--text-12);
+		font-weight: 500;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
 	}
 	.small {
 		font-size: var(--text-13);

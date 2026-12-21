@@ -33,6 +33,9 @@
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import Minimize from '@lucide/svelte/icons/minimize';
 	import XIcon from '@lucide/svelte/icons/x';
+	import BookX from '@lucide/svelte/icons/book-x';
+	import BookCover from '#lib/components/BookCover.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -409,14 +412,23 @@
 	<div class="stage" class:epub={!isPdf} bind:this={stage} data-testid="stage"></div>
 
 	{#if status === 'loading'}
-		<div class="overlay" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span class="opening">Opening…</span></div>
+		<!-- The book's own cover while it opens. Shown after a moment, so a quick open doesn't flash. -->
+		<div class="overlay opening" aria-live="polite">
+			<div class="opening-cover" aria-hidden="true">
+				<BookCover id={book.id} title={book.title} author={book.author} hasCover={book.has_cover} format={book.format} eager />
+			</div>
+			<span class="loading-bar" aria-hidden="true"></span>
+			<span class="opening-text">Opening…</span>
+		</div>
 	{:else if status === 'error'}
-		<div class="overlay error" role="alert">
-			<p>{errorText}</p>
-			<p>
-				<a class="btn secondary" href="/api/books/{book.id}/file" data-sveltekit-reload>Open the original file</a>
-				<a class="btn secondary" href="/library">Back to library</a>
-			</p>
+		<div class="overlay">
+			<EmptyState icon={BookX} title="Couldn’t open this book" tone="error">
+				{errorText}
+				{#snippet actions()}
+					<a class="btn secondary" href="/api/books/{book.id}/file" data-sveltekit-reload>Open the original file</a>
+					<a class="btn secondary" href="/library">Back to library</a>
+				{/snippet}
+			</EmptyState>
 		</div>
 	{/if}
 
@@ -605,23 +617,6 @@
 		--accent-hover: #634822;
 		--accent-soft: color-mix(in srgb, #7a5a2e 14%, var(--bg));
 	}
-	.spinner {
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		border: 2.5px solid var(--line);
-		border-top-color: var(--accent);
-		animation: spin 0.8s linear infinite;
-	}
-	.opening {
-		font-size: var(--text-14);
-		color: var(--muted);
-	}
-	@keyframes spin {
-		to {
-			rotate: 360deg;
-		}
-	}
 	.stage {
 		position: absolute;
 		inset: var(--bar-h) 0 var(--bar-h) 0;
@@ -743,8 +738,16 @@
 		z-index: 2;
 		background: var(--bg);
 	}
-	.overlay.error p {
-		margin: 0.25rem 0;
+	.opening > * {
+		animation: appear-late 0.3s ease-out 0.25s both;
+	}
+	.opening-cover {
+		width: 7.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.opening-text {
+		font-size: var(--text-13);
+		color: var(--muted);
 	}
 	.edge {
 		position: absolute;
