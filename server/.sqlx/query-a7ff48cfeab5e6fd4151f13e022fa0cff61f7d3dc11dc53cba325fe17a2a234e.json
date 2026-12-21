@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_item_tags (user_id, book_id, tag_id)\n         SELECT user_id, book_id, $2 FROM library_item_tags WHERE tag_id = $1\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a7ff48cfeab5e6fd4151f13e022fa0cff61f7d3dc11dc53cba325fe17a2a234e"
+}

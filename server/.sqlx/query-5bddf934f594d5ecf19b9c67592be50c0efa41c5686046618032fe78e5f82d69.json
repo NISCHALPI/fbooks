@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT file_sha256 FROM books WHERE id = $1 AND owner_id IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "file_sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5bddf934f594d5ecf19b9c67592be50c0efa41c5686046618032fe78e5f82d69"
+}

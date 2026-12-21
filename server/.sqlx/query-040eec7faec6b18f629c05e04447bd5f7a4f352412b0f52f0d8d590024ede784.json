@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM books WHERE id = $1 AND catalog_status = 'removed'\n         AND NOT EXISTS (SELECT 1 FROM library_items WHERE book_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "040eec7faec6b18f629c05e04447bd5f7a4f352412b0f52f0d8d590024ede784"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET suspended_at = coalesce(suspended_at, now()) WHERE id = $1 AND role = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "876b8352a82299dd353ca7a80d4654638506555a4dd0408b5778f0368de77295"
+}

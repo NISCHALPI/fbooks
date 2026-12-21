@@ -1,0 +1,42 @@
+<script lang="ts">
+	import { DOWNLOAD_URL, deleteAccount } from '#lib/account.js';
+	import { session } from '#lib/session.svelte.js';
+</script>
+
+<svelte:head><title>Your account · fbooks</title></svelte:head>
+
+<div class="page-head"><h1>Your account</h1></div>
+
+<section class="card">
+	<h2>Take your books with you</h2>
+	<p class="muted">One zip file of your personal books, with your notes, highlights and bookmarks.</p>
+	<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
+</section>
+
+<section class="card">
+	<h2>Delete your account</h2>
+	{#if session.user?.role === 'owner'}
+		<p class="muted">
+			You own this server, so your account can’t be deleted here. Take your address off the owner
+			list first.
+		</p>
+	{:else}
+		<p class="muted">Deleted at once, with your personal books, notes and reading history.</p>
+		<button class="btn danger" onclick={deleteAccount}>Delete my account</button>
+	{/if}
+</section>
+
+<style>
+	section {
+		padding: 1rem 1.25rem;
+		margin-bottom: 1rem;
+		max-width: 36rem;
+	}
+	h2 {
+		font-size: 1.05rem;
+		margin: 0 0 0.25rem;
+	}
+	p {
+		margin: 0 0 0.9rem;
+	}
+</style>

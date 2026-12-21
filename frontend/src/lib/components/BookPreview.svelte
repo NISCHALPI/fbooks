@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import { formatBytes } from '#lib/errors.js';
 	import { filterUrl, label, type Tag } from '#lib/tags.js';
@@ -43,10 +43,10 @@
 		bookTags = null;
 		if (!id) return;
 		const mine = ++request;
-		void api
-			.GET('/api/books/{book_id}/details', { params: { path: { book_id: id } } })
+		void server
+			.GET('/api/books/{id}', { params: { path: { id } } })
 			.then((r) => {
-				if (mine === request) bookTags = r.data?.catalog_tags ?? [];
+				if (mine === request) bookTags = r.data?.catalog?.tags ?? [];
 			})
 			.catch(() => {
 				if (mine === request) bookTags = [];
@@ -79,28 +79,27 @@
 				<div class="min-w-0">
 					<h2 id="preview-title">{b.title}</h2>
 					<p class="author">{b.author ?? 'Unknown author'}</p>
-					<p class="muted mt-2 text-sm">Shared by {item.owner_name || 'a member'}</p>
 				</div>
 			</div>
 
 			<div class="facts">
+				{#if owned}<span class="chip in-lib"><Check size={13} strokeWidth={3} /> In your library</span>{/if}
 				<span class="chip">{b.format.toUpperCase()}</span>
 				<span class="chip">{formatBytes(b.size_bytes)}</span>
 				{#if b.language}<span class="chip">{b.language}</span>{/if}
 				<span class="chip">{item.readers} {item.readers === 1 ? 'reader' : 'readers'}</span>
-				<span class="chip">Uploaded {published}</span>
+				<span class="chip">Shared {published}</span>
 			</div>
 
 			<div class="actions">
 				{#if owned}
 					<a class="btn" href="/read/{b.id}"><BookOpen size={18} /> Read</a>
-					<span class="in-lib"><Check size={16} strokeWidth={2.5} /> In your library</span>
 				{:else}
 					<button class="btn" disabled={adding} onclick={() => onadd(item)}>
 						<Plus size={18} />{adding ? 'Adding…' : 'Add to my library'}
 					</button>
 				{/if}
-				<a class="btn ghost ml-auto" href="/book/{b.id}">Open details</a>
+				<a class="btn secondary" href="/book/{b.id}">Open details</a>
 			</div>
 
 			{#if b.description}
@@ -174,6 +173,7 @@
 	.author {
 		margin: 0.3rem 0 0;
 		color: var(--muted);
+		overflow-wrap: anywhere;
 	}
 	.facts,
 	.tag-row {
@@ -184,19 +184,20 @@
 	.tag-row:empty {
 		display: none;
 	}
+	/* Two buttons of equal width, one above the other when the panel is very narrow. */
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
 		gap: 0.6rem;
 	}
+	.actions > * {
+		flex: 1 1 10rem;
+	}
 	.in-lib {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		font-size: 0.875rem;
-		font-weight: 600;
+		background: var(--accent-soft);
+		border-color: transparent;
 		color: var(--accent);
+		font-weight: 600;
 	}
 	.description {
 		margin: 0;
@@ -204,6 +205,7 @@
 		border-top: 1px solid var(--border);
 		line-height: 1.6;
 		white-space: pre-line;
+		overflow-wrap: anywhere;
 		max-width: 65ch;
 	}
 	/* Phones: a bottom sheet instead of a side panel. */

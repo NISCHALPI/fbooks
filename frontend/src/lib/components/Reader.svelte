@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tip } from '#lib/ui/tooltip.js';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
-	import type { components } from '#lib/api/schema.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import MarksList from '#lib/components/MarksList.svelte';
 	import SearchPanel from '#lib/components/SearchPanel.svelte';
 	import { Annotations } from '#lib/reader/annotations.svelte.js';
@@ -36,7 +36,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	type Book = components['schemas']['BookOut'];
+	type Book = components['schemas']['Book'];
 	let { book }: { book: Book } = $props();
 
 	const prefs = new ReaderPrefs();

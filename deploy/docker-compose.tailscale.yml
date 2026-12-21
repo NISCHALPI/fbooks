@@ -1,9 +1,9 @@
-# Puts fbooks on your tailnet as its own device, at https://<TS_HOSTNAME>.<tailnet>.ts.net.
+# Puts fbooks on your tailnet as its own device, at https://<device name>.<tailnet>.ts.net.
 # No port is opened on the server. Needs MagicDNS and HTTPS Certificates turned on in the tailnet.
 services:
   tailscale:
     image: tailscale/tailscale:stable
-    hostname: ${TS_HOSTNAME:-fbooks}
+    hostname: ${FBOOKS_TAILSCALE_DEVICE_NAME:-fbooks}
     restart: unless-stopped
     logging:
       driver: json-file
@@ -11,9 +11,9 @@ services:
         max-size: "10m"
         max-file: "5"
     environment:
-      TS_HOSTNAME: ${TS_HOSTNAME:-fbooks}
+      TS_HOSTNAME: ${FBOOKS_TAILSCALE_DEVICE_NAME:-fbooks}
       # Only needed for the first login. Empty means: print a login link in the log.
-      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTHKEY: ${FBOOKS_TAILSCALE_AUTH_KEY:-}
       TS_STATE_DIR: /var/lib/tailscale
       # Reuse the saved login instead of logging in again on every start.
       TS_AUTH_ONCE: "true"
@@ -38,7 +38,7 @@ services:
         condition: service_started
         restart: true
     environment:
-      FBOOKS_CADDY_BIND: 127.0.0.1
+      FBOOKS_CADDY_LISTEN_ADDRESS: 127.0.0.1
 
 volumes:
   tailscale:

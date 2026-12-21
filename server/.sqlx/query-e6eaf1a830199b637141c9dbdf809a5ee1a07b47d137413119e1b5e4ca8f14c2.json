@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n             SELECT 1 FROM invites\n             WHERE token_hash = $1 AND uses < max_uses AND revoked_at IS NULL\n               AND expires_at > now()\n           ) AS \"usable!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "usable!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e6eaf1a830199b637141c9dbdf809a5ee1a07b47d137413119e1b5e4ca8f14c2"
+}

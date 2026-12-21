@@ -114,21 +114,19 @@
 		margin-top: 1rem;
 		padding-bottom: 0.25rem;
 		scrollbar-width: thin;
+		container-type: inline-size;
 	}
 	.heatmap {
-		--cell: 11px;
 		--gap: 3px;
+		/* The squares size themselves to show the whole year with its day names; a screen too narrow
+		   for that scrolls. */
+		--cell: clamp(10px, calc((100cqw - 2.5rem) / var(--weeks) - var(--gap)), 13px);
 		display: grid;
 		grid-template-columns: auto 1fr;
 		grid-template-rows: auto auto;
 		column-gap: 0.5rem;
 		row-gap: 0.35rem;
 		width: max-content;
-	}
-	@media (min-width: 1100px) {
-		.heatmap {
-			--cell: 13px;
-		}
 	}
 	.months {
 		grid-column: 2;
@@ -156,6 +154,9 @@
 		grid-template-rows: repeat(7, var(--cell));
 		grid-auto-columns: var(--cell);
 		gap: var(--gap);
+	}
+	.legend {
+		--cell: 11px;
 	}
 	.cell {
 		display: block;
@@ -196,9 +197,6 @@
 		gap: 3px;
 		margin-top: 0.6rem;
 		font-size: 0.72rem;
-	}
-	.legend .cell {
-		--cell: 11px;
 	}
 	.legend .cell:first-of-type {
 		margin-left: 0.35rem;

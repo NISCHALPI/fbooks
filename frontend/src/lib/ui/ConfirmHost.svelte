@@ -28,7 +28,7 @@
 
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
-		if (c?.kind === 'prompt' && !text.trim()) return;
+		if (c?.kind === 'prompt' && !c.optional && !text.trim()) return;
 		finish(true);
 	}
 </script>
@@ -73,7 +73,7 @@
 					bind:this={confirmBtn}
 					class="btn"
 					class:destructive={c.danger}
-					disabled={c.kind === 'prompt' && !text.trim()}
+					disabled={c.kind === 'prompt' && !c.optional && !text.trim()}
 				>
 					{c.confirm ?? 'Confirm'}
 				</button>

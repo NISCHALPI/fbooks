@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM books WHERE id = $1 AND owner_id = $2 RETURNING file_sha256",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "file_sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a81320a9fd226edcd85709e75175006096583b8ead15f9059e7d2db14d26c514"
+}

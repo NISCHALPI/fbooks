@@ -1,15 +1,15 @@
-/** FastAPI errors are either {detail: "text"} or {detail: {code, ...}}. */
+/** Every error from the server is {code, ...details}. */
 export function errorCode(body: unknown): string {
-	const detail = (body as { detail?: unknown } | null)?.detail;
-	if (typeof detail === 'string') return detail;
-	if (detail && typeof detail === 'object' && 'code' in detail) return String((detail as { code: unknown }).code);
-	return 'unknown';
+	const code = (body as { code?: unknown } | null)?.code;
+	return typeof code === 'string' ? code : 'unknown';
 }
 
 const LOGIN_MESSAGES: Record<string, string> = {
-	invite_required: 'This is an invite-only library. Ask a member for an invite link.',
+	invite_required: 'This is an invite-only library. Ask an admin for an invite link.',
 	invalid_invite: 'That invite link is invalid, already used, revoked or expired.',
 	suspended: 'This account has been suspended.',
+	removed: 'This account was removed. Only the owner can invite you back.',
+	rate_limited: 'Too many attempts. Wait a few minutes and try again.',
 	oauth_failed: 'Sign-in with the provider did not complete. Please try again.'
 };
 export const loginMessage = (code: string | null) =>

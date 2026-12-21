@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT file_sha256 FROM books\n           WHERE owner_id = $1 OR (submitted_by = $1 AND catalog_status = 'pending')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "file_sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e604d9d7bc673f04e9c9cdf5324f90741cb8a73e66df6e6a4b09953f883ec157"
+}

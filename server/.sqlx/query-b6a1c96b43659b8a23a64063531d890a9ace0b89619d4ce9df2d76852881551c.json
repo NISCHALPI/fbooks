@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM files WHERE sha256 = $1\n         AND NOT EXISTS (SELECT 1 FROM books WHERE file_sha256 = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b6a1c96b43659b8a23a64063531d890a9ace0b89619d4ce9df2d76852881551c"
+}

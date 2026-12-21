@@ -1,0 +1,167 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.name, u.email, u.role, u.suspended_at IS NOT NULL AS \"suspended!\",\n                  u.created_at, i.name AS \"invited_by?\", u.upload_limit_bytes,\n                  u.purge_after, u.deletion_reason, u.deleted_by, d.name AS \"removed_by?\",\n                  coalesce(u.upload_limit_bytes, s.default_upload_limit_bytes) AS \"limit!\",\n                  (SELECT coalesce(sum(f.size_bytes), 0)::bigint FROM books b\n                   JOIN files f ON f.sha256 = b.file_sha256\n                   WHERE b.owner_id = u.id) AS \"used!\"\n           FROM users u LEFT JOIN users i ON i.id = u.invited_by\n           LEFT JOIN users d ON d.id = u.deleted_by CROSS JOIN app_settings s\n           ORDER BY u.created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "suspended!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "invited_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "upload_limit_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "upload_limit_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "purge_after",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "purge_after"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "deletion_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "deletion_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "deleted_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "deleted_by"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "removed_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "limit!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "used!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "3f33d430e1d0edf19f187a95145f7c4143295470fa653dc5665654ba5e0ebb28"
+}

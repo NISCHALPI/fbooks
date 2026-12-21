@@ -131,6 +131,8 @@
 		letter-spacing: -0.01em;
 		margin: 0 0 0.5em;
 		text-wrap: balance;
+		/* Titles come from files: one long word must break, not widen the page. */
+		overflow-wrap: anywhere;
 	}
 	h1 {
 		font-size: clamp(1.6rem, 3.5vw, 2rem);
@@ -371,12 +373,15 @@
 		align-items: center;
 		gap: 0.3rem;
 		padding: 0.15rem 0.6rem;
-		border-radius: 999px;
+		/* Looks like a pill on one line, and still tidy when a long label wraps. */
+		border-radius: 14px;
 		background: var(--sunken);
 		border: 1px solid var(--border);
 		font-size: 0.8rem;
 		color: var(--muted);
-		white-space: nowrap;
+		max-width: 100%;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	input:not([type]),
 	input[type='text'],

@@ -37,8 +37,11 @@ sql -c 'CREATE DATABASE fbooks_incoming'
 docker compose exec -T db pg_restore -U fbooks -d fbooks_incoming --exit-on-error <"$dump"
 
 docker compose stop caddy api
-docker compose run --rm --no-deps -T -v "$files:/backup:ro" --entrypoint sh api -c '
-	mkdir -p /data/files && rsync -rt --ignore-existing /backup/ /data/files/
+docker compose run --rm --no-deps -T --user 0:0 -v "$files:/backup:ro" api sh -euc '
+	for kind in books covers; do
+		[ -d "/backup/$kind" ] || continue
+		rsync -rtog --ignore-existing --chown=fbooks:fbooks "/backup/$kind" /data/
+	done
 ' </dev/null
 
 old="fbooks_before_$(date -u +%Y%m%d_%H%M%S)"

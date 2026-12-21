@@ -17,7 +17,6 @@ dest="$(cd "$dest" && pwd)"
 # From here on: deploy/, so that COMPOSE_FILE in .env picks the same files as your own commands.
 cd "$here"
 chmod 700 "$dest" # the dump holds members' emails and notes
-chmod 755 "$dest/files"
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 dump="$dest/db/fbooks-$stamp.dump"
@@ -29,11 +28,15 @@ docker compose exec -T db pg_restore --list <"$dump.partial" >/dev/null # is it 
 mv "$dump.partial" "$dump"
 
 # No --delete, on purpose: a book deleted right after the dump was taken is still in that dump.
-# Files are named by their content hash and never change, so existing ones can be skipped.
-docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
-	-v "$dest/files:/backup" --entrypoint sh api -c '
-		[ -d /data/files ] || exit 0
-		rsync -rt --ignore-existing --exclude="*.tmp" /data/files/ /backup/
+# Files are named by their content hash and never change, so existing ones can be skipped. The
+# copy runs as root because only the server's own user can read the originals, and hands the
+# copies to you. rsync's status 24 means a file was deleted while it was copying, which is fine.
+docker compose run --rm --no-deps -T --user 0:0 -e COPY_OWNER="$(id -u):$(id -g)" \
+	-v "$dest/files:/backup" api sh -euc '
+		for kind in books covers; do
+			[ -d "/data/$kind" ] || continue
+			rsync -rtog --ignore-existing --chown="$COPY_OWNER" "/data/$kind" /backup/ || [ $? -eq 24 ]
+		done
 	' </dev/null
 
 find "$dest/db" -name 'fbooks-*.dump' -type f -mtime "+$keep_days" -delete

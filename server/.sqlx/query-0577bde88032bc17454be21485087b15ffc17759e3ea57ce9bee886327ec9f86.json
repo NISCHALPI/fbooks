@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO removal_requests (book_id, requester_id, reason) VALUES ($1, $2, $3)\n         ON CONFLICT (book_id) WHERE status = 'open' DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0577bde88032bc17454be21485087b15ffc17759e3ea57ce9bee886327ec9f86"
+}

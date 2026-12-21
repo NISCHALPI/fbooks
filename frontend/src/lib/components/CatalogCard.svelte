@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tip } from '#lib/ui/tooltip.js';
-	import type { components } from '#lib/api/schema.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -63,6 +63,7 @@
 	}
 	.book {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -77,6 +78,7 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 	.meta {
 		margin-top: 0.15rem;

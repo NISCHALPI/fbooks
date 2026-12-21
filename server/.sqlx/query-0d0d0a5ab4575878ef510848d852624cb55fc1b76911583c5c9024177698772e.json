@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO blocked_people (identity_hash, person_id)\n             SELECT unnest($1::bytea[]), $2\n             ON CONFLICT (identity_hash) DO UPDATE SET person_id = $2, blocked_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "ByteaArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d0d0a5ab4575878ef510848d852624cb55fc1b76911583c5c9024177698772e"
+}

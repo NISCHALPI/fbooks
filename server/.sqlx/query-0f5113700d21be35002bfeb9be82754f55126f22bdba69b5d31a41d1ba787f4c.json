@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO blocked_files (sha256, title, reason) VALUES ($1, $2, $3)\n         ON CONFLICT (sha256) DO UPDATE SET title = $2, reason = $3, blocked_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0f5113700d21be35002bfeb9be82754f55126f22bdba69b5d31a41d1ba787f4c"
+}

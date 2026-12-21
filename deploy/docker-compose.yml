@@ -13,6 +13,9 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
+# Read by both api and caddy, so that the two limits can't drift apart.
+x-upload-limit: &upload-limit ${FBOOKS_MAX_UPLOAD_FILE_MB:-100}
+
 services:
   db:
     image: postgres:17
@@ -20,43 +23,56 @@ services:
     logging: *logging
     environment:
       POSTGRES_USER: fbooks
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${FBOOKS_DATABASE_PASSWORD:?run ./setup.sh}
       POSTGRES_DB: fbooks
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fbooks"]
+      # Over TCP, so it waits for the real server and not the one that runs while initialising.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fbooks"]
       interval: 5s
       retries: 10
 
   api:
-    build: ../backend
+    build: ../server
     restart: unless-stopped
     logging: *logging
+    # Reaps the programs that read uploaded PDFs.
+    init: true
     depends_on:
       db:
         condition: service_healthy
-    # Any other FBOOKS_* setting can go in .env. The ones listed below take precedence.
+    # The rarely changed FBOOKS_* settings go in .env. The ones listed below take precedence.
     env_file:
       - path: .env
         required: false
     environment:
-      FBOOKS_DATABASE_URL: postgresql+asyncpg://fbooks:${POSTGRES_PASSWORD}@db:5432/fbooks
-      FBOOKS_SECRET_KEY: ${FBOOKS_SECRET_KEY:?set FBOOKS_SECRET_KEY}
-      FBOOKS_BASE_URL: ${FBOOKS_BASE_URL:?run ./setup.sh}
-      FBOOKS_ADMIN_EMAILS: ${FBOOKS_ADMIN_EMAILS:-[]}
-      FBOOKS_GOOGLE_CLIENT_ID: ${FBOOKS_GOOGLE_CLIENT_ID:-}
-      FBOOKS_GOOGLE_CLIENT_SECRET: ${FBOOKS_GOOGLE_CLIENT_SECRET:-}
-      FBOOKS_GITHUB_CLIENT_ID: ${FBOOKS_GITHUB_CLIENT_ID:-}
-      FBOOKS_GITHUB_CLIENT_SECRET: ${FBOOKS_GITHUB_CLIENT_SECRET:-}
+      FBOOKS_MODE: production
+      FBOOKS_DATABASE_URL: postgres://fbooks:${FBOOKS_DATABASE_PASSWORD}@db:5432/fbooks
+      FBOOKS_FILE_STORAGE_DIR: /data
+      FBOOKS_PUBLIC_URL: ${FBOOKS_PUBLIC_URL:?run ./setup.sh}
+      FBOOKS_OWNER_EMAILS: ${FBOOKS_OWNER_EMAILS:-}
+      FBOOKS_SIGN_IN_COOKIE_SECRET: ${FBOOKS_SIGN_IN_COOKIE_SECRET:?run ./setup.sh}
+      FBOOKS_GITHUB_OAUTH_CLIENT_ID: ${FBOOKS_GITHUB_OAUTH_CLIENT_ID:-}
+      FBOOKS_GITHUB_OAUTH_CLIENT_SECRET: ${FBOOKS_GITHUB_OAUTH_CLIENT_SECRET:-}
+      FBOOKS_GOOGLE_OAUTH_CLIENT_ID: ${FBOOKS_GOOGLE_OAUTH_CLIENT_ID:-}
+      FBOOKS_GOOGLE_OAUTH_CLIENT_SECRET: ${FBOOKS_GOOGLE_OAUTH_CLIENT_SECRET:-}
+      FBOOKS_MAX_UPLOAD_FILE_MB: *upload-limit
+      # Only caddy can reach the api, from an address Docker chose among the private ranges.
+      FBOOKS_TRUSTED_PROXY_ADDRESSES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      FBOOKS_ALLOW_TEST_SIGN_IN: "false"
+      FBOOKS_DEV_FRONTEND_URLS: ""
     volumes:
       - books:/data
-    # default: reached by caddy, and reaches the sign-in provider. backend: reaches the database.
+    # default: reached by caddy, and reaches GitHub, Google and the book-details services.
+    # backend: reaches the database.
     networks: [default, backend]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/healthz')"]
+      test: ["CMD", "fbooks", "healthcheck"]
       interval: 10s
+      start_interval: 1s
+      start_period: 30s
       retries: 5
 
   caddy:
@@ -68,6 +84,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      FBOOKS_MAX_UPLOAD_FILE_MB: *upload-limit
     # Caddy keeps nothing worth saving: it serves plain HTTP, and HTTPS happens in front of it.
     tmpfs:
       - /data

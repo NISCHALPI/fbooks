@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO history (event, actor_id, actor_name, subject_id, subject_name, book_id,\n             book_title, file_sha256, reason, confirmed_may_share)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,\n             CASE WHEN $1 = 'submitted' THEN true END)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c47bd0734d141241cd2d1617037741e32cac68270423215476bec899cc02e2ab"
+}

@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import Reader from '#lib/components/Reader.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 
-	type Book = components['schemas']['BookOut'];
+	type Book = components['schemas']['Book'];
 
 	const id = $derived(page.params.id ?? '');
 	let book = $state<Book | null>(null);
 	let missing = $state(false);
 
 	onMount(async () => {
-		const { data } = await api.GET('/api/books/{book_id}', { params: { path: { book_id: id } } });
-		if (data) book = data;
+		const { data } = await server.GET('/api/books/{id}', { params: { path: { id } } });
+		if (data) book = data.book;
 		else missing = true;
 	});
 </script>
