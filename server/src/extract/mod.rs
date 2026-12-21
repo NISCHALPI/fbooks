@@ -19,7 +19,7 @@ use utoipa::ToSchema;
 
 pub use pdf::check_tools;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
     Pdf,

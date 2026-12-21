@@ -54,7 +54,7 @@ Rarely changed:
 | `FBOOKS_STAY_SIGNED_IN_DAYS` | How long a sign-in lasts |
 | `FBOOKS_INVITE_VALID_DAYS` | How long an invite link works |
 | `FBOOKS_MAX_SIGN_IN_ATTEMPTS_PER_10_MINUTES` | Per visitor address |
-| `FBOOKS_MAX_UPLOADS_PER_HOUR`, `FBOOKS_MAX_REPORTS_PER_HOUR`, `FBOOKS_MAX_NEW_TAGS_PER_HOUR` | Per member |
+| `FBOOKS_MAX_UPLOADS_PER_HOUR`, `FBOOKS_MAX_REPORTS_PER_HOUR`, `FBOOKS_MAX_NEW_TAGS_PER_HOUR`, `FBOOKS_MAX_DETAIL_LOOKUPS_PER_HOUR` | Per member |
 | `FBOOKS_TRUSTED_PROXY_ADDRESSES` | Which proxy may say who the visitor is |
 
 Set by Compose or tests, not by you: `FBOOKS_MODE` (production or development), `FBOOKS_DATABASE_URL`, `FBOOKS_FILE_STORAGE_DIR`, `FBOOKS_DEV_FRONTEND_URLS` (extra addresses the cross-site check accepts, such as the Vite dev server), `FBOOKS_CADDY_LISTEN_ADDRESS`, `FBOOKS_ALLOW_TEST_SIGN_IN` (refused in production).
@@ -139,19 +139,25 @@ Notes from building it:
 - Who may open a book is one database function, `can_read`; every route that hands out a book asks it.
 - Deleting a member removes their books in the database but not the files: phase 6 must call `release_file` for each.
 - The server needs poppler and `prlimit`, and refuses to start without them.
-- The catalog, its search and the book page's sharing section still use the old API and don't work until phase 5.
 
 ### 5. Catalog (#5, #8, #11, #12)
 
-- [ ] Submit form with required details and "Fetch details" (Open Library, then Crossref).
-- [ ] The copy made on submitting; review; browse.
-- [ ] Removal requests, take down, restore, reports.
-- [ ] Catalog tags, history, notices.
-- [ ] Admins see the titles of members' personal books and remove them with a reason; the member gets a notice (Q5). Owners see admins' too.
-- [ ] Catalog books look different in a library (#12); add and remove them.
-- [ ] Port the error reading in `TagManager.svelte`, and `sharing.spec.ts` from `/api/auth/dev-login` to test sign-in, then turn it back on.
+- [x] Submit form with required details and "Fetch details" (Open Library, then Crossref).
+- [x] The copy made on submitting; review; browse.
+- [x] Removal requests, take down, restore, reports.
+- [x] Catalog tags, history, notices.
+- [x] Admins see the titles of members' personal books and remove them with a reason; the member gets a notice (Q5). Owners see admins' too.
+- [x] Catalog books look different in a library (#12); add and remove them.
+- [x] Port the error reading in `TagManager.svelte`, and `sharing.spec.ts` from `/api/auth/dev-login` to test sign-in, then turn it back on.
 
 **Done when:** the sharing browser test, rewritten for two kinds of book, passes.
+
+Notes from building it:
+
+- The first migration was edited again (`blocked_files.reason`, `history.file_sha256`, admins open removed books). A database made before this has to be recreated.
+- Catalog changes lock the file first, then the book row, then the tag tree. Keep that order.
+- "Fetch details" sends an ISBN or a title to Open Library and Crossref, nothing else. Tests use a stand-in.
+- Two reader browser tests failed now and then because they tapped during the page-change animation; they now run with motion off. Once in 58 runs an EPUB also took more than 5 seconds to open on the phone size; cause unknown.
 
 ### 6. Deleting accounts (#15)
 
@@ -160,6 +166,7 @@ Notes from building it:
 - [ ] Self-delete and the download work before the terms are accepted (Q20): add them to `ALLOWED_BEFORE_TERMS`. The terms already promise it.
 - [ ] Removed people are written to `blocked_people` with `accounts::identity_hash`, email lowercased.
 - [ ] History needs a "system" actor: the scheduled purge has no person doing it.
+- [ ] Deleting a member also withdraws their waiting submissions, and clears removed catalog books that nobody has any more.
 
 **Done when:** every row of the roles table and every Q in BUGS.md has a test.
 
@@ -200,3 +207,9 @@ Each is checked in a browser with long titles and a narrow window.
 - Deleting your own book keeps your notes and highlights (Q10): a "Kept notes" page lists and exports them.
 - One member can have at most four uploads arriving at once.
 - Speed goal: the three requests in phase 7 each answer in under 100 ms on the laptop.
+- Members don't see who shared a catalog book, only admins: the terms say admins can see it, and nothing about members.
+- Admins can open removed books, so they can check one before restoring it.
+- Removing a book whose submitter asked for that counts as approving the request.
+- A take-down needs a reason, which the people who had the book are shown.
+- Reading the catalog copy of your own submission doesn't put it in your library.
+- Only admins link two editions of a book.

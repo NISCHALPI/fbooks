@@ -12,6 +12,7 @@ export FBOOKS_FILE_STORAGE_DIR=/tmp/fbooks-files # inside the container, so gone
 # The whole suite signs in and uploads from one address within a couple of minutes.
 export FBOOKS_MAX_SIGN_IN_ATTEMPTS_PER_10_MINUTES=100000 FBOOKS_MAX_UPLOADS_PER_HOUR=100000
 export FBOOKS_MAX_REPORTS_PER_HOUR=100000 FBOOKS_MAX_NEW_TAGS_PER_HOUR=100000
+export FBOOKS_MAX_DETAIL_LOOKUPS_PER_HOUR=100000
 
 export SQLX_OFFLINE=true DEV_CONTAINER_NAME=fbooks-e2e-server
 docker rm -f "$DEV_CONTAINER_NAME" >/dev/null 2>&1 || true # left over from an interrupted run

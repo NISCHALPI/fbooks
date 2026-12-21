@@ -5,6 +5,8 @@
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import BookPlus from '@lucide/svelte/icons/book-plus';
 	import { server } from '#lib/api/client.js';
+	import NoticeList from '#lib/components/NoticeList.svelte';
+	import { inbox } from '#lib/notices.svelte.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { goto } from '$app/navigation';
@@ -152,12 +154,19 @@
 
 	// Notes on books that are gone have a page of their own, linked only when there are some.
 	let keptNotes = $state(false);
+	let submissions = $state(false);
+	const news = $derived(inbox.items.filter((n) => !n.read));
 
 	onMount(() => {
 		void server
 			.GET('/api/notes')
 			.then((r) => (keptNotes = !!r.data?.length))
 			.catch(() => {});
+		void server
+			.GET('/api/submissions')
+			.then((r) => (submissions = !!r.data?.length))
+			.catch(() => {});
+		void inbox.load();
 		loadTags('personal')
 			.then((t) => (tags = t))
 			.catch(() => (tags = []));
@@ -241,8 +250,21 @@
 	/>
 </div>
 
-{#if keptNotes}
-	<p class="mb-4 text-sm"><a href="/library/notes">Notes from books you can no longer open</a></p>
+{#if news.length}
+	<section class="card news" aria-label="New notices">
+		<NoticeList notices={news.slice(0, 3)} />
+		<div class="news-actions">
+			{#if news.length > 3}<a href="/notices">All {news.length}</a>{/if}
+			<button class="btn ghost" onclick={() => inbox.read(news.map((n) => n.id))}>Dismiss</button>
+		</div>
+	</section>
+{/if}
+
+{#if keptNotes || submissions}
+	<p class="links mb-4 text-sm">
+		{#if submissions}<a href="/library/submissions">Your submissions</a>{/if}
+		{#if keptNotes}<a href="/library/notes">Notes from books you can no longer open</a>{/if}
+	</p>
 {/if}
 
 {#if !filtered && shelf.length}
@@ -334,7 +356,7 @@
 				<a class="row-main" href="/read/{b.id}" data-sveltekit-preload-code="hover">
 					<div class="thumb"><BookCover id={b.id} title={b.title} hasCover={b.has_cover} /></div>
 					<div class="min-w-0">
-						<div class="row-title">{b.title}</div>
+						<div class="row-title">{b.title}{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}</div>
 						<div class="meta">{b.author ?? 'Unknown author'}</div>
 					</div>
 				</a>
@@ -360,9 +382,9 @@
 {:else}
 	<ul class="grid-books" aria-busy={loading}>
 		{#each books as b (b.id)}
-			<li>
+			<li class:catalog={b.is_catalog} data-testid="library-book">
 				<a class="book group" href="/read/{b.id}" data-sveltekit-preload-code="hover">
-					<div class="transition-transform duration-200 group-hover:-translate-y-1">
+					<div class="art transition-transform duration-200 group-hover:-translate-y-1">
 						<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} />
 					</div>
 					<span class="title">{b.title}</span>
@@ -372,6 +394,7 @@
 					</span>
 				</a>
 				<div class="foot">
+					{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}
 					<span use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
 					{#if b.has_text_layer === false}<span>scanned</span>{/if}
 					<a class="details" href="/book/{b.id}">Details</a>
@@ -643,6 +666,41 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.news {
+		display: grid;
+		gap: 0.5rem;
+		padding: 1rem 1.25rem;
+		margin-bottom: 1.25rem;
+	}
+	.news-actions {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.25rem;
+	}
+	.catalog .art :global(.cover) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.from-catalog {
+		display: inline-block;
+		padding: 0 0.4rem;
+		border-radius: 5px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-family: var(--sans);
+		font-size: 0.7rem;
+		font-weight: 650;
+	}
+	.row-title .from-catalog {
+		margin-left: 0.5rem;
+		vertical-align: middle;
 	}
 	.foot {
 		display: flex;

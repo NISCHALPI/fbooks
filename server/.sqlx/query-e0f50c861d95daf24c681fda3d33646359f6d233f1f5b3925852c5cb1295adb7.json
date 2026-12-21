@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.submitted_by, u.name AS \"submitter?\", b.edition_group,\n                  ARRAY(SELECT tag_id FROM book_tags t WHERE t.book_id = b.id) AS \"tags!\",\n                  (SELECT count(*) FROM library_items i WHERE i.book_id = b.id) AS \"readers!\",\n                  EXISTS (SELECT 1 FROM removal_requests r\n                          WHERE r.book_id = b.id AND r.status = 'open') AS \"requested!\"\n           FROM books b LEFT JOIN users u ON u.id = b.submitted_by\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "submitted_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "submitted_by"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "submitter?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "edition_group",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "edition_group"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tags!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "readers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "requested!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e0f50c861d95daf24c681fda3d33646359f6d233f1f5b3925852c5cb1295adb7"
+}

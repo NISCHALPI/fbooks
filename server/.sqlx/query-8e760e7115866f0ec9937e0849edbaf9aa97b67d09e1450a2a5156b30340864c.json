@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE books SET edition_group = NULL WHERE edition_group = $1\n         AND (SELECT count(*) FROM books WHERE edition_group = $1) = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e760e7115866f0ec9937e0849edbaf9aa97b67d09e1450a2a5156b30340864c"
+}

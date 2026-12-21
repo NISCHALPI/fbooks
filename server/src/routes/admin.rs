@@ -201,6 +201,8 @@ pub struct Member {
     limit_bytes: i64,
     /// Whether the person asking may change it.
     can_set_limit: bool,
+    /// Whether the person asking may see the titles of their personal books, and remove them.
+    can_see_titles: bool,
 }
 
 fn role_of(app: &App, email: Option<&str>, stored: &str) -> Role {
@@ -237,6 +239,7 @@ pub async fn list_members(
                 can_suspend: allowed(actor, (row.id, role), Action::Suspend),
                 can_change_role: allowed(actor, (row.id, role), Action::MakeAdmin),
                 can_set_limit: allowed(actor, (row.id, role), Action::SetUploadLimit),
+                can_see_titles: allowed(actor, (row.id, role), Action::ModerateBooks),
                 used_bytes: row.used,
                 upload_limit_bytes: row.upload_limit_bytes,
                 limit_bytes: row.limit,
@@ -255,7 +258,12 @@ pub async fn list_members(
 
 /// Checks that the person asking may do this, and returns the target's stored role. Changes name
 /// that role, so one made in the meantime (a promotion, say) makes them do nothing.
-async fn may(app: &App, user: &CurrentUser, id: Uuid, action: Action) -> Result<String, ApiError> {
+pub(super) async fn may(
+    app: &App,
+    user: &CurrentUser,
+    id: Uuid,
+    action: Action,
+) -> Result<String, ApiError> {
     let target = sqlx::query!("SELECT email, role FROM users WHERE id = $1", id)
         .fetch_optional(&app.db)
         .await?
@@ -267,7 +275,7 @@ async fn may(app: &App, user: &CurrentUser, id: Uuid, action: Action) -> Result<
     Ok(target.role)
 }
 
-fn changed_meanwhile() -> ApiError {
+pub(super) fn changed_meanwhile() -> ApiError {
     ApiError::new(StatusCode::CONFLICT, "changed_meanwhile")
 }
 

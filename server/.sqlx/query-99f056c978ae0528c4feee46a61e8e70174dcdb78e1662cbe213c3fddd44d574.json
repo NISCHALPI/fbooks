@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO history (event, actor_id, actor_name, subject_id, subject_name, book_id,\n             book_title, file_sha256, reason, details)\n         VALUES ('personal_book_removed', $1, $2, $3, $4, $5, $6, $7, $8,\n             jsonb_build_object('subject_role', $9::text))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "99f056c978ae0528c4feee46a61e8e70174dcdb78e1662cbe213c3fddd44d574"
+}

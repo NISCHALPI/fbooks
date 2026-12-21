@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import { formatBytes } from '#lib/errors.js';
 	import { filterUrl, label, type Tag } from '#lib/tags.js';
@@ -43,10 +43,10 @@
 		bookTags = null;
 		if (!id) return;
 		const mine = ++request;
-		void api
-			.GET('/api/books/{book_id}/details', { params: { path: { book_id: id } } })
+		void server
+			.GET('/api/books/{id}', { params: { path: { id } } })
 			.then((r) => {
-				if (mine === request) bookTags = r.data?.catalog_tags ?? [];
+				if (mine === request) bookTags = r.data?.catalog?.tags ?? [];
 			})
 			.catch(() => {
 				if (mine === request) bookTags = [];
@@ -79,7 +79,6 @@
 				<div class="min-w-0">
 					<h2 id="preview-title">{b.title}</h2>
 					<p class="author">{b.author ?? 'Unknown author'}</p>
-					<p class="muted mt-2 text-sm">Shared by {item.owner_name || 'a member'}</p>
 				</div>
 			</div>
 
@@ -88,7 +87,7 @@
 				<span class="chip">{formatBytes(b.size_bytes)}</span>
 				{#if b.language}<span class="chip">{b.language}</span>{/if}
 				<span class="chip">{item.readers} {item.readers === 1 ? 'reader' : 'readers'}</span>
-				<span class="chip">Uploaded {published}</span>
+				<span class="chip">Shared {published}</span>
 			</div>
 
 			<div class="actions">

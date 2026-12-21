@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.title, b.author, b.description, b.language, b.isbn, b.publisher,\n                  b.published_year, b.edition, b.created_at,\n                  f.format, f.size_bytes, f.has_cover, f.has_text_layer,\n                  b.owner_id IS NULL AS \"is_catalog!\",\n                  coalesce(b.owner_id = $1, false) AS \"is_owner!\",\n                  l.user_id IS NOT NULL AS \"in_library!\",\n                  p.percent AS \"progress_percent?\",\n                  p.updated_at AS \"last_read_at?\"\n           FROM unnest($2::uuid[]) WITH ORDINALITY AS wanted(id, position)\n           JOIN books b ON b.id = wanted.id\n           JOIN files f ON f.sha256 = b.file_sha256\n           LEFT JOIN library_items l ON l.book_id = b.id AND l.user_id = $1\n           LEFT JOIN reading_progress p ON p.book_id = b.id AND p.user_id = $1\n           WHERE can_read(b, $1, $3)\n           ORDER BY wanted.position",
+  "query": "SELECT b.id, b.title, b.author, b.description, b.language, b.isbn, b.publisher,\n                  b.published_year, b.edition, b.created_at, b.catalog_status,\n                  f.format, f.size_bytes, f.has_cover, f.has_text_layer,\n                  b.owner_id IS NULL AS \"is_catalog!\",\n                  coalesce(b.owner_id = $1, false) AS \"is_owner!\",\n                  l.user_id IS NOT NULL AS \"in_library!\",\n                  p.percent AS \"progress_percent?\",\n                  p.updated_at AS \"last_read_at?\"\n           FROM unnest($2::uuid[]) WITH ORDINALITY AS wanted(id, position)\n           JOIN books b ON b.id = wanted.id\n           JOIN files f ON f.sha256 = b.file_sha256\n           LEFT JOIN library_items l ON l.book_id = b.id AND l.user_id = $1\n           LEFT JOIN reading_progress p ON p.book_id = b.id AND p.user_id = $1\n           WHERE can_read(b, $1, $3)\n           ORDER BY wanted.position",
   "describe": {
     "columns": [
       {
@@ -115,6 +115,17 @@
       },
       {
         "ordinal": 10,
+        "name": "catalog_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "catalog_status"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
         "name": "format",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "size_bytes",
         "type_info": "Int8",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "has_cover",
         "type_info": "Bool",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "has_text_layer",
         "type_info": "Bool",
         "origin": {
@@ -158,25 +169,25 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "is_catalog!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "is_owner!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "in_library!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "progress_percent?",
         "type_info": "Float8",
         "origin": {
@@ -187,7 +198,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "last_read_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -216,6 +227,7 @@
       true,
       true,
       false,
+      true,
       false,
       false,
       false,
@@ -227,5 +239,5 @@
       true
     ]
   },
-  "hash": "240557ab79ec63bd29e118f63a1d0888cdfb0b3f2f76a773a8304dcc1221a628"
+  "hash": "fdc1934b37baa7a595f869c882917ddbb3517dc779fa1b12d93ce35c9c853caf"
 }

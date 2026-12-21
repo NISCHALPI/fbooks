@@ -572,8 +572,11 @@ test.describe.serial('reader', () => {
 
 	// ---- phones ----------------------------------------------------------------------
 
+	// No page-change animation: while one runs, a tap lands on it instead of on the book.
+	const PHONE = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' } as const;
+
 	test('on a phone: tap zones turn pages, the centre hides the toolbars, no sideways scroll', async ({ browser }) => {
-		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		const m = await signIn(browser, PHONE);
 		watchCsp(m.page, csp);
 		await openBook(m.page, 'Topology Notes');
 		const frame = m.page.frameLocator('iframe');
@@ -630,7 +633,7 @@ test.describe.serial('reader', () => {
 	});
 
 	test('on a phone: tapping a PDF hides and shows the toolbars; pinching zooms it', async ({ browser }) => {
-		const m = await signIn(browser, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+		const m = await signIn(browser, PHONE);
 		await openBook(m.page, 'Long Notes');
 		await expect(m.page.locator('.pdf-page canvas').first()).toBeVisible();
 		const w0 = (await m.page.locator('.pdf-page').first().boundingBox())!.width;

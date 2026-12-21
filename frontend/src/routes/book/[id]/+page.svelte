@@ -4,9 +4,13 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import TagPicker from '#lib/components/TagPicker.svelte';
+	import CatalogPanel from '#lib/components/book/CatalogPanel.svelte';
+	import DetailsFields from '#lib/components/book/DetailsFields.svelte';
+	import Sharing from '#lib/components/book/Sharing.svelte';
+	import { fromForm, toForm, type DetailsForm } from '#lib/details.js';
 	import { errorCode, formatBytes } from '#lib/errors.js';
 	import { loadTags, type Tag } from '#lib/tags.js';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { dialogs, toasts } from '#lib/ui/overlays.svelte.js';
 	import BookCover, { coverHue } from '#lib/components/BookCover.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -23,13 +27,16 @@
 	let error = $state('');
 	let busy = $state(false);
 
+	// Another edition is the same page with another book.
 	async function load() {
+		const wanted = id;
 		try {
 			const [res, tags] = await Promise.all([
 				server.GET('/api/books/{id}', { params: { path: { id } } }),
 				loadTags('personal')
 			]);
-			if (res.data) [personal, d] = [tags, res.data];
+			if (wanted !== id) return;
+			if (res.data) [personal, d, missing] = [tags, res.data, false];
 			// Not there, or not an id at all.
 			else if (res.response.status === 404 || res.response.status === 400) [d, missing] = [null, true];
 			else throw new Error();
@@ -37,24 +44,21 @@
 			error = 'Couldn’t load this book. Reload the page to try again.';
 		}
 	}
-	onMount(() => void load());
+	$effect(() => {
+		void id;
+		untrack(() => {
+			editing = false;
+			error = '';
+			void load();
+		});
+	});
 
 	const params = $derived({ path: { id } });
 
 	// Editing --------------------------------------------------------------------------------
 
-	const EMPTY = {
-		title: '',
-		author: '',
-		description: '',
-		language: '',
-		isbn: '',
-		publisher: '',
-		year: '',
-		edition: ''
-	};
 	let editing = $state(false);
-	let form = $state({ ...EMPTY });
+	let form = $state<DetailsForm>(null!);
 	let formError = $state('');
 
 	const problems: Record<string, string> = {
@@ -65,17 +69,7 @@
 	};
 
 	function edit() {
-		const b = d!.book;
-		form = {
-			title: b.title,
-			author: b.author ?? '',
-			description: b.description ?? '',
-			language: b.language ?? '',
-			isbn: b.isbn ?? '',
-			publisher: b.publisher ?? '',
-			year: b.published_year?.toString() ?? '',
-			edition: b.edition ?? ''
-		};
+		form = toForm(d!.book);
 		formError = '';
 		editing = true;
 	}
@@ -83,17 +77,11 @@
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy) return;
-		const year = form.year.trim();
-		if (year && !/^\d{1,4}$/.test(year)) return void (formError = problems.invalid_year);
+		const body = fromForm(form);
+		if (!body) return void (formError = problems.invalid_year);
 		busy = true;
 		formError = '';
-		const { year: _, ...text } = form;
-		const res = await server
-			.PUT('/api/books/{id}', {
-				params,
-				body: { ...text, published_year: year ? Number(year) : null }
-			})
-			.catch(() => null);
+		const res = await server.PUT('/api/books/{id}', { params, body }).catch(() => null);
 		if (res?.data) {
 			d = res.data;
 			editing = false;
@@ -133,7 +121,13 @@
 	async function deleteBook() {
 		const ok = await dialogs.ask({
 			title: `Delete “${d?.book.title ?? 'this book'}”?`,
-			body: 'The file is deleted for good. Your notes, highlights and reading time are kept. This can’t be undone.',
+			body:
+				'The file is deleted for good. Your notes, highlights and reading time are kept. This can’t be undone.' +
+				(d?.sharing?.state === 'pending'
+					? ' The copy waiting for review stays; withdraw it first if you don’t want it shared.'
+					: d?.sharing?.state === 'published'
+						? ' The catalog keeps its own copy.'
+						: ''),
 			confirm: 'Delete book',
 			danger: true
 		});
@@ -199,16 +193,7 @@
 
 			{#if editing}
 				<form class="card" onsubmit={save} aria-label="Edit details">
-					<label>Title <input bind:value={form.title} required maxlength="500" /></label>
-					<label>Author <input bind:value={form.author} required={b.is_catalog} maxlength="500" /></label>
-					<label>Description <textarea bind:value={form.description} rows="5" maxlength="5000"></textarea></label>
-					<div class="pair">
-						<label>Publisher <input bind:value={form.publisher} maxlength="200" /></label>
-						<label>Year <input bind:value={form.year} inputmode="numeric" maxlength="4" /></label>
-						<label>Edition <input bind:value={form.edition} maxlength="100" /></label>
-						<label>ISBN <input bind:value={form.isbn} maxlength="32" /></label>
-						<label>Language <input bind:value={form.language} maxlength="35" /></label>
-					</div>
+					<DetailsFields bind:form authorRequired={b.is_catalog} />
 					{#if formError}<p class="alert" role="alert">{formError}</p>{/if}
 					<div class="actions">
 						<button class="btn" disabled={busy}>Save</button>
@@ -229,6 +214,14 @@
 				{#if b.can_edit}
 					<div><button class="btn secondary" onclick={edit}>Edit details</button></div>
 				{/if}
+			{/if}
+
+			{#if d.sharing}
+				<Sharing details={d} onchange={load} />
+			{/if}
+
+			{#if d.catalog}
+				<CatalogPanel details={d} onchange={load} />
 			{/if}
 
 			{#if b.in_library}
@@ -438,23 +431,5 @@
 		display: grid;
 		gap: 0.75rem;
 		padding: 1rem;
-	}
-	form label {
-		display: grid;
-		gap: 0.3rem;
-		min-width: 0;
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: var(--muted);
-	}
-	form input,
-	form textarea {
-		width: 100%;
-		min-width: 0;
-	}
-	.pair {
-		display: grid;
-		gap: 0.75rem;
-		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 	}
 </style>

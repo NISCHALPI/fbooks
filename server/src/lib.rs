@@ -1,10 +1,12 @@
 pub mod accounts;
 pub mod app;
+pub mod catalog;
 pub mod cross_site;
 pub mod database;
 pub mod error;
 pub mod extract;
 pub mod library;
+pub mod lookup;
 pub mod oauth;
 pub mod rate_limit;
 pub mod roles;

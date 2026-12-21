@@ -43,6 +43,7 @@ pub struct Settings {
     pub max_uploads_per_hour: u32,
     pub max_reports_per_hour: u32,
     pub max_new_tags_per_hour: u32,
+    pub max_detail_lookups_per_hour: u32,
     pub trusted_proxy_addresses: Vec<IpNet>,
 }
 
@@ -195,6 +196,7 @@ impl Settings {
             max_uploads_per_hour: number("FBOOKS_MAX_UPLOADS_PER_HOUR", 120)?,
             max_reports_per_hour: number("FBOOKS_MAX_REPORTS_PER_HOUR", 20)?,
             max_new_tags_per_hour: number("FBOOKS_MAX_NEW_TAGS_PER_HOUR", 300)?,
+            max_detail_lookups_per_hour: number("FBOOKS_MAX_DETAIL_LOOKUPS_PER_HOUR", 60)?,
             trusted_proxy_addresses,
         })
     }

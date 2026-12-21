@@ -4,7 +4,7 @@
 
 pub mod ingest;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -12,13 +12,35 @@ use uuid::Uuid;
 
 use crate::{
     error::ApiError,
-    extract::Format,
+    extract::{self, Format, MAX_AUTHOR, MAX_DESCRIPTION, MAX_LANGUAGE, MAX_TITLE},
     session::{CurrentUser, Role},
     storage::Storage,
 };
 
 /// From here on a book counts as finished.
 pub const FINISHED_PERCENT: f64 = 99.5;
+
+/// Where a catalog book stands.
+#[derive(Serialize, ToSchema, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CatalogStatus {
+    /// Waiting for an admin to review it.
+    Pending,
+    Published,
+    /// No longer in the catalog. Whoever had it keeps it.
+    Removed,
+}
+
+impl CatalogStatus {
+    pub fn from_stored(text: &str) -> Self {
+        // The database allows nothing but these three.
+        match text {
+            "pending" => Self::Pending,
+            "published" => Self::Published,
+            _ => Self::Removed,
+        }
+    }
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct Book {
@@ -38,6 +60,8 @@ pub struct Book {
     pub has_text_layer: Option<bool>,
     /// A shared catalog book. Otherwise it is someone's personal one.
     pub is_catalog: bool,
+    /// Only for catalog books.
+    pub catalog_status: Option<CatalogStatus>,
     /// Your own personal book.
     pub is_owner: bool,
     /// You may change its details: your personal book, or a catalog book if you are an admin.
@@ -49,6 +73,54 @@ pub struct Book {
     pub progress_percent: Option<f64>,
     #[serde(with = "time::serde::rfc3339::option")]
     pub last_read_at: Option<OffsetDateTime>,
+}
+
+const MAX_ISBN: usize = 32;
+const MAX_PUBLISHER: usize = 200;
+const MAX_EDITION: usize = 100;
+
+/// Everything that can be said about a book. What is left out or empty is cleared.
+#[derive(Deserialize, ToSchema)]
+pub struct NewDetails {
+    pub title: String,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub language: Option<String>,
+    pub isbn: Option<String>,
+    pub publisher: Option<String>,
+    pub published_year: Option<i32>,
+    pub edition: Option<String>,
+}
+
+impl NewDetails {
+    /// Tidied and cut to length. A catalog book needs an author as well as a title (#5).
+    pub fn checked(self, for_catalog: bool) -> Result<NewDetails, ApiError> {
+        let optional = |value: Option<String>, max, lines| {
+            value.and_then(|value| extract::clean(&value, max, lines))
+        };
+        let title = extract::clean(&self.title, MAX_TITLE, false)
+            .ok_or_else(|| ApiError::invalid("title_required"))?;
+        let author = optional(self.author, MAX_AUTHOR, false);
+        if for_catalog && author.is_none() {
+            return Err(ApiError::invalid("author_required"));
+        }
+        if self
+            .published_year
+            .is_some_and(|year| !(0..=2999).contains(&year))
+        {
+            return Err(ApiError::invalid("invalid_year"));
+        }
+        Ok(NewDetails {
+            title,
+            author,
+            description: optional(self.description, MAX_DESCRIPTION, true),
+            language: optional(self.language, MAX_LANGUAGE, false),
+            isbn: optional(self.isbn, MAX_ISBN, false),
+            publisher: optional(self.publisher, MAX_PUBLISHER, false),
+            published_year: self.published_year,
+            edition: optional(self.edition, MAX_EDITION, false),
+        })
+    }
 }
 
 pub fn is_admin(user: &CurrentUser) -> bool {
@@ -64,7 +136,7 @@ pub async fn books(
     let admin = is_admin(user);
     let rows = sqlx::query!(
         r#"SELECT b.id, b.title, b.author, b.description, b.language, b.isbn, b.publisher,
-                  b.published_year, b.edition, b.created_at,
+                  b.published_year, b.edition, b.created_at, b.catalog_status,
                   f.format, f.size_bytes, f.has_cover, f.has_text_layer,
                   b.owner_id IS NULL AS "is_catalog!",
                   coalesce(b.owner_id = $1, false) AS "is_owner!",
@@ -101,6 +173,10 @@ pub async fn books(
             has_cover: row.has_cover,
             has_text_layer: row.has_text_layer,
             is_catalog: row.is_catalog,
+            catalog_status: row
+                .catalog_status
+                .as_deref()
+                .map(CatalogStatus::from_stored),
             is_owner: row.is_owner,
             can_edit: row.is_owner || (row.is_catalog && admin),
             in_library: row.in_library,
@@ -153,11 +229,16 @@ pub async fn must_read(db: &PgPool, user: &CurrentUser, id: Uuid) -> Result<(), 
 }
 
 /// Starting to read a published catalog book puts it in the reader's library, so a later removal
-/// doesn't cut them off (Q17).
+/// doesn't cut them off (Q17). Not if they have their own copy of the file: they can't be cut off,
+/// and would see the book twice.
 pub async fn keep_while_reading(db: &PgPool, user: Uuid, book: Uuid) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO library_items (user_id, book_id, book_scope)
-         SELECT $1, id, scope_id FROM books WHERE id = $2 AND catalog_status = 'published'
+         SELECT $1, b.id, b.scope_id FROM books b
+         WHERE b.id = $2 AND b.catalog_status = 'published' AND NOT EXISTS (
+             SELECT 1 FROM books mine WHERE mine.owner_id = $1 AND mine.file_sha256 = b.file_sha256
+         )
+         FOR SHARE OF b
          ON CONFLICT DO NOTHING",
         user,
         book,

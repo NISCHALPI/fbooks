@@ -1,0 +1,37 @@
+<script lang="ts">
+	import type { DetailsForm } from '#lib/details.js';
+
+	let { form = $bindable(), authorRequired }: { form: DetailsForm; authorRequired: boolean } = $props();
+</script>
+
+<label>Title <input bind:value={form.title} required maxlength="500" /></label>
+<label>Author <input bind:value={form.author} required={authorRequired} maxlength="500" /></label>
+<label>Description <textarea bind:value={form.description} rows="5" maxlength="5000"></textarea></label>
+<div class="pair">
+	<label>Publisher <input bind:value={form.publisher} maxlength="200" /></label>
+	<label>Year <input bind:value={form.year} inputmode="numeric" maxlength="4" /></label>
+	<label>Edition <input bind:value={form.edition} maxlength="100" /></label>
+	<label>ISBN <input bind:value={form.isbn} maxlength="32" /></label>
+	<label>Language <input bind:value={form.language} maxlength="35" /></label>
+</div>
+
+<style>
+	label {
+		display: grid;
+		gap: 0.3rem;
+		min-width: 0;
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	input,
+	textarea {
+		width: 100%;
+		min-width: 0;
+	}
+	.pair {
+		display: grid;
+		gap: 0.75rem;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	}
+</style>

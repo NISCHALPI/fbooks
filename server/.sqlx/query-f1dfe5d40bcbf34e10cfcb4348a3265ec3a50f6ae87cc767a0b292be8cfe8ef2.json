@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_items (user_id, book_id, book_scope)\n         SELECT $1, b.id, b.scope_id FROM books b\n         WHERE b.id = $2 AND b.catalog_status = 'published' AND NOT EXISTS (\n             SELECT 1 FROM books mine WHERE mine.owner_id = $1 AND mine.file_sha256 = b.file_sha256\n         )\n         FOR SHARE OF b\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f1dfe5d40bcbf34e10cfcb4348a3265ec3a50f6ae87cc767a0b292be8cfe8ef2"
+}

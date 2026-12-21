@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO book_tags (book_id, tag_id) SELECT $1, unnest($2::uuid[])\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43765f7535dc1cf1da49be4099f220d27ee57b939361d3ae91650fe881f96525"
+}

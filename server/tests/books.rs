@@ -611,7 +611,7 @@ async fn a_shared_file_stays_until_its_last_book_is_deleted(db: PgPool) {
 
 // Who may see what -------------------------------------------------------------------------------
 
-/// A catalog copy of a book, as submitting will make it (phase 5).
+/// A catalog copy of a book, put there without the steps that usually make one.
 async fn catalog_copy(db: &PgPool, of: &str, status: &str) -> String {
     let id: uuid::Uuid = sqlx::query_scalar(
         "INSERT INTO books (file_sha256, title, author, catalog_status, submitted_by,
@@ -738,7 +738,11 @@ async fn catalog_books_follow_their_status(db: PgPool) {
         "they keep it"
     );
     assert_eq!(status_of(&server, &member, &path(&published)).await, 404);
-    assert_eq!(status_of(&server, &owner, &path(&published)).await, 404);
+    assert_eq!(
+        status_of(&server, &owner, &path(&published)).await,
+        200,
+        "admins can still open it, to decide about restoring it"
+    );
 }
 
 // Editing and the library ------------------------------------------------------------------------

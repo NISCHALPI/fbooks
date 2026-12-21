@@ -6,8 +6,9 @@
 	import Compass from '@lucide/svelte/icons/compass';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
+	import { addToLibrary } from '#lib/catalog.js';
 	import TagTree from '#lib/components/TagTree.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { toasts } from '#lib/ui/overlays.svelte.js';
@@ -62,7 +63,7 @@
 	const browsing = $derived(!q && !selected.length && !format && sort === 'newest');
 	const showShelves = $derived(browsing && total >= SHELVES_FROM && shelves.length > 0);
 
-	const owned = (i: Item) => i.in_library || !!added[i.book.id];
+	const owned = (i: Item) => i.book.in_library || !!added[i.book.id];
 
 	let request = 0;
 	let treeOpen = $state(false);
@@ -76,7 +77,7 @@
 		const mine = ++request;
 		loading = true;
 		failed = false;
-		const res = await api
+		const res = await server
 			.GET('/api/catalog', {
 				params: {
 					query: {
@@ -121,7 +122,7 @@
 				failed = true;
 				loading = false;
 			});
-		api
+		server
 			.GET('/api/catalog/shelves')
 			.then((r) => (shelves = r.data ?? []))
 			.catch(() => {}); // shelves are extra; the grid still works without them
@@ -157,16 +158,15 @@
 		const id = item.book.id;
 		if (adding[id] || owned(item)) return;
 		adding[id] = true;
-		const res = await api
-			.POST('/api/books/{book_id}/library', { params: { path: { book_id: id } } })
-			.catch(() => null);
+		const done = await addToLibrary(id);
 		adding[id] = false;
-		if (res && !res.error) {
+		if (done) {
 			added[id] = true;
 			toasts.show(`Added “${item.book.title}” to your library.`, {
 				action: { label: 'Read now', run: () => void goto(`/read/${id}`) }
 			});
-		} else toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
+		} else if (done === false)
+			toasts.error(`Couldn’t add “${item.book.title}”. It may have been removed from the catalog.`);
 	}
 </script>
 

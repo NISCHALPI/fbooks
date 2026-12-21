@@ -2,11 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
 	testDir: 'e2e',
-	testIgnore: [
-		'prod-*.spec.ts',
-		// The catalog's routes aren't built in the Rust server yet. Phase 5 turns this back on.
-		'sharing.spec.ts'
-	],
+	testIgnore: 'prod-*.spec.ts',
 	workers: 1, // tests share one database
 	fullyParallel: false,
 	reporter: [['list']],

@@ -168,6 +168,8 @@ CREATE TABLE blocked_files (
     sha256     bytea       PRIMARY KEY
         CONSTRAINT blocked_files_hash CHECK (octet_length(sha256) = 32),
     title      text        NOT NULL,
+    -- Shown to whoever still has a personal copy.
+    reason     text,
     blocked_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -188,14 +190,15 @@ CREATE INDEX ON library_items (book_id);
 -- Who may open a book. Every query that hands out a book or its file asks this.
 --   A personal book: its owner, and nobody else, admins and owners included.
 --   A catalog book: everyone once published; admins while it waits for review; and after a
---   removal, whoever has it in their library.
+--   removal, admins and whoever has it in their library.
 CREATE FUNCTION can_read(book books, reader uuid, reader_is_admin boolean) RETURNS boolean
     LANGUAGE sql STABLE AS $$
     SELECT CASE
         WHEN book.owner_id IS NOT NULL THEN book.owner_id = reader
         WHEN book.catalog_status = 'published' THEN true
         WHEN book.catalog_status = 'pending' THEN reader_is_admin
-        ELSE EXISTS (SELECT 1 FROM library_items i WHERE i.book_id = book.id AND i.user_id = reader)
+        ELSE reader_is_admin OR EXISTS
+            (SELECT 1 FROM library_items i WHERE i.book_id = book.id AND i.user_id = reader)
     END
 $$;
 
@@ -424,6 +427,8 @@ CREATE TABLE history (
     subject_name        text,
     book_id             uuid,
     book_title          text,
+    -- The content of the book, so a personal copy can show what became of its submission.
+    file_sha256         bytea,
     reason              text,
     details             jsonb       NOT NULL DEFAULT '{}',
     -- The submitter ticked that they are allowed to share the book.
@@ -441,6 +446,7 @@ CREATE TABLE history (
     )
 );
 CREATE INDEX ON history (happened_at);
+CREATE INDEX ON history (file_sha256, id) WHERE file_sha256 IS NOT NULL;
 
 CREATE FUNCTION refuse_history_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

@@ -4,6 +4,105 @@
  */
 
 export interface paths {
+    "/api/admin/books/{id}/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["link_edition"];
+        delete: operations["unlink_edition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/books/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a book out of the catalog. Members who have it keep it. */
+        post: operations["remove_catalog_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/books/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore_catalog_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/books/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_catalog_tags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/books/{id}/takedown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Removes a book from the catalog and every library, and blocks its file. */
+        post: operations["take_down_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who did what to the catalog, and account deletions (#11). */
+        get: operations["catalog_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invites": {
         parameters: {
             query?: never;
@@ -47,6 +146,39 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{id}/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["member_titles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{id}/books/{book_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a member's personal book. A reason is required, and they see it. */
+        delete: operations["remove_member_book"];
         options?: never;
         head?: never;
         patch?: never;
@@ -117,6 +249,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/removal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["removal_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/removal-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_removal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/removal-requests/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refuse_removal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/removed-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Books out of the catalog that someone still has, so they can be restored. */
+        get: operations["removed_books"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["open_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/storage": {
         parameters: {
             query?: never;
@@ -127,6 +356,55 @@ export interface paths {
         get: operations["storage"];
         put: operations["set_default_limit"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is waiting, the longest first. */
+        get: operations["review_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/submissions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_submission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/submissions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_submission"];
         delete?: never;
         options?: never;
         head?: never;
@@ -251,6 +529,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/book-details/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks Open Library, then Crossref. Only the ISBN or title is sent to them. */
+        post: operations["lookup_details"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books": {
         parameters: {
             query?: never;
@@ -351,6 +646,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/books/{id}/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_to_library"];
+        delete: operations["remove_from_library"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books/{id}/personal-tags": {
         parameters: {
             query?: never;
@@ -388,6 +699,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/books/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books/{id}/sessions": {
         parameters: {
             query?: never;
@@ -413,6 +740,56 @@ export interface paths {
         };
         get?: never;
         put: operations["save_session"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a copy of your book to the catalog, to wait for an admin. */
+        post: operations["submit_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["browse_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/shelves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The catalog tags with the most books, each with its newest. */
+        get: operations["catalog_shelves"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -487,6 +864,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks notices as read. */
+        post: operations["read_notices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats": {
         parameters: {
             query?: never;
@@ -514,6 +924,56 @@ export interface paths {
         get: operations["my_storage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What you have submitted that is waiting or in the catalog. */
+        get: operations["my_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/removal-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Only an admin can remove an accepted book. Its submitter can ask. */
+        post: operations["request_removal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw_submission"];
         delete?: never;
         options?: never;
         head?: never;
@@ -617,12 +1077,17 @@ export interface components {
             color?: components["schemas"]["Color"] | null;
             note?: string | null;
         };
+        Approval: {
+            new_tag?: components["schemas"]["SuggestedTag"] | null;
+            tag_ids?: string[];
+        };
         /** @enum {string} */
         AssignableRole: "admin" | "member";
         Book: {
             author?: string | null;
             /** @description You may change its details: your personal book, or a catalog book if you are an admin. */
             can_edit: boolean;
+            catalog_status?: components["schemas"]["CatalogStatus"] | null;
             /** Format: date-time */
             created_at: string;
             description?: string | null;
@@ -656,14 +1121,64 @@ export interface components {
         };
         BookDetails: {
             book: components["schemas"]["Book"];
+            catalog?: components["schemas"]["CatalogInfo"] | null;
             /** @description Your own tags on it. */
             personal_tags: string[];
+            sharing?: components["schemas"]["Sharing"] | null;
+        };
+        CatalogInfo: {
+            editions: components["schemas"]["Edition"][];
+            /**
+             * Format: int64
+             * @description How many libraries it is in.
+             */
+            readers: number;
+            /** @description You have asked for it to be removed and no admin has answered. */
+            removal_requested: boolean;
+            /** @description Who submitted it. Only admins are told. */
+            shared_by?: string | null;
+            tags: string[];
+            you_submitted: boolean;
+        };
+        CatalogItem: {
+            book: components["schemas"]["Book"];
+            /**
+             * Format: int64
+             * @description How many libraries it is in.
+             */
+            readers: number;
+        };
+        CatalogPage: {
+            items: components["schemas"]["CatalogItem"][];
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Where a catalog book stands.
+         * @enum {string}
+         */
+        CatalogStatus: "pending" | "published" | "removed";
+        CatalogTags: {
+            tag_ids: string[];
         };
         /**
          * @description A fixed set: the page turns these into colours, so free text never reaches SVG or CSS.
          * @enum {string}
          */
         Color: "yellow" | "green" | "blue" | "pink";
+        /** @description A report or a request: someone saying something about a catalog book. */
+        Complaint: {
+            /** Format: uuid */
+            book_id: string;
+            /** @description Who said it, if they still have an account. */
+            by?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            reason: string;
+            title: string;
+        };
         CreatedInvite: {
             /** Format: uuid */
             id: string;
@@ -680,14 +1195,48 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        /** @description Another edition, or a better scan, of the same book. */
+        Edition: {
+            edition?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            published_year?: number | null;
+            title: string;
+        };
         /** @description How errors look in the API description. */
         ErrorBody: {
             code: string;
         };
         /** @enum {string} */
         Format: "pdf" | "epub";
+        Found: {
+            author?: string | null;
+            isbn?: string | null;
+            language?: string | null;
+            /** Format: int32 */
+            published_year?: number | null;
+            publisher?: string | null;
+            title: string;
+        };
         Health: {
             status: string;
+        };
+        HistoryEntry: {
+            actor_name: string;
+            book_title?: string | null;
+            event: string;
+            /** Format: date-time */
+            happened_at: string;
+            /** Format: int64 */
+            id: number;
+            reason?: string | null;
+            subject_name?: string | null;
+        };
+        HistoryPage: {
+            /** @description Newest first. */
+            entries: components["schemas"]["HistoryEntry"][];
+            more: boolean;
         };
         Invite: {
             /** Format: date-time */
@@ -732,6 +1281,14 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        Lookup: {
+            /** @description Used if it is given, and the title otherwise. */
+            isbn?: string | null;
+            title?: string | null;
+        };
+        LookupResults: {
+            results: components["schemas"]["Found"][];
+        };
         Me: {
             email?: string | null;
             /** Format: uuid */
@@ -744,6 +1301,8 @@ export interface components {
         Member: {
             /** @description Whether the person asking may make them an admin or a member again. */
             can_change_role: boolean;
+            /** @description Whether the person asking may see the titles of their personal books, and remove them. */
+            can_see_titles: boolean;
             /** @description Whether the person asking may change it. */
             can_set_limit: boolean;
             /** @description Whether the person asking may suspend or unsuspend them. */
@@ -788,6 +1347,19 @@ export interface components {
             /** Format: int64 */
             used_bytes: number;
         };
+        MySubmission: {
+            /**
+             * Format: uuid
+             * @description The catalog copy.
+             */
+            id: string;
+            /** @description You have asked for it to be removed and no admin has answered. */
+            removal_requested: boolean;
+            status: components["schemas"]["CatalogStatus"];
+            /** Format: date-time */
+            submitted_at: string;
+            title: string;
+        };
         NewAnnotation: {
             color?: components["schemas"]["Color"] | null;
             kind: components["schemas"]["Kind"];
@@ -805,7 +1377,7 @@ export interface components {
             /** Format: int64 */
             default_limit_bytes: number;
         };
-        /** @description Everything that can be changed about a book. What is left out or empty is cleared. */
+        /** @description Everything that can be said about a book. What is left out or empty is cleared. */
         NewDetails: {
             author?: string | null;
             description?: string | null;
@@ -851,14 +1423,61 @@ export interface components {
         NewRole: {
             role: components["schemas"]["AssignableRole"];
         };
+        NewSubmission: {
+            /** @description What the catalog copy will say. Title and author are required. */
+            details: components["schemas"]["NewDetails"];
+            /** @description "I am allowed to share this book." */
+            may_share: boolean;
+            suggested_tag?: components["schemas"]["SuggestedTag"] | null;
+            tag_ids?: string[];
+        };
         NewTag: {
             name: string;
             /** Format: uuid */
             parent_id?: string | null;
             scope: components["schemas"]["Scope"];
         };
+        Note: {
+            /** @description Shown to the person it concerns. */
+            note?: string | null;
+        };
+        Notice: {
+            /**
+             * Format: uuid
+             * @description While the book still exists.
+             */
+            book_id?: string | null;
+            book_title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `submission_approved`, `submission_rejected`, `removal_approved`, `removal_refused`,
+             *     `catalog_book_removed`, `catalog_book_taken_down` or `personal_book_removed`.
+             */
+            kind: string;
+            read: boolean;
+            reason?: string | null;
+        };
+        Notices: {
+            /** @description The newest 100. */
+            items: components["schemas"]["Notice"][];
+            /** Format: int64 */
+            unread: number;
+        };
+        OtherEdition: {
+            /** Format: uuid */
+            other_id: string;
+        };
         PersonalTags: {
             tag_ids: string[];
+        };
+        /** @description A title, and nothing that would say what is in the book. */
+        PersonalTitle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         Progress: {
             /** @description An EPUB CFI or a PDF position; the server doesn't read it. */
@@ -877,6 +1496,33 @@ export interface components {
             /** @description Sign-in providers that are set up. */
             providers: string[];
             test_sign_in: boolean;
+        };
+        ReadNotices: {
+            ids: string[];
+        };
+        Reason: {
+            reason: string;
+        };
+        RemovedBook: {
+            author?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description How many members still have it.
+             */
+            readers: number;
+            /** Format: date-time */
+            removed_at: string;
+            title: string;
+        };
+        Review: {
+            book: components["schemas"]["Book"];
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: string | null;
+            suggested_tag?: components["schemas"]["Suggestion"] | null;
+            tag_ids: string[];
         };
         /** @enum {string} */
         Role: "owner" | "admin" | "member";
@@ -904,6 +1550,26 @@ export interface components {
              */
             seconds: number;
         };
+        Sharing: {
+            /**
+             * Format: uuid
+             * @description The catalog copy, if you may open it or it is your own submission.
+             */
+            book_id?: string | null;
+            /** @description Why it was not accepted, or was taken down. */
+            reason?: string | null;
+            state: components["schemas"]["SharingState"];
+        };
+        /** @enum {string} */
+        SharingState: "not_submitted" | "pending" | "published" | "rejected" | "already_in_catalog" | "blocked";
+        Shelf: {
+            /** @description The newest of them. */
+            items: components["schemas"]["CatalogItem"][];
+            name: string;
+            /** Format: uuid */
+            tag_id: string;
+            total: number;
+        };
         Sitting: {
             /** Format: int64 */
             id: number;
@@ -928,6 +1594,23 @@ export interface components {
             week_seconds: number;
             /** @description Days with reading in the last 53 weeks, oldest first. */
             year: components["schemas"]["Day"][];
+        };
+        Submitted: {
+            /**
+             * Format: uuid
+             * @description The catalog copy.
+             */
+            id: string;
+        };
+        SuggestedTag: {
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+        };
+        Suggestion: {
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
         };
         Tag: {
             aliases: string[];
@@ -974,6 +1657,206 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    link_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherEdition"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unlink_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_catalog_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    restore_catalog_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_catalog_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogTags"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    take_down_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalog_history: {
+        parameters: {
+            query?: {
+                /** @description Only entries older than this one, for the next page. */
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+        };
+    };
     list_invites: {
         parameters: {
             query?: never;
@@ -1066,6 +1949,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Member"][];
+                };
+            };
+        };
+    };
+    member_titles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalTitle"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_member_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1186,6 +2146,152 @@ export interface operations {
             };
         };
     };
+    removal_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Complaint"][];
+                };
+            };
+        };
+    };
+    approve_removal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    refuse_removal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    removed_books: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedBook"][];
+                };
+            };
+        };
+    };
+    open_reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Complaint"][];
+                };
+            };
+        };
+    };
+    dismiss_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     storage: {
         parameters: {
             query?: never;
@@ -1225,6 +2331,87 @@ export interface operations {
                 content?: never;
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    review_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"][];
+                };
+            };
+        };
+    };
+    approve_submission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_submission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1422,6 +2609,45 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    lookup_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lookup"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupResults"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1786,6 +3012,79 @@ export interface operations {
             };
         };
     };
+    add_to_library: {
+        parameters: {
+            query?: {
+                /** @description Add it even though you have your own copy of the file. */
+                anyway?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_from_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     set_personal_tags: {
         parameters: {
             query?: never;
@@ -1879,6 +3178,37 @@ export interface operations {
             };
         };
     };
+    report_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     start_session: {
         parameters: {
             query?: never;
@@ -1938,6 +3268,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    submit_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSubmission"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submitted"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    browse_catalog: {
+        parameters: {
+            query?: {
+                /** @description Matches titles, authors, descriptions, ISBNs and tag names. */
+                q?: string;
+                /** @description Catalog tags. A book must match each, itself or through a tag below it. */
+                tag?: string[];
+                sort?: "newest" | "title" | "author" | "popular";
+                format?: "pdf" | "epub";
+                /** @description From 1 to 100. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    catalog_shelves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
                 };
             };
         };
@@ -2044,6 +3479,46 @@ export interface operations {
             };
         };
     };
+    list_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notices"];
+                };
+            };
+        };
+    };
+    read_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadNotices"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     stats: {
         parameters: {
             query?: {
@@ -2089,6 +3564,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyStorage"];
+                };
+            };
+        };
+    };
+    my_submissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubmission"][];
+                };
+            };
+        };
+    };
+    request_removal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The catalog copy */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    withdraw_submission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The catalog copy */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

@@ -21,9 +21,10 @@ use crate::{
     cross_site::refuse_cross_site,
     error::{ApiError, one_error_format},
     library::ingest::UploadSlots,
+    lookup::LookupEndpoints,
     oauth::{self, AllEndpoints},
     rate_limit::RateLimiter,
-    routes::{admin, auth, books, health, invites, reading, tags},
+    routes::{admin, auth, books, catalog, health, invites, moderation, reading, tags},
     session::require_sign_in,
     settings::Settings,
     storage::Storage,
@@ -42,6 +43,8 @@ pub struct App {
     pub limiter: Arc<RateLimiter>,
     pub http: Client,
     pub endpoints: Arc<AllEndpoints>,
+    /// Where book details are looked up.
+    pub lookup: Arc<LookupEndpoints>,
     /// Encrypts the cookie that lives only while someone is signing in.
     pub cookie_key: Key,
     pub storage: Storage,
@@ -69,6 +72,7 @@ impl App {
             limiter: Arc::default(),
             http: oauth::http_client(),
             endpoints: Arc::default(),
+            lookup: Arc::default(),
             cookie_key,
         }
     }
@@ -119,6 +123,40 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(tags::change, tags::delete))
         .routes(routes!(tags::merge))
         .routes(routes!(tags::set_on_book))
+        .routes(routes!(catalog::browse))
+        .routes(routes!(catalog::catalog_shelves))
+        .routes(routes!(
+            catalog::add_to_library,
+            catalog::remove_from_library
+        ))
+        .routes(routes!(catalog::submit))
+        .routes(routes!(catalog::my_submissions))
+        .routes(routes!(catalog::withdraw))
+        .routes(routes!(catalog::request_removal))
+        .routes(routes!(catalog::report))
+        .routes(routes!(catalog::lookup_details))
+        .routes(routes!(catalog::notices))
+        .routes(routes!(catalog::read_notices))
+        .routes(routes!(moderation::review_queue))
+        .routes(routes!(moderation::approve))
+        .routes(routes!(moderation::reject))
+        .routes(routes!(moderation::remove))
+        .routes(routes!(moderation::restore))
+        .routes(routes!(moderation::take_down))
+        .routes(routes!(moderation::set_tags))
+        .routes(routes!(
+            moderation::link_edition,
+            moderation::unlink_edition
+        ))
+        .routes(routes!(moderation::removed_books))
+        .routes(routes!(moderation::reports))
+        .routes(routes!(moderation::dismiss_report))
+        .routes(routes!(moderation::removal_requests))
+        .routes(routes!(moderation::approve_removal))
+        .routes(routes!(moderation::refuse_removal))
+        .routes(routes!(moderation::history))
+        .routes(routes!(moderation::member_titles))
+        .routes(routes!(moderation::remove_member_book))
 }
 
 /// The API description the frontend's types are generated from.

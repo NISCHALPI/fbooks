@@ -11,6 +11,8 @@ pub enum Action {
     MakeAdmin,
     MakeMember,
     SetUploadLimit,
+    /// See the titles of their personal books, and remove one (Q5).
+    ModerateBooks,
 }
 
 /// Nobody acts on an owner or on themselves. Only owners act on admins or choose who is one.
@@ -29,7 +31,10 @@ pub fn allowed(actor: (Uuid, Role), target: (Uuid, Role), action: Action) -> boo
             target == Role::Member
                 && matches!(
                     action,
-                    Action::Suspend | Action::Unsuspend | Action::SetUploadLimit
+                    Action::Suspend
+                        | Action::Unsuspend
+                        | Action::SetUploadLimit
+                        | Action::ModerateBooks
                 )
         }
         Role::Member => false,
@@ -44,7 +49,8 @@ mod tests {
     #[test]
     fn the_roles_table() {
         let (actor_id, target_id) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        // (actor, target, may suspend, unsuspend or set a limit, may appoint or remove as admin)
+        // (actor, target, may suspend, unsuspend, set a limit or moderate books, may appoint or
+        // remove as admin)
         let table = [
             (Member, Member, false, false),
             (Member, Admin, false, false),
@@ -61,6 +67,7 @@ mod tests {
                 (Action::Suspend, suspend),
                 (Action::Unsuspend, suspend),
                 (Action::SetUploadLimit, suspend),
+                (Action::ModerateBooks, suspend),
                 (Action::MakeAdmin, appoint),
                 (Action::MakeMember, appoint),
             ] {

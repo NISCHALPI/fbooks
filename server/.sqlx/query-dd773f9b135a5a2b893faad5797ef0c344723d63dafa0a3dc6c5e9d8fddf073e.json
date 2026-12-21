@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_items (user_id, book_id, book_scope)\n         SELECT $1, id, scope_id FROM books WHERE id = $2 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd773f9b135a5a2b893faad5797ef0c344723d63dafa0a3dc6c5e9d8fddf073e"
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { server } from '#lib/api/client.js';
+	import MemberBooks from '#lib/components/admin/MemberBooks.svelte';
 	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { onMount } from 'svelte';
@@ -13,6 +14,8 @@
 	let members = $state.raw<Member[]>([]);
 	let storage = $state.raw<Storage | null>(null);
 	let error = $state('');
+	// Whose titles are open.
+	let showing = $state<string | null>(null);
 
 	async function load() {
 		const [list, disk] = await Promise.all([
@@ -156,6 +159,15 @@
 						<button class="btn secondary" onclick={() => useDefault(m)}>Use default</button>
 					{/if}
 				{/if}
+				{#if m.can_see_titles}
+					<button
+						class="btn secondary"
+						aria-expanded={showing === m.id}
+						onclick={() => (showing = showing === m.id ? null : m.id)}
+					>
+						Titles
+					</button>
+				{/if}
 				{#if m.can_change_role}
 					<button class="btn secondary" onclick={() => setRole(m, m.role === 'admin' ? 'member' : 'admin')}>
 						{m.role === 'admin' ? 'Remove as admin' : 'Make admin'}
@@ -167,6 +179,9 @@
 					</button>
 				{/if}
 			</div>
+			{#if showing === m.id}
+				<MemberBooks member={m} onremoved={load} />
+			{/if}
 		</li>
 	{/each}
 </ul>

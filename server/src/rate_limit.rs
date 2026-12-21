@@ -21,13 +21,16 @@ pub enum Limit {
     Uploads,
     Reports,
     NewTags,
+    DetailLookups,
 }
 
 impl Limit {
     fn window(self) -> Duration {
         match self {
             Limit::SignIn => Duration::from_secs(600),
-            Limit::Uploads | Limit::Reports | Limit::NewTags => Duration::from_secs(3600),
+            Limit::Uploads | Limit::Reports | Limit::NewTags | Limit::DetailLookups => {
+                Duration::from_secs(3600)
+            }
         }
     }
 
@@ -37,6 +40,7 @@ impl Limit {
             Limit::Uploads => settings.max_uploads_per_hour,
             Limit::Reports => settings.max_reports_per_hour,
             Limit::NewTags => settings.max_new_tags_per_hour,
+            Limit::DetailLookups => settings.max_detail_lookups_per_hour,
         }
     }
 }

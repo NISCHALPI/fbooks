@@ -15,6 +15,8 @@ export type PromptOptions = AskOptions & {
 	/** Text the box starts with. */
 	value?: string;
 	maxlength?: number;
+	/** The box may be left empty. */
+	optional?: boolean;
 };
 
 type Open =
@@ -38,7 +40,7 @@ class Dialogs {
 		return new Promise((resolve) => (this.current = { ...o, kind: 'ask', resolve }));
 	}
 
-	/** Resolves with the trimmed text, or null when cancelled. Empty text can't be submitted. */
+	/** Resolves with the trimmed text, or null when cancelled. Empty text needs `optional`. */
 	prompt(o: PromptOptions): Promise<string | null> {
 		this.dismiss();
 		return new Promise((resolve) => (this.current = { ...o, kind: 'prompt', resolve }));

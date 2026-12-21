@@ -14,11 +14,12 @@ use tower_http::services::ServeFile;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
+use super::sharing::{self, CatalogInfo, Sharing};
 use crate::{
     app::App,
+    catalog,
     error::{ApiError, ErrorBody},
-    extract::{self, MAX_AUTHOR, MAX_DESCRIPTION, MAX_LANGUAGE, MAX_TITLE},
-    library::{self, Book, FINISHED_PERCENT, ingest},
+    library::{self, Book, FINISHED_PERCENT, NewDetails, ingest},
     rate_limit::Limit,
     session::CurrentUser,
 };
@@ -262,6 +263,10 @@ pub struct BookDetails {
     book: Book,
     /// Your own tags on it.
     personal_tags: Vec<Uuid>,
+    /// Only for a catalog book.
+    catalog: Option<CatalogInfo>,
+    /// Only for your own book: what has become of submitting it.
+    sharing: Option<Sharing>,
 }
 
 async fn details_of(app: &App, user: &CurrentUser, id: Uuid) -> Result<BookDetails, ApiError> {
@@ -273,9 +278,21 @@ async fn details_of(app: &App, user: &CurrentUser, id: Uuid) -> Result<BookDetai
     )
     .fetch_all(&app.db)
     .await?;
+    let catalog = if book.is_catalog {
+        Some(sharing::catalog_info(app, user, id).await?)
+    } else {
+        None
+    };
+    let sharing = if book.is_owner {
+        Some(sharing::of_personal(app, user, id).await?)
+    } else {
+        None
+    };
     Ok(BookDetails {
         book,
         personal_tags,
+        catalog,
+        sharing,
     })
 }
 
@@ -294,23 +311,6 @@ pub async fn details(
 ) -> Result<Json<BookDetails>, ApiError> {
     Ok(Json(details_of(&app, &user, id).await?))
 }
-
-/// Everything that can be changed about a book. What is left out or empty is cleared.
-#[derive(Deserialize, ToSchema)]
-pub struct NewDetails {
-    title: String,
-    author: Option<String>,
-    description: Option<String>,
-    language: Option<String>,
-    isbn: Option<String>,
-    publisher: Option<String>,
-    published_year: Option<i32>,
-    edition: Option<String>,
-}
-
-const MAX_ISBN: usize = 32;
-const MAX_PUBLISHER: usize = 200;
-const MAX_EDITION: usize = 100;
 
 /// Personal books are edited by their owner, catalog books by admins (#1).
 #[utoipa::path(
@@ -336,21 +336,7 @@ pub async fn edit(
     if !book.can_edit {
         return Err(ApiError::forbidden());
     }
-    let optional = |value: Option<String>, max, lines| {
-        value.and_then(|value| extract::clean(&value, max, lines))
-    };
-    let title = extract::clean(&new.title, MAX_TITLE, false)
-        .ok_or_else(|| ApiError::invalid("title_required"))?;
-    let author = optional(new.author, MAX_AUTHOR, false);
-    if book.is_catalog && author.is_none() {
-        return Err(ApiError::invalid("author_required"));
-    }
-    if new
-        .published_year
-        .is_some_and(|year| !(0..=2999).contains(&year))
-    {
-        return Err(ApiError::invalid("invalid_year"));
-    }
+    let new = new.checked(book.is_catalog)?;
 
     let mut transaction = app.db.begin().await?;
     let done = sqlx::query!(
@@ -360,14 +346,14 @@ pub async fn edit(
         id,
         user.id,
         library::is_admin(&user),
-        title,
-        author,
-        optional(new.description, MAX_DESCRIPTION, true),
-        optional(new.language, MAX_LANGUAGE, false),
-        optional(new.isbn, MAX_ISBN, false),
-        optional(new.publisher, MAX_PUBLISHER, false),
+        new.title,
+        new.author,
+        new.description,
+        new.language,
+        new.isbn,
+        new.publisher,
         new.published_year,
-        optional(new.edition, MAX_EDITION, false),
+        new.edition,
     )
     .execute(&mut *transaction)
     .await?;
@@ -376,16 +362,7 @@ pub async fn edit(
     }
     // Changes to the catalog are traceable (#11).
     if book.is_catalog {
-        sqlx::query!(
-            "INSERT INTO history (event, actor_id, actor_name, book_id, book_title)
-             VALUES ('details_edited', $1, $2, $3, $4)",
-            user.id,
-            user.name,
-            id,
-            title,
-        )
-        .execute(&mut *transaction)
-        .await?;
+        catalog::edited(&mut transaction, &user, id).await?;
     }
     transaction.commit().await?;
     Ok(Json(details_of(&app, &user, id).await?))

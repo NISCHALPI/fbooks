@@ -5,8 +5,10 @@
 	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.js';
+	import { inbox } from '#lib/notices.svelte.js';
+	import Bell from '@lucide/svelte/icons/bell';
 	import { theme } from '#lib/theme.svelte.js';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import LibraryBig from '@lucide/svelte/icons/library-big';
 	import Compass from '@lucide/svelte/icons/compass';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -56,6 +58,11 @@
 	);
 
 	onMount(() => session.load());
+	// News may have arrived since; looked for on moving between pages, but not while reading.
+	$effect(() => {
+		if (path.startsWith('/read/')) return;
+		if (session.user?.terms_accepted) untrack(() => void inbox.load());
+	});
 
 	$effect(() => {
 		if (!session.loaded) return;
@@ -84,6 +91,12 @@
 
 	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 	const profileItems = $derived<MenuItem[]>([
+		{
+			label: inbox.unread ? `Notices (${inbox.unread})` : 'Notices',
+			icon: Bell,
+			onselect: () => void goto('/notices')
+		},
+		{ separator: true },
 		{ heading: 'Theme' },
 		{ label: 'System', icon: Monitor, checked: theme.value === 'system', onselect: () => theme.set('system') },
 		{ label: 'Light', icon: Sun, checked: theme.value === 'light', onselect: () => theme.set('light') },
@@ -149,7 +162,7 @@
 				<Menu items={profileItems} label="Account" placement="above" header={profileHeader}>
 					{#snippet trigger(props)}
 						<button class="profile-btn" {...props} aria-label="Account menu for {session.user?.name}">
-							<span class="avatar" aria-hidden="true">{initial}</span>
+							<span class="avatar" class:news={inbox.unread} aria-hidden="true">{initial}</span>
 							<span class="min-w-0 flex-1 truncate text-left text-sm font-medium">{session.user?.name}</span>
 							<ChevronsUpDown size={15} class="text-muted" />
 						</button>
@@ -165,7 +178,7 @@
 				<Menu items={profileItems} label="Account" align="end" header={profileHeader}>
 					{#snippet trigger(props)}
 						<button class="icon-btn" {...props} aria-label="Account menu for {session.user?.name}">
-							<span class="avatar small" aria-hidden="true">{initial}</span>
+							<span class="avatar small" class:news={inbox.unread} aria-hidden="true">{initial}</span>
 						</button>
 					{/snippet}
 				</Menu>
@@ -328,6 +341,20 @@
 	.profile-btn:hover,
 	.profile-btn[aria-expanded='true'] {
 		background: var(--sunken);
+	}
+	.avatar.news {
+		position: relative;
+	}
+	.avatar.news::after {
+		content: '';
+		position: absolute;
+		top: -1px;
+		right: -1px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--danger);
+		border: 2px solid var(--surface);
 	}
 	.avatar.small {
 		width: 26px;

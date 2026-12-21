@@ -5,9 +5,8 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api, server } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
-	import type { components as served } from '#lib/api/server-schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { session } from '#lib/session.svelte.js';
 	import { theme } from '#lib/theme.svelte.js';
 	import type { Component } from 'svelte';
@@ -25,7 +24,7 @@
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
 
-	type BookOut = served['schemas']['Book'];
+	type BookOut = components['schemas']['Book'];
 	type Entry = {
 		id: string;
 		group: string;
@@ -99,7 +98,7 @@
 				run: to(`/read/${b.id}`)
 			})),
 			...shared
-				.filter((i) => !i.in_library)
+				.filter((i) => !i.book.in_library)
 				.map((i) => ({
 					id: `c-${i.book.id}`,
 					group: 'Catalog',
@@ -152,7 +151,7 @@
 		timer = setTimeout(async () => {
 			const [a, b] = await Promise.all([
 				server.GET('/api/books', { params: { query: { q, limit: 6 } } }).catch(() => null),
-				api.GET('/api/catalog', { params: { query: { q, limit: 6 } } }).catch(() => null)
+				server.GET('/api/catalog', { params: { query: { q, limit: 6 } } }).catch(() => null)
 			]);
 			if (mineReq !== request) return; // typing moved on
 			mine = a?.data?.items ?? [];
