@@ -2,6 +2,8 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import { onMount } from 'svelte';
 
 	type Note = components['schemas']['KeptNote'];
@@ -77,7 +79,7 @@
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if notes && notes.length === 0}
-	<p class="muted">Nothing here.</p>
+	<EmptyState icon={NotebookPen} title="No kept notes" compact>When a book you annotated is removed, your notes on it stay here.</EmptyState>
 {/if}
 
 {#each books as book (book.notes[0].id)}

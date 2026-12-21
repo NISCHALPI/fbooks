@@ -33,7 +33,7 @@
 		justify-items: center;
 		text-align: center;
 		padding: 3.5rem 1.5rem;
-		border-radius: 16px;
+		border-radius: var(--radius-xl);
 		background:
 			radial-gradient(60% 80% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
 			var(--surface);
@@ -52,7 +52,7 @@
 		width: 3.5rem;
 		height: 3.5rem;
 		margin-bottom: 1rem;
-		border-radius: 16px;
+		border-radius: var(--radius-xl);
 		background: var(--accent-soft);
 		color: var(--accent);
 		box-shadow:
@@ -64,7 +64,7 @@
 		width: 2.6rem;
 		height: 2.6rem;
 		margin-bottom: 0.75rem;
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		box-shadow: none;
 	}
 	.error .badge {
@@ -74,10 +74,10 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.2rem;
+		font-size: var(--text-20);
 	}
 	.compact h2 {
-		font-size: 1rem;
+		font-size: var(--text-16);
 	}
 	p {
 		margin: 0.4rem 0 0;
@@ -86,7 +86,7 @@
 		line-height: 1.55;
 	}
 	.compact p {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	.actions {
 		display: flex;

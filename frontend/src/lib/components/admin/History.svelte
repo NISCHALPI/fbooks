@@ -3,6 +3,8 @@
 	import type { components } from '#lib/api/server-schema.js';
 	import { fullDate } from '#lib/time.js';
 	import { onMount } from 'svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 
 	type Entry = components['schemas']['HistoryEntry'];
 
@@ -54,7 +56,9 @@
 </script>
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
-{#if loaded && !entries.length}<p class="muted">Nothing has happened yet.</p>{/if}
+{#if loaded && !entries.length}
+	<EmptyState icon={ScrollText} title="Nothing has happened yet" compact>Admin actions are recorded here.</EmptyState>
+{/if}
 
 <ul>
 	{#each entries as e (e.id)}
@@ -90,6 +94,6 @@
 		overflow-wrap: anywhere;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 </style>

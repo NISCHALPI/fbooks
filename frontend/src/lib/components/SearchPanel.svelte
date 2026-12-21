@@ -71,12 +71,12 @@
 		color: inherit;
 		background: transparent;
 		border: 1px solid var(--line);
-		border-radius: 8px;
+		border-radius: var(--radius);
 		padding: 0.5rem;
 	}
 	.status {
 		margin: 0.6rem 0;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 		opacity: 0.8;
 	}
 	ul {
@@ -93,7 +93,7 @@
 		text-align: left;
 		background: none;
 		border: 0;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		padding: 0.5rem;
 		min-height: 44px;
 		color: inherit;
@@ -104,11 +104,11 @@
 		background: var(--line);
 	}
 	.where {
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		opacity: 0.7;
 	}
 	.text {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		overflow-wrap: anywhere;
 	}
 	mark {

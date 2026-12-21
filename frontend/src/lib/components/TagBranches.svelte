@@ -72,7 +72,7 @@
 	}
 	button.twist {
 		cursor: pointer;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 	}
 	button.twist:hover {
 		color: var(--ink);

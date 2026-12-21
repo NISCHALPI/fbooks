@@ -78,6 +78,7 @@
 		{/if}
 	</section>
 
+	<div class="tiles-wrap">
 	<dl class="tiles">
 		<div class="card"><dt>Current streak</dt><dd data-testid="streak">{days(stats.current_streak)}</dd></div>
 		<div class="card"><dt>Longest streak</dt><dd>{days(stats.longest_streak)}</dd></div>
@@ -85,6 +86,7 @@
 		<div class="card"><dt>All time</dt><dd>{duration(stats.total_seconds)}</dd></div>
 		<div class="card"><dt>Books finished</dt><dd data-testid="finished">{stats.finished}</dd></div>
 	</dl>
+	</div>
 
 	<section class="card" aria-labelledby="year">
 		<ReadingHeatmap active={stats.year} today={stats.days[stats.days.length - 1].day} />
@@ -144,10 +146,10 @@
 		margin-bottom: 1.5rem;
 	}
 	h2 {
-		font-size: 1.2rem;
+		font-size: var(--text-20);
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 	}
 	.book {
 		display: grid;
@@ -181,24 +183,40 @@
 		background: var(--brass);
 		border-radius: 999px;
 	}
+	/* Five tiles: one row when they fit, else two columns with the last one across. */
+	.tiles-wrap {
+		container-type: inline-size;
+		margin-bottom: 1.5rem;
+	}
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.75rem;
-		margin: 0 0 1.5rem;
+		margin: 0;
+	}
+	.tiles > :last-child {
+		grid-column: 1 / -1;
+	}
+	@container (min-width: 620px) {
+		.tiles {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+		.tiles > :last-child {
+			grid-column: auto;
+		}
 	}
 	.tiles .card {
 		padding: 1rem 1.1rem;
 	}
 	dt {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		font-weight: 500;
 		color: var(--muted);
 	}
 	dd {
 		margin: 0.35rem 0 0;
 		font-family: var(--serif);
-		font-size: 1.5rem;
+		font-size: var(--text-24);
 		font-weight: 600;
 		letter-spacing: -0.01em;
 		font-variant-numeric: tabular-nums;
@@ -211,7 +229,7 @@
 		flex-wrap: wrap;
 	}
 	.readout {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		font-variant-numeric: tabular-nums;
 	}
 	.plot {
@@ -229,7 +247,7 @@
 		/* Half a line past each end, so the middle of each label is on its line. */
 		height: calc(160px + 1.2em);
 		margin-block: -0.6em;
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		line-height: 1.2;
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
@@ -279,7 +297,7 @@
 	}
 	details {
 		margin-top: 0.75rem;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	table {
 		width: 100%;
@@ -295,21 +313,12 @@
 		border-bottom: 1px solid var(--border);
 	}
 	th {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		font-weight: 500;
 		color: var(--muted);
 	}
 	th:last-child,
 	td:last-child {
 		text-align: right;
-	}
-	.link {
-		background: none;
-		border: 0;
-		padding: 0;
-		color: var(--accent);
-		text-decoration: underline;
-		cursor: pointer;
-		font: inherit;
 	}
 </style>

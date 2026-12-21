@@ -17,6 +17,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Download from '@lucide/svelte/icons/download';
+	import Pencil from '@lucide/svelte/icons/pencil';
 
 	type Details = components['schemas']['BookDetails'];
 
@@ -212,7 +213,7 @@
 					</dl>
 				{/if}
 				{#if b.can_edit}
-					<div><button class="btn secondary" onclick={edit}>Edit details</button></div>
+					<div><button class="btn secondary small" onclick={edit}><Pencil size={15} /> Edit details</button></div>
 				{/if}
 			{/if}
 
@@ -233,10 +234,12 @@
 			{/if}
 
 			{#if b.is_owner}
-				<section>
-					<h2>Delete</h2>
-					<p class="muted text-sm">Removes the book and its file for good. Your notes and highlights on it are kept.</p>
-					<div><button class="btn danger" disabled={busy} onclick={deleteBook}>Delete book</button></div>
+				<section class="danger-zone">
+					<div>
+						<h2>Delete this book</h2>
+						<p class="muted text-sm">Removes the book and its file for good. Your notes and highlights on it are kept.</p>
+					</div>
+					<button class="btn danger" disabled={busy} onclick={deleteBook}>Delete book</button>
 				</section>
 			{/if}
 		</div>
@@ -264,10 +267,10 @@
 		position: absolute;
 		z-index: -1;
 		inset: 0 -1rem auto;
-		height: 30rem;
+		height: 24rem;
 		overflow: hidden;
 		pointer-events: none;
-		background: radial-gradient(60% 70% at 30% 20%, hsl(var(--h) 45% 55% / 0.35), transparent 70%);
+		background: radial-gradient(60% 70% at 30% 20%, hsl(var(--h) 45% 55% / 0.12), transparent 70%);
 		mask-image:
 			linear-gradient(to bottom, #000 30%, transparent),
 			linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
@@ -278,15 +281,15 @@
 		height: 100%;
 		object-fit: cover;
 		filter: blur(70px) saturate(1.5);
-		opacity: 0.4;
+		opacity: 0.15;
 		scale: 1.3;
 	}
 	:global([data-theme='dark']) .backdrop img {
-		opacity: 0.28;
+		opacity: 0.16;
 	}
 	@media (prefers-color-scheme: dark) {
 		:global(:root:not([data-theme='light'])) .backdrop img {
-			opacity: 0.28;
+			opacity: 0.16;
 		}
 	}
 	.crumbs {
@@ -296,7 +299,7 @@
 		gap: 0.35rem;
 		min-width: 0;
 		margin: -0.25rem 0 1.25rem;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		color: var(--muted);
 	}
 	.crumbs a {
@@ -306,7 +309,7 @@
 		flex: none;
 		padding: 0.25rem 0.4rem;
 		margin-left: -0.4rem;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-weight: 500;
 		text-decoration: none;
@@ -370,7 +373,7 @@
 	}
 	.author {
 		margin: 0.35rem 0 0.9rem;
-		font-size: 1.1rem;
+		font-size: var(--text-18);
 		color: var(--muted);
 	}
 	.facts {
@@ -387,7 +390,7 @@
 	.desc {
 		margin: 0;
 		font-family: var(--serif);
-		font-size: 1.02rem;
+		font-size: var(--text-16);
 		line-height: 1.7;
 		white-space: pre-wrap;
 		max-width: 65ch;
@@ -400,14 +403,16 @@
 	section {
 		display: grid;
 		gap: 0.65rem;
+	}
+	section:not(.danger-zone) {
 		padding-top: 1.5rem;
 		border-top: 1px solid var(--border);
 	}
 	h2 {
 		margin: 0;
 		font-family: var(--sans);
-		font-size: 0.95rem;
-		font-weight: 650;
+		font-size: var(--text-15);
+		font-weight: 600;
 		letter-spacing: 0;
 	}
 	section p,
@@ -419,13 +424,29 @@
 		grid-template-columns: max-content minmax(0, 1fr);
 		gap: 0.25rem 1rem;
 		margin: 0;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	dt {
 		color: var(--muted);
 	}
 	dd {
 		margin: 0;
+	}
+	.danger-zone {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem 1.5rem;
+		margin-top: 0.5rem;
+		padding: 1rem 1.25rem;
+	}
+	.danger-zone h2 {
+		margin-bottom: 0.25rem;
+	}
+	@media (max-width: 559px) {
+		.danger-zone {
+			grid-template-columns: minmax(0, 1fr);
+			justify-items: start;
+		}
 	}
 	form {
 		display: grid;

@@ -13,7 +13,7 @@
 	<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
 </section>
 
-<section class="card">
+<section class="card danger-zone">
 	<h2>Delete your account</h2>
 	{#if session.user?.role === 'owner'}
 		<p class="muted">
@@ -33,7 +33,7 @@
 		max-width: 36rem;
 	}
 	h2 {
-		font-size: 1.05rem;
+		font-size: var(--text-16);
 		margin: 0 0 0.25rem;
 	}
 	p {

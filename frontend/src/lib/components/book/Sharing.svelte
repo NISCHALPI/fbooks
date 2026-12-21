@@ -93,8 +93,8 @@
 	h2 {
 		margin: 0;
 		font-family: var(--sans);
-		font-size: 0.95rem;
-		font-weight: 650;
+		font-size: var(--text-15);
+		font-weight: 600;
 		letter-spacing: 0;
 	}
 	p {

@@ -20,7 +20,7 @@
 		display: grid;
 		gap: 0.3rem;
 		min-width: 0;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		font-weight: 500;
 		color: var(--muted);
 	}

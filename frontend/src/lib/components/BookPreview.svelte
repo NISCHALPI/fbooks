@@ -166,7 +166,7 @@
 	h2 {
 		margin: 0;
 		font-family: var(--serif);
-		font-size: 1.35rem;
+		font-size: var(--text-20);
 		line-height: 1.2;
 		text-wrap: balance;
 	}

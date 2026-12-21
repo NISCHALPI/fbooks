@@ -281,7 +281,7 @@
 		margin: min(12vh, 7rem) auto auto;
 		padding: 0;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		width: min(36rem, calc(100% - 1.5rem));
 		max-height: min(32rem, 80dvh);
 		background: var(--surface);
@@ -318,7 +318,7 @@
 		outline: none;
 		padding: 0;
 		height: 3.25rem;
-		font-size: 1rem;
+		font-size: var(--text-16);
 		color: var(--ink);
 	}
 	.list {
@@ -328,7 +328,7 @@
 	}
 	.group {
 		padding: 0.6rem 0.65rem 0.3rem;
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		font-weight: 600;
 		color: var(--muted);
 	}
@@ -338,7 +338,7 @@
 		gap: 0.7rem;
 		min-height: 2.6rem;
 		padding: 0 0.65rem;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		cursor: pointer;
 		color: var(--ink);
 	}
@@ -365,7 +365,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		color: var(--muted);
 	}
 	.row :global(.enter) {
@@ -379,14 +379,14 @@
 		padding: 1.5rem 0.75rem;
 		text-align: center;
 		color: var(--muted);
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	.foot {
 		display: flex;
 		gap: 1rem;
 		padding: 0.5rem 0.9rem;
 		border-top: 1px solid var(--border);
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		color: var(--muted);
 	}
 	kbd {
@@ -396,11 +396,11 @@
 		height: 1.35rem;
 		padding: 0 0.3rem;
 		margin-right: 0.15rem;
-		border-radius: 5px;
+		border-radius: var(--radius-xs);
 		border: 1px solid var(--border);
 		background: var(--sunken);
 		font: inherit;
-		font-size: 0.7rem;
+		font-size: var(--text-11);
 		color: var(--muted);
 	}
 	@media (max-width: 640px) {

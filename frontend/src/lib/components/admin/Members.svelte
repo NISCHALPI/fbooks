@@ -271,7 +271,7 @@
 		gap: 0.5rem;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 	.suspended {
 		color: var(--danger);

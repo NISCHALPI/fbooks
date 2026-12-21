@@ -116,7 +116,7 @@
 
 <style>
 	h2 {
-		font-size: 1.1rem;
+		font-size: var(--text-18);
 	}
 	ul {
 		list-style: none;
@@ -136,7 +136,7 @@
 		white-space: pre-wrap;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 	.actions {
 		display: flex;

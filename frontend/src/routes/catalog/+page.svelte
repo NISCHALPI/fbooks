@@ -180,7 +180,7 @@
 
 <div class="layout">
 	<aside>
-		<label class="search">
+		<label class="search-field">
 			<SearchIcon size={17} class="icon" aria-hidden="true" />
 			<input
 				type="search"
@@ -194,7 +194,7 @@
 		</label>
 		<div class="controls">
 			<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" full onchange={(v) => setKeep('sort', v === 'newest' ? null : v)} />
-			<div class="segmented" role="group" aria-label="Format">
+			<div class="segmented fill" role="group" aria-label="Format">
 				{#each FORMATS as f (f.label)}
 					<button aria-pressed={format === f.value} onclick={() => setKeep('format', f.value)}>{f.label}</button>
 				{/each}
@@ -309,21 +309,6 @@
 		gap: 0.75rem;
 		min-width: 0;
 	}
-	.search {
-		position: relative;
-		display: block;
-	}
-	.search :global(.icon) {
-		position: absolute;
-		left: 0.75rem;
-		top: 50%;
-		translate: 0 -50%;
-		color: var(--muted);
-		pointer-events: none;
-	}
-	.search input {
-		padding-left: 2.3rem;
-	}
 	.controls {
 		display: grid;
 		gap: 0.5rem;
@@ -334,39 +319,11 @@
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
 	}
-	.segmented {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
-		padding: 3px;
-		border-radius: 10px;
-		background: var(--sunken);
-	}
-	.segmented button {
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		font: inherit;
-		font-size: 0.8rem;
-		font-weight: 600;
-		padding: 0 0.6rem;
-		min-height: 32px;
-		border-radius: 7px;
-		cursor: pointer;
-		transition:
-			background-color 0.15s,
-			color 0.15s;
-	}
-	.segmented button[aria-pressed='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-	}
 	.browse summary {
 		min-height: 36px;
 		display: flex;
 		align-items: center;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		font-weight: 600;
 		color: var(--muted);
 	}
@@ -382,14 +339,14 @@
 	h2 {
 		margin: 0;
 		font-family: var(--serif);
-		font-size: 1.2rem;
+		font-size: var(--text-20);
 		font-weight: 600;
 	}
 	.see-all {
 		margin-left: auto;
 		display: inline-flex;
 		align-items: center;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		font-weight: 600;
 		text-decoration: none;
 	}

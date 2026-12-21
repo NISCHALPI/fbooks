@@ -51,10 +51,10 @@
 		align-items: center;
 		gap: 0.65rem;
 		padding: 0.55rem 0.5rem 0.55rem 0.9rem;
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		background: var(--ink);
 		color: var(--bg);
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		box-shadow: var(--shadow-3);
 		animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
@@ -76,9 +76,9 @@
 		background: color-mix(in srgb, var(--bg) 14%, transparent);
 		color: inherit;
 		font-weight: 600;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 		padding: 0.3rem 0.7rem;
-		border-radius: 7px;
+		border-radius: var(--radius-sm);
 		cursor: pointer;
 	}
 	.action:hover {
@@ -91,7 +91,7 @@
 		width: 28px;
 		height: 28px;
 		border: 0;
-		border-radius: 7px;
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: inherit;
 		opacity: 0.6;

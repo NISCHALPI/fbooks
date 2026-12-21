@@ -118,7 +118,7 @@
 		padding: 2.75rem 1rem;
 		margin: 1.5rem 0;
 		border: 1.5px dashed var(--border-strong);
-		border-radius: 16px;
+		border-radius: var(--radius-xl);
 		background: var(--surface);
 		text-align: center;
 		transition:
@@ -138,7 +138,7 @@
 		width: 56px;
 		height: 56px;
 		margin-bottom: 0.9rem;
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		background: var(--accent-soft);
 		color: var(--accent);
 	}
@@ -147,7 +147,7 @@
 		padding: 0;
 		margin: 0 0 1rem;
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 		overflow: hidden;
 	}
@@ -167,7 +167,7 @@
 		flex: none;
 		width: 36px;
 		height: 36px;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		background: var(--sunken);
 		color: var(--muted);
 	}
@@ -194,10 +194,10 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 	}
 	progress {
 		width: 8rem;
@@ -230,7 +230,7 @@
 	.tiny {
 		min-height: 30px;
 		padding: 0.15rem 0.7rem;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 	.actions {
 		display: flex;

@@ -289,7 +289,7 @@
 
 {#if loadedOnce && (total > 0 || filtered)}
 	<div class="toolbar">
-		<label class="search">
+		<label class="search-field">
 			<span class="sr-only">Search your library</span>
 			<Search size={17} class="icon" aria-hidden="true" />
 			<input type="search" placeholder="Search by title or author" bind:value={typed} oninput={onType} autocomplete="off" />
@@ -298,7 +298,7 @@
 			{/if}
 		</label>
 		<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" align="end" onchange={(v) => setParam('sort', v === 'added' ? null : v)} />
-		<div class="views" role="group" aria-label="View">
+		<div class="segmented icons" role="group" aria-label="View">
 			<button aria-pressed={view === 'grid'} onclick={() => setView('grid')} aria-label="Grid view" use:tip={'Grid'}><LayoutGrid size={17} /></button>
 			<button aria-pressed={view === 'list'} onclick={() => setView('list')} aria-label="List view" use:tip={'List'}><List size={17} /></button>
 		</div>
@@ -423,34 +423,12 @@
 {/if}
 
 <style>
-	.views {
-		display: inline-flex;
-		padding: 3px;
-		border-radius: 10px;
-		background: var(--sunken);
-	}
-	.views button {
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
-		border: 0;
-		border-radius: 7px;
-		background: transparent;
-		color: var(--muted);
-		cursor: pointer;
-	}
-	.views button[aria-pressed='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: var(--shadow-1);
-	}
 	.rows {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 		box-shadow: var(--shadow-1);
 		overflow: hidden;
@@ -522,16 +500,16 @@
 	.pct {
 		width: 2.6rem;
 		text-align: right;
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		font-variant-numeric: tabular-nums;
 		color: var(--muted);
 	}
 	.row .details {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 	.row-format,
 	.row-when {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		color: var(--muted);
 		white-space: nowrap;
 	}
@@ -558,44 +536,8 @@
 		gap: 0.6rem;
 		margin-bottom: 1rem;
 	}
-	.search {
-		position: relative;
+	.search-field {
 		flex: 1 1 16rem;
-		display: block;
-	}
-	.search :global(.icon) {
-		position: absolute;
-		left: 0.75rem;
-		top: 50%;
-		translate: 0 -50%;
-		color: var(--muted);
-		pointer-events: none;
-	}
-	.search input {
-		padding-left: 2.3rem;
-		padding-right: 2.3rem;
-	}
-	.search input::-webkit-search-cancel-button {
-		display: none;
-	}
-	.clear {
-		position: absolute;
-		right: 0.35rem;
-		top: 50%;
-		translate: 0 -50%;
-		display: grid;
-		place-items: center;
-		width: 30px;
-		height: 30px;
-		border: 0;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--muted);
-		cursor: pointer;
-	}
-	.clear:hover {
-		background: var(--sunken);
-		color: var(--ink);
 	}
 	.count {
 		display: inline-grid;
@@ -606,7 +548,7 @@
 		border-radius: 999px;
 		background: var(--accent);
 		color: var(--accent-ink);
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 	}
 	.tag-panel {
 		margin-bottom: 1.25rem;
@@ -637,7 +579,7 @@
 		margin-top: 0.7rem;
 		font-family: var(--serif);
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: var(--text-15);
 		line-height: 1.3;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -648,7 +590,7 @@
 	}
 	.meta {
 		margin-top: 0.15rem;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;
@@ -678,12 +620,12 @@
 	.from-catalog {
 		display: inline-block;
 		padding: 0 0.4rem;
-		border-radius: 5px;
+		border-radius: var(--radius-xs);
 		background: var(--accent-soft);
 		color: var(--accent);
 		font-family: var(--sans);
-		font-size: 0.7rem;
-		font-weight: 650;
+		font-size: var(--text-11);
+		font-weight: 600;
 	}
 	.row-title .from-catalog {
 		margin-left: 0.5rem;
@@ -694,9 +636,10 @@
 		align-items: center;
 		gap: 0.5rem;
 		margin-top: 0.25rem;
-		font-size: 0.75rem;
+		font-size: var(--text-12);
+		font-weight: 500;
+		letter-spacing: 0.03em;
 		color: var(--muted);
-		opacity: 0.85;
 	}
 	.details {
 		margin-left: auto;
@@ -708,6 +651,13 @@
 	.details:hover {
 		color: var(--accent);
 		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.book .art :global(.cover) {
+		transition: box-shadow 0.2s;
+	}
+	.book:hover .art :global(.cover) {
+		box-shadow: var(--shadow-3);
 	}
 	.dropzone {
 		position: fixed;
@@ -727,11 +677,11 @@
 		width: min(30rem, 100%);
 		padding: 3rem 1.5rem;
 		border: 2px dashed var(--accent);
-		border-radius: 20px;
+		border-radius: var(--radius-xl);
 		background: var(--surface);
 		color: var(--accent);
 		text-align: center;
-		box-shadow: var(--shadow);
+		box-shadow: var(--shadow-3);
 	}
 	.dropzone p {
 		margin: 0;
