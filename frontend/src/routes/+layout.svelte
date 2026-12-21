@@ -5,6 +5,7 @@
 	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.js';
+	import { signOut } from '#lib/account.js';
 	import { inbox } from '#lib/notices.svelte.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import UserRound from '@lucide/svelte/icons/user-round';
@@ -90,11 +91,6 @@
 			});
 		});
 	});
-
-	async function signOut() {
-		await session.logout();
-		await goto('/login');
-	}
 
 	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 	const profileItems = $derived<MenuItem[]>([

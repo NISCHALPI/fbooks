@@ -2,6 +2,7 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import Reader from '#lib/components/Reader.svelte';
+	import { session } from '#lib/session.svelte.js';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -31,7 +32,7 @@
 	</div>
 {:else if book}
 	{#key book.id}
-		<Reader {book} />
+		<Reader {book} userId={session.user!.id} />
 	{/key}
 {:else}
 	<div class="screen" aria-live="polite">

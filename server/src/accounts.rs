@@ -142,6 +142,7 @@ pub async fn sign_in(
 
     let user_id = match existing_account(&mut transaction, identity, email.as_deref()).await? {
         Some(user_id) => {
+            follow_owner_address(app, &mut transaction, user_id, email.as_deref()).await?;
             let user = sqlx::query!(
                 r#"SELECT email, suspended_at IS NOT NULL AS "suspended!", purge_after
                    FROM users WHERE id = $1"#,
@@ -198,6 +199,35 @@ async fn existing_account(
         link(db, identity, user_id).await?;
     }
     Ok(same_email)
+}
+
+/// Someone whose address changed at the provider, and whose new one is on the owner list, is that
+/// owner: the account takes the new address. Other changes of address are not followed. One that
+/// already belongs to another account stays there.
+async fn follow_owner_address(
+    app: &App,
+    db: &mut PgConnection,
+    user_id: Uuid,
+    email: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    let Some(email) = email.filter(|email| app.settings.is_owner_email(email)) else {
+        return Ok(());
+    };
+    // An owner holds no stored role, as in apply_owner_list.
+    let changed = sqlx::query!(
+        "UPDATE users SET email = $2, role = 'member'
+         WHERE id = $1 AND NOT coalesce(email, '') = ANY($3)
+           AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2)",
+        user_id,
+        email,
+        &app.settings.owner_emails,
+    )
+    .execute(&mut *db)
+    .await?;
+    if changed.rows_affected() > 0 {
+        deletion::keep_owners(db, &app.settings).await?;
+    }
+    Ok(())
 }
 
 async fn link(

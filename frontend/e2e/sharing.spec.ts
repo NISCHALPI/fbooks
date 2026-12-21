@@ -361,6 +361,58 @@ test.describe.serial('the shared catalog', () => {
 		}
 	});
 
+	test('two people sharing a browser don’t see each other’s place or uploads', async ({ browser }) => {
+		const gina = await member(browser, 'gina');
+		const p = gina.page;
+		await p.goto('/upload');
+		await p.locator('input[type=file]').setInputFiles(path.resolve('e2e/samples/long.pdf'));
+		const mine = (await p.getByRole('link', { name: 'Open', exact: true }).getAttribute('href'))!.split('/').pop();
+		const post = async (who: Page, url: string, data = {}) => {
+			const res = await who.request.post(url, { data, headers });
+			expect(res.ok(), url).toBe(true);
+			return res;
+		};
+		const tags = await (await p.request.get('/api/tags?scope=catalog')).json();
+		const tag_ids = [tags[0].id];
+		const text = { description: '', language: '', isbn: '', publisher: '', edition: '', published_year: null };
+		await post(p, `/api/books/${mine}/submit`, {
+			details: { title: 'Shared Notes', author: 'Gina', ...text },
+			tag_ids,
+			suggested_tag: null,
+			may_share: true
+		});
+		const waiting = await (await admin.request.get('/api/admin/submissions')).json();
+		const id = waiting.find((w: { book: { title: string } }) => w.book.title === 'Shared Notes').book.id;
+		await post(admin, `/api/admin/submissions/${id}/approve`, { tag_ids, new_tag: null });
+
+		await post(p, `/api/books/${id}/library?anyway=true`);
+		await p.goto(`/read/${id}`);
+		const where = p.getByTestId('where');
+		await expect(where).toHaveText('Page 1 / 30');
+		const saved = p.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/progress'));
+		await p.keyboard.press('ArrowRight');
+		await p.keyboard.press('ArrowRight');
+		await expect(where).toHaveText('Page 3 / 30');
+		await saved;
+
+		await p.goto('/upload');
+		await p.locator('input[type=file]').setInputFiles({ name: 'private.pdf', mimeType: 'application/pdf', buffer: Buffer.from('no') });
+		await expect(p.getByText('private.pdf')).toBeVisible();
+		await p.getByRole('button', { name: 'Account menu for gina' }).click();
+		await p.getByRole('menuitem', { name: 'Sign out' }).click();
+		await expect(p).toHaveURL(/\/login$/);
+		await fillSignIn(p, 'erin', 'erin@example.com');
+		await expect(p).toHaveURL(/\/library$/);
+		await p.getByRole('link', { name: 'Upload', exact: true }).first().click();
+		await expect(p.getByRole('heading', { name: 'Upload books' })).toBeVisible();
+		await expect(p.getByText('private.pdf')).toHaveCount(0);
+
+		await post(p, `/api/books/${id}/library?anyway=true`);
+		await p.goto(`/read/${id}`);
+		await expect(where).toHaveText('Page 1 / 30');
+		await gina.ctx.close();
+	});
+
 	test('no Content-Security-Policy violations', () => {
 		expect(csp).toEqual([]);
 	});

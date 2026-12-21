@@ -1,6 +1,8 @@
-import * as pdfjs from 'pdfjs-dist';
+// The legacy build brings along the newest JavaScript features it uses. The other one shows blank
+// pages in browsers that are only a few months old.
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import './pdf.css';
 import { excerpt, findMatches } from './match.js';

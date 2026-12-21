@@ -1,10 +1,17 @@
-import { goto } from '$app/navigation';
 import { server } from './api/client';
-import { session } from './session.svelte';
 import { dialogs, toasts } from './ui/overlays.svelte';
 
 /** Everything of yours in one zip. A plain link, so the browser saves it itself. */
 export const DOWNLOAD_URL = '/api/account/download';
+
+/** A fresh page, so nothing of yours (uploads, notices) is left for whoever signs in next. */
+const leave = () => window.location.assign('/login');
+
+export async function signOut() {
+	const res = await server.POST('/api/auth/logout').catch(() => null);
+	if (res?.response.ok) leave();
+	else toasts.error('You’re still signed in: the server couldn’t sign you out. Try again.');
+}
 
 export async function deleteAccount() {
 	const sure = await dialogs.ask({
@@ -19,6 +26,5 @@ export async function deleteAccount() {
 		toasts.error('Your account couldn’t be deleted. Try again.');
 		return;
 	}
-	session.user = null;
-	await goto('/login');
+	leave();
 }

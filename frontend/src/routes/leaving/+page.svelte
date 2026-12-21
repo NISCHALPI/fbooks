@@ -1,16 +1,10 @@
 <script lang="ts">
-	import { DOWNLOAD_URL } from '#lib/account.js';
+	import { DOWNLOAD_URL, signOut } from '#lib/account.js';
 	import Logo from '#lib/components/Logo.svelte';
 	import { session } from '#lib/session.svelte.js';
 	import { fullDate } from '#lib/time.js';
-	import { goto } from '$app/navigation';
 
 	const leaving = $derived(session.user?.leaving);
-
-	async function signOut() {
-		await session.logout();
-		await goto('/login');
-	}
 </script>
 
 <svelte:head><title>Your account · fbooks</title></svelte:head>

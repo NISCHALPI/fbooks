@@ -384,6 +384,7 @@ The hourly and sign-in limits are counted in memory, and start again when the se
 | Sign-in fails with "redirect_uri mismatch" or similar | The callback URL registered with GitHub must be `FBOOKS_PUBLIC_URL` from `.env` followed by `/api/auth/github/callback`. Run `./setup.sh` after renaming the device or tailnet. |
 | Changes are refused as coming from another site | `FBOOKS_PUBLIC_URL` doesn't match the address in your browser. `localhost` and `127.0.0.1` count as different addresses. |
 | Sign-in fails for everyone | Check the clock with `timedatectl`. Sign-in tokens and certificates depend on the time. |
+| You changed your email at GitHub and are no longer the owner | Put the new address in `FBOOKS_OWNER_EMAILS`, run `docker compose up -d`, then sign in again. Invite links you made before that stop working. |
 | An invited person sees "This invite can't be used" | The invite expired, was used up, was revoked, or is for a different email. Create a new one under **Admin → Invites**. |
 | The build stops with "Killed" or runs out of memory | Not enough memory to build the server. Add swap, or use a bigger machine. |
 
