@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tag_aliases (tag_id, alias) SELECT $1, unnest($2::text[])\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa24fbc0ddb6eee59cf1caca76b5c8a005f1d6e6155a01af8a0b2396932c7a77"
+}

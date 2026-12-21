@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { onMount } from 'svelte';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import ReadingHeatmap from '#lib/components/ReadingHeatmap.svelte';
 
-	type Stats = components['schemas']['StatsOut'];
+	type Stats = components['schemas']['Stats'];
 
 	let stats = $state.raw<Stats | null>(null);
 	let failed = $state(false);
@@ -14,9 +14,9 @@
 	async function load() {
 		failed = false;
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		let res = await api.GET('/api/stats', { params: { query: { tz } } }).catch(() => null);
+		let res = await server.GET('/api/stats', { params: { query: { tz } } }).catch(() => null);
 		// A zone name the database doesn't know yet: UTC days are better than no page.
-		if (res?.response.status === 422) res = await api.GET('/api/stats').catch(() => null);
+		if (res?.response.status === 422) res = await server.GET('/api/stats', {}).catch(() => null);
 		if (res?.data) stats = res.data;
 		else failed = true;
 	}

@@ -2,6 +2,8 @@
 
 #![allow(dead_code)] // each test file uses its own part
 
+pub mod samples;
+
 use std::net::SocketAddr;
 
 use axum::{
@@ -50,11 +52,20 @@ pub fn server(db: PgPool, extra: &[(&str, &str)]) -> Router {
     serve(App::new(settings(extra), db))
 }
 
+/// A server that keeps its files in a folder of its own, gone when the test is.
+pub fn library(db: PgPool, extra: &[(&str, &str)]) -> (Router, tempfile::TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_str().unwrap();
+    let mut all = extra.to_vec();
+    all.push(("FBOOKS_FILE_STORAGE_DIR", path));
+    (server(db, &all), folder)
+}
+
 pub struct Call {
     method: Method,
     path: String,
     headers: Vec<(&'static str, String)>,
-    body: Option<String>,
+    body: Option<Body>,
 }
 
 pub fn request(method: Method, path: &str) -> Call {
@@ -74,6 +85,18 @@ pub fn post(path: &str) -> Call {
     request(Method::POST, path)
 }
 
+pub fn put(path: &str) -> Call {
+    request(Method::PUT, path)
+}
+
+pub fn patch(path: &str) -> Call {
+    request(Method::PATCH, path)
+}
+
+pub fn delete(path: &str) -> Call {
+    request(Method::DELETE, path)
+}
+
 impl Call {
     pub fn header(mut self, name: &'static str, value: &str) -> Self {
         self.headers.push((name, value.to_owned()));
@@ -91,8 +114,13 @@ impl Call {
     }
 
     pub fn json(mut self, body: Value) -> Self {
-        self.body = Some(body.to_string());
+        self.body = Some(Body::from(body.to_string()));
         self.header("content-type", "application/json")
+    }
+
+    pub fn body(mut self, body: Body) -> Self {
+        self.body = Some(body);
+        self.header("content-type", "application/octet-stream")
     }
 
     pub async fn send(self, server: &Router) -> Response<Body> {
@@ -100,13 +128,23 @@ impl Call {
         for (name, value) in self.headers {
             builder = builder.header(name, value);
         }
-        let body = self.body.map_or_else(Body::empty, Body::from);
+        let body = self.body.unwrap_or_else(Body::empty);
         server
             .clone()
             .oneshot(builder.body(body).unwrap())
             .await
             .unwrap()
     }
+}
+
+pub async fn bytes_of(response: Response<Body>) -> Vec<u8> {
+    response
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec()
 }
 
 pub async fn body_of(response: Response<Body>) -> Value {
@@ -181,6 +219,38 @@ pub async fn join(server: &Router, by: &str, identity: &str) -> String {
     let cookie = cookie_from(&response);
     accept_terms(server, &cookie).await;
     cookie
+}
+
+/// Sends a file as the upload page does.
+pub async fn upload(server: &Router, cookie: &str, data: &[u8], name: &str) -> Response<Body> {
+    post(&format!("/api/books?filename={name}"))
+        .signed(cookie)
+        .header("content-length", &data.len().to_string())
+        .body(Body::from(data.to_vec()))
+        .send(server)
+        .await
+}
+
+/// Uploads and returns the new book.
+#[track_caller]
+pub fn added<'a>(
+    server: &'a Router,
+    cookie: &'a str,
+    data: &'a [u8],
+    name: &'a str,
+) -> impl Future<Output = Value> + 'a {
+    let caller = std::panic::Location::caller();
+    async move {
+        let response = upload(server, cookie, data, name).await;
+        let status = response.status();
+        let body = body_of(response).await;
+        assert_eq!(status, StatusCode::CREATED, "{body} at {caller}");
+        body
+    }
+}
+
+pub fn id_of(book: &Value) -> &str {
+    book["id"].as_str().unwrap()
 }
 
 pub async fn me(server: &Router, cookie: &str) -> Value {

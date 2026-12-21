@@ -10,18 +10,27 @@ pub enum Action {
     Unsuspend,
     MakeAdmin,
     MakeMember,
+    SetUploadLimit,
 }
 
 /// Nobody acts on an owner or on themselves. Only owners act on admins or choose who is one.
+/// The one thing an owner does to themselves is set their own upload limit.
 pub fn allowed(actor: (Uuid, Role), target: (Uuid, Role), action: Action) -> bool {
     let ((actor_id, actor), (target_id, target)) = (actor, target);
-    if actor_id == target_id || target == Role::Owner {
+    if actor_id == target_id {
+        return actor == Role::Owner && action == Action::SetUploadLimit;
+    }
+    if target == Role::Owner {
         return false;
     }
     match actor {
         Role::Owner => true,
         Role::Admin => {
-            target == Role::Member && matches!(action, Action::Suspend | Action::Unsuspend)
+            target == Role::Member
+                && matches!(
+                    action,
+                    Action::Suspend | Action::Unsuspend | Action::SetUploadLimit
+                )
         }
         Role::Member => false,
     }
@@ -35,7 +44,7 @@ mod tests {
     #[test]
     fn the_roles_table() {
         let (actor_id, target_id) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        // (actor, target, may suspend or unsuspend, may appoint or remove as admin)
+        // (actor, target, may suspend, unsuspend or set a limit, may appoint or remove as admin)
         let table = [
             (Member, Member, false, false),
             (Member, Admin, false, false),
@@ -51,13 +60,16 @@ mod tests {
             for (action, expected) in [
                 (Action::Suspend, suspend),
                 (Action::Unsuspend, suspend),
+                (Action::SetUploadLimit, suspend),
                 (Action::MakeAdmin, appoint),
                 (Action::MakeMember, appoint),
             ] {
                 let got = allowed((actor_id, actor), (target_id, target), action);
                 assert_eq!(got, expected, "{actor:?} {action:?} {target:?}");
-                assert!(
-                    !allowed((actor_id, actor), (actor_id, target), action),
+                let own_limit = actor == Owner && action == Action::SetUploadLimit;
+                assert_eq!(
+                    allowed((actor_id, actor), (actor_id, target), action),
+                    own_limit,
                     "on themselves"
                 );
             }

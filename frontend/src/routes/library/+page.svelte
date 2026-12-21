@@ -4,8 +4,8 @@
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import BookPlus from '@lucide/svelte/icons/book-plus';
-	import { api } from '#lib/api/client.js';
-	import type { components } from '#lib/api/schema.js';
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -26,7 +26,7 @@
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import { portal } from '#lib/ui/portal.js';
 
-	type Book = components['schemas']['BookOut'];
+	type Book = components['schemas']['Book'];
 	type Sort = 'added' | 'recent' | 'title' | 'author' | 'progress';
 	const PAGE = 48;
 	const SORTS: { value: Sort; label: string }[] = [
@@ -116,7 +116,7 @@
 		const mine = ++request;
 		loading = true;
 		failed = false;
-		const res = await api
+		const res = await server
 			.GET('/api/books', {
 				params: {
 					query: {
@@ -144,13 +144,20 @@
 	}
 
 	async function loadShelf() {
-		const res = await api
+		const res = await server
 			.GET('/api/books', { params: { query: { reading: true, sort: 'recent', limit: 12 } } })
 			.catch(() => null);
 		if (res?.data) shelf = res.data.items;
 	}
 
+	// Notes on books that are gone have a page of their own, linked only when there are some.
+	let keptNotes = $state(false);
+
 	onMount(() => {
+		void server
+			.GET('/api/notes')
+			.then((r) => (keptNotes = !!r.data?.length))
+			.catch(() => {});
 		loadTags('personal')
 			.then((t) => (tags = t))
 			.catch(() => (tags = []));
@@ -234,6 +241,10 @@
 	/>
 </div>
 
+{#if keptNotes}
+	<p class="mb-4 text-sm"><a href="/library/notes">Notes from books you can no longer open</a></p>
+{/if}
+
 {#if !filtered && shelf.length}
 	<section class="mb-10" aria-labelledby="shelf-h">
 		<h2 id="shelf-h" class="mb-3 text-lg">Continue reading</h2>
@@ -309,7 +320,7 @@
 	</EmptyState>
 {:else if !loading && books.length === 0}
 	<EmptyState icon={BookPlus} title="Nothing here yet">
-		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can see your uploads.
+		Drop a PDF or EPUB anywhere on this page, or choose files. Only you can open your uploads; admins can see their titles.
 		{#snippet actions()}
 			<a class="btn" href="/upload"><FileUp size={17} /> Upload your first book</a>
 			<a class="btn secondary" href="/catalog">Explore shared books</a>

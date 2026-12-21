@@ -1,26 +1,25 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { agreeToTerms, fillSignIn, signInAsOwner } from './helpers';
 
 const FIXTURES = path.resolve('e2e/samples');
 const ORIGIN = 'http://localhost:5173';
 
-async function devLogin(page: Page, sub: string, email?: string, invite?: string) {
+async function devLogin(page: Page, sub: string, email: string, invite?: string) {
 	await page.goto(invite ? `/invite/${invite}` : '/login');
-	await page.getByLabel('Identity').fill(sub);
-	if (email) await page.getByLabel('Verified email (optional)').fill(email);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await fillSignIn(page, sub, email);
 }
 
 async function newMember(browser: Browser, invite: string, sub: string) {
 	const ctx = await browser.newContext({ baseURL: ORIGIN });
 	const page = await ctx.newPage();
 	await devLogin(page, sub, `${sub}@example.com`, invite);
-	await expect(page).toHaveURL(/\/library$/);
+	await agreeToTerms(page);
 	return { ctx, page };
 }
 
-test.describe.serial('phase 3 frontend', () => {
+test.describe.serial('library', () => {
 	let adminPage: Page;
 	let cspViolations: string[] = [];
 
@@ -49,7 +48,7 @@ test.describe.serial('phase 3 frontend', () => {
 	});
 
 	test('an admin email signs in without an invite and sees an empty library', async () => {
-		await devLogin(adminPage, 'admin', 'admin@example.com');
+		await signInAsOwner(adminPage);
 		await expect(adminPage).toHaveURL(/\/library$/);
 		await expect(adminPage.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
 	});
@@ -96,7 +95,7 @@ test.describe.serial('phase 3 frontend', () => {
 			headers: { Origin: ORIGIN }
 		});
 		expect(res.status()).toBe(201);
-		const { token } = await res.json();
+		const token = ((await res.json()) as { url: string }).url.split('/invite/')[1];
 
 		const carol = await newMember(browser, token, 'carol');
 		// carol must not see the admin's private books
@@ -116,6 +115,113 @@ test.describe.serial('phase 3 frontend', () => {
 		await page.goto(`/invite/${token}`);
 		await expect(page.getByRole('heading', { name: "This invite can't be used" })).toBeVisible();
 		await ctx.close();
+	});
+
+	const openDetails = async (title: string) => {
+		const books = await (await adminPage.request.get('/api/books')).json();
+		const id = books.items.find((b: { title: string }) => b.title === title).id;
+		await adminPage.goto(`/book/${id}`);
+		await expect(adminPage.getByRole('heading', { name: title })).toBeVisible();
+		return id as string;
+	};
+
+	test('details can be edited and the file downloaded', async () => {
+		await openDetails('Real Analysis');
+		await adminPage.getByRole('button', { name: 'Edit details' }).click();
+		const form = adminPage.getByRole('form', { name: 'Edit details' });
+		await form.getByLabel('Title').fill('Principles of Analysis');
+		await form.getByLabel('Year').fill('1976');
+		await form.getByLabel('Publisher').fill('McGraw-Hill');
+		await form.getByRole('button', { name: 'Save' }).click();
+		await expect(adminPage.getByRole('heading', { name: 'Principles of Analysis' })).toBeVisible();
+		await expect(adminPage.getByText('McGraw-Hill')).toBeVisible();
+
+		const download = adminPage.waitForEvent('download');
+		await adminPage.getByRole('link', { name: 'Download' }).click();
+		expect((await download).suggestedFilename()).toBe('Principles of Analysis.pdf');
+	});
+
+	test('personal tags filter the library', async () => {
+		await openDetails('Principles of Analysis');
+		const tags = adminPage.getByTestId('my-tags');
+		await expect(tags).toBeVisible();
+		await adminPage.goto('/library/tags');
+		await adminPage.getByLabel('New tag name').fill('Favourites');
+		await adminPage.getByRole('button', { name: 'Add tag' }).click();
+		await expect(adminPage.getByTestId('tag-row')).toContainText('Favourites');
+		const id = await openDetails('Principles of Analysis');
+		const list = await (await adminPage.request.get('/api/tags?scope=personal')).json();
+		const res = await adminPage.request.put(`/api/books/${id}/personal-tags`, {
+			data: { tag_ids: [list[0].id] },
+			headers: { Origin: ORIGIN }
+		});
+		expect(res.status()).toBe(204);
+		await adminPage.goto('/library?tag=favourites');
+		await expect(adminPage.getByText('1 match')).toBeVisible();
+		await expect(adminPage.getByText('Principles of Analysis')).toBeVisible();
+	});
+
+	test('the admin page shows usage and disk space, and limits can be set', async () => {
+		await adminPage.goto('/admin?tab=members');
+		await expect(adminPage.getByTestId('server-storage')).toContainText('free of');
+		const carol = adminPage.getByTestId('member').filter({ hasText: 'carol' });
+		await expect(carol.getByTestId('usage')).toContainText('0 B of 2.0 GB used');
+		await carol.getByRole('button', { name: 'Set limit' }).click();
+		const dialog = adminPage.getByRole('dialog');
+		await dialog.getByLabel('Limit in GB').fill('0.5');
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await expect(carol.getByTestId('usage')).toContainText('of 512 MB used (own limit)');
+		await carol.getByRole('button', { name: 'Use default' }).click();
+		await expect(carol.getByTestId('usage')).toContainText('of 2.0 GB used');
+	});
+
+	test('a file that would not fit is turned down before it is sent', async () => {
+		const me = await (await adminPage.request.get('/api/auth/me')).json();
+		const setOwnLimit = async (bytes: number | null) => {
+			const res = await adminPage.request.put(`/api/admin/members/${me.id}/upload-limit`, {
+				data: { limit_bytes: bytes },
+				headers: { Origin: ORIGIN }
+			});
+			expect(res.status()).toBe(204);
+		};
+		await setOwnLimit(1024 * 1024);
+		let sent = 0;
+		const count = (r: { method(): string; url(): string }) => {
+			if (r.method() === 'POST' && r.url().includes('/api/books?')) sent++;
+		};
+		adminPage.on('request', count);
+		await adminPage.goto('/upload');
+		await adminPage.locator('input[type=file]').setInputFiles({
+			name: 'big.pdf',
+			mimeType: 'application/pdf',
+			buffer: Buffer.alloc(3 * 1024 * 1024, '%PDF-1.4 ')
+		});
+		const full = adminPage.getByText('Your storage limit is full.');
+		await expect(full).toBeVisible();
+		await adminPage.getByRole('button', { name: 'Retry' }).click();
+		await expect(full).toBeVisible();
+		expect(sent).toBe(0);
+		adminPage.off('request', count);
+		await setOwnLimit(null);
+	});
+
+	test('notes outlive a deleted book and can be exported', async () => {
+		const id = await openDetails('Principles of Analysis');
+		const made = await adminPage.request.post(`/api/books/${id}/annotations`, {
+			data: { kind: 'note', locator: 'p1@0.000', percent: 1, label: 'Page 1', note: 'remember this' },
+			headers: { Origin: ORIGIN }
+		});
+		expect(made.status()).toBe(201);
+		await adminPage.getByRole('button', { name: 'Delete book' }).click();
+		await adminPage.getByRole('dialog').getByRole('button', { name: 'Delete book' }).click();
+		await expect(adminPage).toHaveURL(/\/library$/);
+
+		await adminPage.getByRole('link', { name: 'Notes from books you can no longer open' }).click();
+		await expect(adminPage.getByTestId('kept-note')).toContainText('remember this');
+		const download = adminPage.waitForEvent('download');
+		await adminPage.getByRole('button', { name: 'Export' }).click();
+		const file = await (await download).path();
+		expect(readFileSync(file, 'utf8')).toContain('# Principles of Analysis');
 	});
 
 	test('sign out returns to the login page and protects the app again', async () => {

@@ -37,6 +37,21 @@ impl ApiError {
         }
     }
 
+    /// Adds something the frontend can use, such as the limit that was passed.
+    pub fn with(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.details.insert(name.to_owned(), value.into());
+        self
+    }
+
+    pub fn forbidden() -> Self {
+        Self::new(StatusCode::FORBIDDEN, "forbidden")
+    }
+
+    /// Input that can't be accepted, when there is nothing more to say than what was wrong.
+    pub fn invalid(code: &'static str) -> Self {
+        Self::new(StatusCode::UNPROCESSABLE_ENTITY, code)
+    }
+
     pub fn not_signed_in() -> Self {
         Self::new(StatusCode::UNAUTHORIZED, "not_signed_in")
     }
@@ -86,6 +101,13 @@ impl From<sqlx::Error> for ApiError {
             return Self::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_text");
         }
         tracing::error!("database error: {error}");
+        Self::internal()
+    }
+}
+
+impl From<std::io::Error> for ApiError {
+    fn from(error: std::io::Error) -> Self {
+        tracing::error!("file error: {error}");
         Self::internal()
     }
 }

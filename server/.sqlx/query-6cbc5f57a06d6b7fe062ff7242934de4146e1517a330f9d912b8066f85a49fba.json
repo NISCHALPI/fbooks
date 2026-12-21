@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.book_id AS \"id!\"\n           FROM reading_progress p\n           JOIN library_items l ON l.book_id = p.book_id AND l.user_id = p.user_id\n           WHERE p.user_id = $1 AND p.percent > 0 AND p.percent < $2\n           ORDER BY p.updated_at DESC LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reading_progress",
+            "name": "book_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "6cbc5f57a06d6b7fe062ff7242934de4146e1517a330f9d912b8066f85a49fba"
+}

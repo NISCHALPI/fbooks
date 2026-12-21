@@ -2,7 +2,8 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Select from '#lib/ui/Select.svelte';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
-	import { api } from '#lib/api/client.js';
+	import { server } from '#lib/api/client.js';
+	import { errorCode } from '#lib/errors.js';
 	import { label, loadTags, type Scope, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
 
@@ -56,8 +57,7 @@
 		try {
 			const res = await call();
 			if (!res.response.ok) {
-				const code = (res.error as { detail?: { code?: string } } | undefined)?.detail?.code;
-				error = messages[code ?? ''] ?? 'That didn’t work. Check the values and try again.';
+				error = messages[errorCode(res.error)] ?? 'That didn’t work. Check the values and try again.';
 				return false;
 			}
 			await refresh();
@@ -74,7 +74,7 @@
 		e.preventDefault();
 		if (busy) return; // Enter in the field still submits while the button shows its spinner
 		const body = { scope, name: name.trim(), parent_id: parent || null };
-		if (await run(() => api.POST('/api/tags', { body }), 'create')) name = '';
+		if (await run(() => server.POST('/api/tags', { body }), 'create')) name = '';
 	}
 
 	function edit(t: Tag) {
@@ -94,8 +94,8 @@
 				.map((a) => a.trim())
 				.filter(Boolean)
 		};
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.PATCH('/api/tags/{tag_id}', { params, body }), 'edit')) editing = null;
+		const params = { path: { id: t.id } };
+		if (await run(() => server.PATCH('/api/tags/{id}', { params, body }), 'edit')) editing = null;
 	}
 
 	async function merge(t: Tag) {
@@ -108,8 +108,8 @@
 			danger: true
 		});
 		if (!ok) return;
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.POST('/api/tags/{tag_id}/merge', { params, body: { into } })))
+		const params = { path: { id: t.id } };
+		if (await run(() => server.POST('/api/tags/{id}/merge', { params, body: { into } })))
 			editing = null;
 	}
 
@@ -121,8 +121,8 @@
 			danger: true
 		});
 		if (!ok) return;
-		const params = { path: { tag_id: t.id } };
-		if (await run(() => api.DELETE('/api/tags/{tag_id}', { params }))) editing = null;
+		const params = { path: { id: t.id } };
+		if (await run(() => server.DELETE('/api/tags/{id}', { params }))) editing = null;
 	}
 
 	/** Where a tag can go: the top level, or under any tag but `except`. */

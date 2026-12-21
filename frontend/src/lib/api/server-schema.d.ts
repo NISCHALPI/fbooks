@@ -100,6 +100,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/members/{id}/upload-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Lowering a limit blocks new uploads and deletes nothing (#13). */
+        put: operations["set_upload_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["storage"];
+        put: operations["set_default_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/accept-terms": {
         parameters: {
             query?: never;
@@ -218,6 +251,175 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_books"];
+        put?: never;
+        /** The body is the file itself (not a form), so the size limit applies while it arrives. */
+        post: operations["upload_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["book_details"];
+        /** Personal books are edited by their owner, catalog books by admins (#1). */
+        put: operations["edit_book"];
+        post?: never;
+        /** Deletes your own personal book. Notes, progress and reading time stay (Q10, Q11). */
+        delete: operations["delete_book"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_annotations"];
+        put?: never;
+        post: operations["create_annotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/annotations/{annotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["change_annotation"];
+        trace?: never;
+    };
+    "/api/books/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["book_cover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The original file, with support for asking for part of it. */
+        get: operations["book_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/personal-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces your own tags on a book in your library. */
+        put: operations["set_personal_tags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_progress"];
+        /**
+         * Saves only if nobody has saved since `base_revision`, so an old tab or a phone that was offline
+         *     can't overwrite a further position. A 409 carries what is there now, as `current`.
+         */
+        put: operations["put_progress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/books/{id}/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["save_session"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/healthz": {
         parameters: {
             query?: never;
@@ -251,6 +453,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your marks on books you can no longer open, grouped by book (Q10). */
+        get: operations["kept_notes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes one of your own marks, whether or not its book is still there. */
+        delete: operations["delete_note"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of your upload limit you have used. */
+        get: operations["my_storage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_tags"];
+        put?: never;
+        post: operations["create_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_tag"];
+        options?: never;
+        head?: never;
+        patch: operations["change_tag"];
+        trace?: never;
+    };
+    "/api/tags/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["merge_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/terms": {
         parameters: {
             query?: never;
@@ -278,18 +595,97 @@ export interface components {
              */
             version: number;
         };
+        Annotation: {
+            color?: components["schemas"]["Color"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["Kind"];
+            /** @description Where it is, in words. */
+            label: string;
+            locator: string;
+            note?: string | null;
+            /** Format: double */
+            percent: number;
+            quote?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Only what is named changes; `null` clears it. */
+        AnnotationChange: {
+            color?: components["schemas"]["Color"] | null;
+            note?: string | null;
+        };
         /** @enum {string} */
         AssignableRole: "admin" | "member";
+        Book: {
+            author?: string | null;
+            /** @description You may change its details: your personal book, or a catalog book if you are an admin. */
+            can_edit: boolean;
+            /** Format: date-time */
+            created_at: string;
+            description?: string | null;
+            edition?: string | null;
+            format: components["schemas"]["Format"];
+            has_cover: boolean;
+            /** @description False for a scanned book. */
+            has_text_layer?: boolean | null;
+            /** Format: uuid */
+            id: string;
+            in_library: boolean;
+            /** @description A shared catalog book. Otherwise it is someone's personal one. */
+            is_catalog: boolean;
+            /** @description Your own personal book. */
+            is_owner: boolean;
+            isbn?: string | null;
+            language?: string | null;
+            /** Format: date-time */
+            last_read_at?: string | null;
+            /**
+             * Format: double
+             * @description How far you have read it.
+             */
+            progress_percent?: number | null;
+            /** Format: int32 */
+            published_year?: number | null;
+            publisher?: string | null;
+            /** Format: int64 */
+            size_bytes: number;
+            title: string;
+        };
+        BookDetails: {
+            book: components["schemas"]["Book"];
+            /** @description Your own tags on it. */
+            personal_tags: string[];
+        };
+        /**
+         * @description A fixed set: the page turns these into colours, so free text never reaches SVG or CSS.
+         * @enum {string}
+         */
+        Color: "yellow" | "green" | "blue" | "pink";
         CreatedInvite: {
             /** Format: uuid */
             id: string;
             /** @description Shown this once: only its hash is kept. */
             url: string;
         };
+        CreatedTag: {
+            /** Format: uuid */
+            id: string;
+        };
+        Day: {
+            /** @description As `2026-03-31`. */
+            day: string;
+            /** Format: int64 */
+            seconds: number;
+        };
         /** @description How errors look in the API description. */
         ErrorBody: {
             code: string;
         };
+        /** @enum {string} */
+        Format: "pdf" | "epub";
         Health: {
             status: string;
         };
@@ -315,6 +711,27 @@ export interface components {
         };
         /** @enum {string} */
         InviteState: "active" | "used" | "expired" | "revoked";
+        KeptNote: {
+            book_author?: string | null;
+            book_title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["Kind"];
+            label: string;
+            note?: string | null;
+            /** Format: double */
+            percent: number;
+            quote?: string | null;
+        };
+        /** @enum {string} */
+        Kind: "bookmark" | "highlight" | "note";
+        LibraryPage: {
+            items: components["schemas"]["Book"][];
+            /** Format: int64 */
+            total: number;
+        };
         Me: {
             email?: string | null;
             /** Format: uuid */
@@ -327,6 +744,8 @@ export interface components {
         Member: {
             /** @description Whether the person asking may make them an admin or a member again. */
             can_change_role: boolean;
+            /** @description Whether the person asking may change it. */
+            can_set_limit: boolean;
             /** @description Whether the person asking may suspend or unsuspend them. */
             can_suspend: boolean;
             /** Format: date-time */
@@ -335,9 +754,68 @@ export interface components {
             /** Format: uuid */
             id: string;
             invited_by?: string | null;
+            /**
+             * Format: int64
+             * @description The limit that applies: their own, or the default.
+             */
+            limit_bytes: number;
             name: string;
             role: components["schemas"]["Role"];
             suspended: boolean;
+            /**
+             * Format: int64
+             * @description Their own limit, if they have one.
+             */
+            upload_limit_bytes?: number | null;
+            /**
+             * Format: int64
+             * @description What their personal books take up.
+             */
+            used_bytes: number;
+        };
+        MergeInto: {
+            /** Format: uuid */
+            into: string;
+        };
+        MyStorage: {
+            /** Format: int64 */
+            limit_bytes: number;
+            /**
+             * Format: int64
+             * @description The largest single file.
+             */
+            max_file_bytes: number;
+            /** Format: int64 */
+            used_bytes: number;
+        };
+        NewAnnotation: {
+            color?: components["schemas"]["Color"] | null;
+            kind: components["schemas"]["Kind"];
+            label?: string;
+            locator: string;
+            note?: string | null;
+            /**
+             * Format: double
+             * @description Stored so the list can be sorted without opening the book.
+             */
+            percent: number;
+            quote?: string | null;
+        };
+        NewDefaultLimit: {
+            /** Format: int64 */
+            default_limit_bytes: number;
+        };
+        /** @description Everything that can be changed about a book. What is left out or empty is cleared. */
+        NewDetails: {
+            author?: string | null;
+            description?: string | null;
+            edition?: string | null;
+            isbn?: string | null;
+            language?: string | null;
+            /** Format: int32 */
+            published_year?: number | null;
+            publisher?: string | null;
+            title: string;
         };
         NewInvite: {
             /**
@@ -353,8 +831,47 @@ export interface components {
              */
             max_uses?: number | null;
         };
+        NewLimit: {
+            /**
+             * Format: int64
+             * @description `null` goes back to the default.
+             */
+            limit_bytes?: number | null;
+        };
+        NewProgress: {
+            /**
+             * Format: int64
+             * @description The revision this device last saw; absent if it has never saved this book.
+             */
+            base_revision?: number | null;
+            locator: string;
+            /** Format: double */
+            percent: number;
+        };
         NewRole: {
             role: components["schemas"]["AssignableRole"];
+        };
+        NewTag: {
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            scope: components["schemas"]["Scope"];
+        };
+        PersonalTags: {
+            tag_ids: string[];
+        };
+        Progress: {
+            /** @description An EPUB CFI or a PDF position; the server doesn't read it. */
+            locator?: string | null;
+            /** Format: double */
+            percent: number;
+            /**
+             * Format: int64
+             * @description Goes up with every save. Send it back as `base_revision`. Absent before the first save.
+             */
+            revision?: number | null;
+            /** Format: date-time */
+            updated_at?: string | null;
         };
         Providers: {
             /** @description Sign-in providers that are set up. */
@@ -363,6 +880,77 @@ export interface components {
         };
         /** @enum {string} */
         Role: "owner" | "admin" | "member";
+        /** @enum {string} */
+        Scope: "catalog" | "personal";
+        ServerStorage: {
+            /**
+             * Format: int64
+             * @description All uploaded files together, each counted once.
+             */
+            books_bytes: number;
+            /** @description The default applies to admins too, so only an owner changes it. */
+            can_change_default: boolean;
+            /** Format: int64 */
+            default_limit_bytes: number;
+            /** Format: int64 */
+            disk_free_bytes: number;
+            /** Format: int64 */
+            disk_total_bytes: number;
+        };
+        SessionTotal: {
+            /**
+             * Format: int32
+             * @description The total for this session so far, not an increment, so a retried save can't count twice.
+             */
+            seconds: number;
+        };
+        Sitting: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            seconds: number;
+        };
+        Stats: {
+            continue_reading: components["schemas"]["Book"][];
+            /** Format: int32 */
+            current_streak: number;
+            /** @description The last 30 local days, oldest first, empty ones included. */
+            days: components["schemas"]["Day"][];
+            /** Format: int64 */
+            finished: number;
+            /** Format: int32 */
+            longest_streak: number;
+            /** Format: int64 */
+            month_seconds: number;
+            /** Format: int64 */
+            total_seconds: number;
+            /** Format: int64 */
+            week_seconds: number;
+            /** @description Days with reading in the last 53 weeks, oldest first. */
+            year: components["schemas"]["Day"][];
+        };
+        Tag: {
+            aliases: string[];
+            /**
+             * @description Different books under this tag or below it: published ones for catalog tags, those in your
+             *     library for yours.
+             */
+            count: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+        };
+        TagChange: {
+            aliases?: string[] | null;
+            name?: string | null;
+            /**
+             * Format: uuid
+             * @description `null` moves it to the top; left out, it stays where it is.
+             */
+            parent_id?: string | null;
+        };
         Terms: {
             /** @description Headings start with `## `, list entries with `- `. */
             text: string;
@@ -550,6 +1138,85 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_upload_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLimit"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStorage"];
+                };
+            };
+        };
+    };
+    set_default_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDefaultLimit"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -764,6 +1431,517 @@ export interface operations {
             };
         };
     };
+    list_books: {
+        parameters: {
+            query?: {
+                /** @description From 1 to 100. */
+                limit?: number;
+                offset?: number;
+                /** @description Your own tags. A book must match each, itself or through a tag below it. */
+                tag?: string[];
+                q?: string;
+                sort?: "added" | "recent" | "title" | "author" | "progress";
+                /** @description Only books that are started and not finished. */
+                reading?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload_book: {
+        parameters: {
+            query?: {
+                /** @description The file's name, for a title when the file has none. */
+                filename?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    book_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetails"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    edit_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDetails"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetails"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_annotations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_annotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAnnotation"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Annotation"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_annotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                annotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationChange"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    book_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": number[];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    book_file: {
+        parameters: {
+            query?: {
+                /** @description Save the file instead of showing it (#10). */
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_personal_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalTags"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProgress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sitting"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionTotal"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sitting"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     healthz: {
         parameters: {
             query?: never;
@@ -811,6 +1989,242 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    kept_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptNote"][];
+                };
+            };
+        };
+    };
+    delete_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query?: {
+                /** @description An IANA time zone, such as `Europe/Paris`. UTC if left out. */
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stats"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    my_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStorage"];
+                };
+            };
+        };
+    };
+    list_tags: {
+        parameters: {
+            query: {
+                scope: "catalog" | "personal";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"][];
+                };
+            };
+        };
+    };
+    create_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTag"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedTag"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagChange"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    merge_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeInto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

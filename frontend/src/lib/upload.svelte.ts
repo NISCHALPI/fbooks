@@ -1,17 +1,19 @@
+import { server } from './api/client';
 import { errorCode, formatBytes } from './errors';
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'canceled';
 
 const ACCEPT = /\.(pdf|epub)$/i;
 
+const tooLarge = (maxBytes: number) => `Too large (limit ${formatBytes(maxBytes)}).`;
+const FULL = 'Your storage limit is full. Delete a book or ask an admin for more room.';
+
 function describe(status: number, body: unknown): string {
-	const code = errorCode(body);
-	const detail = (body as { detail?: Record<string, unknown> } | null)?.detail;
-	switch (code) {
+	switch (errorCode(body)) {
 		case 'file_too_large':
-			return `Too large (limit ${formatBytes(Number((detail as { max_bytes?: number })?.max_bytes ?? 0))}).`;
+			return tooLarge((body as { max_bytes: number }).max_bytes);
 		case 'quota_exceeded':
-			return 'Your storage quota is full.';
+			return FULL;
 		case 'duplicate':
 			return 'Already in your library.';
 		case 'unsupported_format':
@@ -20,6 +22,10 @@ function describe(status: number, body: unknown): string {
 			return 'The file looks damaged and could not be read.';
 		case 'empty_upload':
 			return 'The file is empty.';
+		case 'upload_interrupted':
+			return 'The upload was cut off. Check your connection and retry.';
+		case 'too_many_uploads_at_once':
+			return 'Too many uploads are running. Wait for one to finish, then retry.';
 		case 'rate_limited':
 			return 'You’ve uploaded a lot in the last hour. Wait a while, then retry.';
 		default:
@@ -58,7 +64,35 @@ export class UploadQueue {
 			}
 			this.items.push(item);
 		}
-		this.#pump();
+		this.#checkThenSend();
+	}
+
+	/**
+	 * A browser often reports a refusal that comes while it is still sending as a network error,
+	 * so a file that is too big, or won't fit under the upload limit, is turned down before it is
+	 * sent. The server checks again.
+	 */
+	#checkThenSend() {
+		void this.#refuseWhatWontFit().finally(() => this.#pump());
+	}
+
+	async #refuseWhatWontFit() {
+		const res = await server.GET('/api/storage').catch(() => null);
+		if (!res?.data) return;
+		const { used_bytes, limit_bytes, max_file_bytes } = res.data;
+		// What is on its way or waiting takes up room too.
+		let total = used_bytes;
+		for (const item of this.items) if (item.status === 'uploading') total += item.file.size;
+		for (const item of this.items) {
+			if (item.status !== 'queued') continue;
+			const size = item.file.size;
+			if (size <= max_file_bytes && total + size <= limit_bytes) {
+				total += size;
+				continue;
+			}
+			item.status = 'error';
+			item.message = size > max_file_bytes ? tooLarge(max_file_bytes) : FULL;
+		}
 	}
 
 	cancel(item: UploadItem) {
@@ -70,7 +104,7 @@ export class UploadQueue {
 		item.status = 'queued';
 		item.progress = 0;
 		item.message = '';
-		this.#pump();
+		this.#checkThenSend();
 	}
 
 	clearFinished() {

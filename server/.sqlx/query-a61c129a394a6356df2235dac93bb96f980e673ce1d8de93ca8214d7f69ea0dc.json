@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT default_upload_limit_bytes,\n                  (SELECT coalesce(sum(size_bytes), 0)::bigint FROM files) AS \"books!\"\n           FROM app_settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "default_upload_limit_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "app_settings",
+            "name": "default_upload_limit_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "books!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a61c129a394a6356df2235dac93bb96f980e673ce1d8de93ca8214d7f69ea0dc"
+}

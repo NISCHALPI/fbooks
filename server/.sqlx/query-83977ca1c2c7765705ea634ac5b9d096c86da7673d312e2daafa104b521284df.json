@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.name, u.email, u.role, u.suspended_at IS NOT NULL AS \"suspended!\",\n                  u.created_at, i.name AS \"invited_by?\"\n           FROM users u LEFT JOIN users i ON i.id = u.invited_by\n           ORDER BY u.created_at",
+  "query": "SELECT u.id, u.name, u.email, u.role, u.suspended_at IS NOT NULL AS \"suspended!\",\n                  u.created_at, i.name AS \"invited_by?\", u.upload_limit_bytes,\n                  coalesce(u.upload_limit_bytes, s.default_upload_limit_bytes) AS \"limit!\",\n                  (SELECT coalesce(sum(f.size_bytes), 0)::bigint FROM books b\n                   JOIN files f ON f.sha256 = b.file_sha256\n                   WHERE b.owner_id = u.id) AS \"used!\"\n           FROM users u LEFT JOIN users i ON i.id = u.invited_by CROSS JOIN app_settings s\n           ORDER BY u.created_at",
   "describe": {
     "columns": [
       {
@@ -74,6 +74,29 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "upload_limit_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "upload_limit_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "limit!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "used!",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -86,8 +109,11 @@
       false,
       null,
       false,
-      false
+      false,
+      true,
+      null,
+      null
     ]
   },
-  "hash": "fab337532982232a84ebb0cad8ad8dd8b0fa61a2ac1ef0bed1775aa89e329162"
+  "hash": "83977ca1c2c7765705ea634ac5b9d096c86da7673d312e2daafa104b521284df"
 }

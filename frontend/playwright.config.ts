@@ -4,10 +4,7 @@ export default defineConfig({
 	testDir: 'e2e',
 	testIgnore: [
 		'prod-*.spec.ts',
-		// Their routes aren't built in the Rust server yet. Phase 4 turns the first two back on,
-		// phase 5 the last.
-		'library.spec.ts',
-		'reader.spec.ts',
+		// The catalog's routes aren't built in the Rust server yet. Phase 5 turns this back on.
 		'sharing.spec.ts'
 	],
 	workers: 1, // tests share one database

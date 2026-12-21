@@ -185,6 +185,20 @@ CREATE TABLE library_items (
 );
 CREATE INDEX ON library_items (book_id);
 
+-- Who may open a book. Every query that hands out a book or its file asks this.
+--   A personal book: its owner, and nobody else, admins and owners included.
+--   A catalog book: everyone once published; admins while it waits for review; and after a
+--   removal, whoever has it in their library.
+CREATE FUNCTION can_read(book books, reader uuid, reader_is_admin boolean) RETURNS boolean
+    LANGUAGE sql STABLE AS $$
+    SELECT CASE
+        WHEN book.owner_id IS NOT NULL THEN book.owner_id = reader
+        WHEN book.catalog_status = 'published' THEN true
+        WHEN book.catalog_status = 'pending' THEN reader_is_admin
+        ELSE EXISTS (SELECT 1 FROM library_items i WHERE i.book_id = book.id AND i.user_id = reader)
+    END
+$$;
+
 -- Tags -----------------------------------------------------------------------------------------
 
 -- A tag without an owner is a catalog tag, kept by admins. Depth and cycles are checked by the

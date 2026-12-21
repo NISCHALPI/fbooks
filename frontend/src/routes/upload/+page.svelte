@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { server } from '#lib/api/client.js';
+	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { uploads as queue } from '#lib/upload.svelte.js';
 	import FileUp from '@lucide/svelte/icons/file-up';
@@ -7,6 +9,16 @@
 	import X from '@lucide/svelte/icons/x';
 	let dragging = $state(false);
 	let input: HTMLInputElement;
+
+	// How much of the upload limit is used, kept up as books are added.
+	let room = $state.raw<components['schemas']['MyStorage'] | null>(null);
+	$effect(() => {
+		void queue.added;
+		void server
+			.GET('/api/storage')
+			.then((r) => (room = r.data ?? null))
+			.catch(() => {});
+	});
 
 	const anyDone = $derived(queue.items.some((i) => i.status === 'done'));
 	const anyFinished = $derived(queue.items.some((i) => i.status !== 'queued' && i.status !== 'uploading'));
@@ -26,7 +38,12 @@
 
 <div class="mx-auto max-w-2xl">
 <h1>Upload books</h1>
-<p class="muted">PDF and EPUB. Uploads are private to you until you choose to share one.</p>
+<p class="muted">PDF and EPUB. Only you can open what you upload; admins can see the titles.</p>
+{#if room}
+	<p class="muted text-sm" data-testid="storage">
+		You’ve used {formatBytes(room.used_bytes)} of {formatBytes(room.limit_bytes)}. One file can be up to {formatBytes(room.max_file_bytes)}.
+	</p>
+{/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div

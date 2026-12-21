@@ -2,17 +2,26 @@
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
+	import { formatBytes } from '#lib/errors.js';
 	import { onMount } from 'svelte';
 
 	type Member = components['schemas']['Member'];
+	type Storage = components['schemas']['ServerStorage'];
+
+	const GB = 1024 ** 3;
 
 	let members = $state.raw<Member[]>([]);
+	let storage = $state.raw<Storage | null>(null);
 	let error = $state('');
 
 	async function load() {
-		const res = await server.GET('/api/admin/members').catch(() => null);
-		if (res?.data) members = res.data;
-		else error = 'Couldn’t load members.';
+		const [list, disk] = await Promise.all([
+			server.GET('/api/admin/members').catch(() => null),
+			server.GET('/api/admin/storage').catch(() => null)
+		]);
+		if (list?.data) members = list.data;
+		if (disk?.data) storage = disk.data;
+		if (!list?.data || !disk?.data) error = 'Couldn’t load members.';
 	}
 	onMount(load);
 
@@ -43,6 +52,53 @@
 		);
 	}
 
+	/** Asks for a size in GB; `null` if cancelled or not a size. */
+	async function askGigabytes(title: string, now: number): Promise<number | null> {
+		const text = await dialogs.prompt({
+			title,
+			body: 'Lowering a limit stops new uploads. Nothing is deleted.',
+			label: 'Limit in GB',
+			value: String(Math.round((now / GB) * 100) / 100),
+			confirm: 'Save'
+		});
+		if (text === null) return null;
+		const gigabytes = Number(text.replace(',', '.'));
+		if (!Number.isFinite(gigabytes) || gigabytes < 0 || gigabytes > 1_000_000) {
+			error = 'Type a number of GB, such as 2 or 0.5.';
+			return null;
+		}
+		return Math.round(gigabytes * GB);
+	}
+
+	async function setLimit(m: Member) {
+		error = '';
+		const bytes = await askGigabytes(`Upload limit for ${m.name}`, m.limit_bytes);
+		if (bytes === null) return;
+		await change(() =>
+			server.PUT('/api/admin/members/{id}/upload-limit', {
+				params: { path: { id: m.id } },
+				body: { limit_bytes: bytes }
+			})
+		);
+	}
+
+	const useDefault = (m: Member) =>
+		change(() =>
+			server.PUT('/api/admin/members/{id}/upload-limit', {
+				params: { path: { id: m.id } },
+				body: { limit_bytes: null }
+			})
+		);
+
+	async function setDefault() {
+		error = '';
+		const bytes = await askGigabytes('Default upload limit', storage!.default_limit_bytes);
+		if (bytes === null) return;
+		await change(() =>
+			server.PUT('/api/admin/storage', { body: { default_limit_bytes: bytes } })
+		);
+	}
+
 	async function setRole(m: Member, role: 'admin' | 'member') {
 		const ok = await dialogs.ask(
 			role === 'admin'
@@ -67,6 +123,18 @@
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
+{#if storage}
+	<div class="card storage" data-testid="server-storage">
+		<div>
+			<div>Disk: {formatBytes(storage.disk_free_bytes)} free of {formatBytes(storage.disk_total_bytes)}. Books take {formatBytes(storage.books_bytes)}.</div>
+			<div class="muted small">Each person may upload {formatBytes(storage.default_limit_bytes)} unless given their own limit.</div>
+		</div>
+		{#if storage.can_change_default}
+			<button class="btn secondary" onclick={setDefault}>Change default</button>
+		{/if}
+	</div>
+{/if}
+
 <ul>
 	{#each members as m (m.id)}
 		<li class="card" data-testid="member">
@@ -77,8 +145,17 @@
 				<div class="muted small">
 					{m.email ?? 'no email'}{m.invited_by ? ` · invited by ${m.invited_by}` : ''}
 				</div>
+				<div class="muted small" data-testid="usage">
+					{formatBytes(m.used_bytes)} of {formatBytes(m.limit_bytes)} used{m.upload_limit_bytes == null ? '' : ' (own limit)'}
+				</div>
 			</div>
 			<div class="actions">
+				{#if m.can_set_limit}
+					<button class="btn secondary" onclick={() => setLimit(m)}>Set limit</button>
+					{#if m.upload_limit_bytes != null}
+						<button class="btn secondary" onclick={() => useDefault(m)}>Use default</button>
+					{/if}
+				{/if}
 				{#if m.can_change_role}
 					<button class="btn secondary" onclick={() => setRole(m, m.role === 'admin' ? 'member' : 'admin')}>
 						{m.role === 'admin' ? 'Remove as admin' : 'Make admin'}
@@ -95,6 +172,15 @@
 </ul>
 
 <style>
+	.storage {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.75rem 1rem;
+		margin-bottom: 1rem;
+	}
 	ul {
 		list-style: none;
 		padding: 0;

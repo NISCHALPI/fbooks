@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use fbooks::{accounts, app, database, seed, settings::Settings};
+use fbooks::{accounts, app, database, extract, seed, settings::Settings};
 use tokio::{net::TcpListener, signal::unix};
 
 const PORT: u16 = 8000;
@@ -64,6 +64,7 @@ async fn serve() -> anyhow::Result<()> {
     } else {
         Ipv4Addr::LOCALHOST
     };
+    extract::check_tools().map_err(anyhow::Error::msg)?;
     let db = database::connect(&settings.database_url).await?;
     accounts::apply_owner_list(&db, &settings)
         .await
@@ -72,7 +73,11 @@ async fn serve() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot listen on port {PORT}"))?;
     tracing::info!("listening on {}", listener.local_addr()?);
-    let router = app::router(app::App::new(settings, db));
+    let app = app::App::new(settings, db);
+    app.storage
+        .prepare()
+        .context("cannot write to FBOOKS_FILE_STORAGE_DIR")?;
+    let router = app::router(app);
     axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),

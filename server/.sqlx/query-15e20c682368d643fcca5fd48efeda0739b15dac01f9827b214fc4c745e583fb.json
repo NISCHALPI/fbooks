@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT coalesce(sum(f.size_bytes), 0)::bigint AS \"used!\"\n           FROM books b JOIN files f ON f.sha256 = b.file_sha256\n           WHERE b.owner_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "15e20c682368d643fcca5fd48efeda0739b15dac01f9827b214fc4c745e583fb"
+}

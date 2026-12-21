@@ -12,6 +12,7 @@ use axum::{
 use axum_extra::extract::cookie::Key;
 use reqwest::Client;
 use sqlx::PgPool;
+use tokio::sync::Semaphore;
 use tower_http::catch_panic::CatchPanicLayer;
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -19,15 +20,19 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     cross_site::refuse_cross_site,
     error::{ApiError, one_error_format},
+    library::ingest::UploadSlots,
     oauth::{self, AllEndpoints},
     rate_limit::RateLimiter,
-    routes::{admin, auth, health, invites},
+    routes::{admin, auth, books, health, invites, reading, tags},
     session::require_sign_in,
     settings::Settings,
+    storage::Storage,
 };
 
 /// Enough for any JSON we accept. Uploads get their own limit.
 const MAX_BODY_BYTES: usize = 1024 * 1024;
+/// Reading a file's details is the CPU-heavy part of an upload, so only this many at a time.
+const MAX_PARALLEL_EXTRACTIONS: usize = 2;
 
 /// What every request handler can reach.
 #[derive(Clone)]
@@ -39,6 +44,9 @@ pub struct App {
     pub endpoints: Arc<AllEndpoints>,
     /// Encrypts the cookie that lives only while someone is signing in.
     pub cookie_key: Key,
+    pub storage: Storage,
+    pub extraction: Arc<Semaphore>,
+    pub uploading: UploadSlots,
 }
 
 impl FromRef<App> for Key {
@@ -51,7 +59,11 @@ impl App {
     pub fn new(settings: Settings, db: PgPool) -> Self {
         // Settings made sure the secret is long enough for this.
         let cookie_key = Key::derive_from(settings.sign_in_cookie_secret.as_bytes());
+        let storage = Storage::new(settings.file_storage_dir.clone());
         Self {
+            storage,
+            extraction: Arc::new(Semaphore::new(MAX_PARALLEL_EXTRACTIONS)),
+            uploading: UploadSlots::default(),
             settings: Arc::new(settings),
             db,
             limiter: Arc::default(),
@@ -85,6 +97,28 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(admin::suspend))
         .routes(routes!(admin::unsuspend))
         .routes(routes!(admin::set_role))
+        .routes(routes!(admin::set_upload_limit))
+        .routes(routes!(admin::storage, admin::set_default_limit))
+        .routes(routes!(books::list, books::upload))
+        .routes(routes!(books::details, books::edit, books::delete))
+        .routes(routes!(books::file))
+        .routes(routes!(books::cover))
+        .routes(routes!(books::my_storage))
+        .routes(routes!(reading::get_progress, reading::put_progress))
+        .routes(routes!(
+            reading::list_annotations,
+            reading::create_annotation
+        ))
+        .routes(routes!(reading::change_annotation))
+        .routes(routes!(reading::kept_notes))
+        .routes(routes!(reading::delete_note))
+        .routes(routes!(reading::start_session))
+        .routes(routes!(reading::save_session))
+        .routes(routes!(reading::stats))
+        .routes(routes!(tags::list, tags::create))
+        .routes(routes!(tags::change, tags::delete))
+        .routes(routes!(tags::merge))
+        .routes(routes!(tags::set_on_book))
 }
 
 /// The API description the frontend's types are generated from.

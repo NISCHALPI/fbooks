@@ -1,8 +1,8 @@
-import { api } from '#lib/api/client.js';
-import type { components } from '#lib/api/schema.js';
+import { server } from '#lib/api/client.js';
+import type { components } from '#lib/api/server-schema.js';
 import type { HighlightColor, Position } from './types.js';
 
-export type Annotation = components['schemas']['AnnotationOut'];
+export type Annotation = components['schemas']['Annotation'];
 
 /** One book's bookmarks and highlights, kept in step with the server. */
 export class Annotations {
@@ -20,12 +20,12 @@ export class Annotations {
 	}
 
 	private get path() {
-		return { book_id: this.bookId };
+		return { id: this.bookId };
 	}
 
 	async load() {
-		const { data } = await api
-			.GET('/api/books/{book_id}/annotations', { params: { path: this.path } })
+		const { data } = await server
+			.GET('/api/books/{id}/annotations', { params: { path: this.path } })
 			.catch(() => ({ data: undefined }));
 		if (data) this.items = data;
 		else this.error = 'Your bookmarks and highlights couldn’t be loaded.';
@@ -53,10 +53,10 @@ export class Annotations {
 		});
 	}
 
-	private async add(body: components['schemas']['AnnotationIn']) {
+	private async add(body: components['schemas']['NewAnnotation']) {
 		this.error = '';
-		const { data } = await api
-			.POST('/api/books/{book_id}/annotations', { params: { path: this.path }, body })
+		const { data } = await server
+			.POST('/api/books/{id}/annotations', { params: { path: this.path }, body })
 			.catch(() => ({ data: undefined }));
 		if (!data) {
 			this.error = 'That couldn’t be saved. Check your connection and try again.';
@@ -66,28 +66,26 @@ export class Annotations {
 		return data;
 	}
 
-	async update(id: string, body: components['schemas']['AnnotationPatch']) {
+	async update(id: string, body: components['schemas']['AnnotationChange']) {
 		this.error = '';
-		const { data } = await api
-			.PATCH('/api/books/{book_id}/annotations/{annotation_id}', {
+		const res = await server
+			.PATCH('/api/books/{id}/annotations/{annotation_id}', {
 				params: { path: { ...this.path, annotation_id: id } },
 				body
 			})
-			.catch(() => ({ data: undefined }));
-		if (!data) {
+			.catch(() => null);
+		if (!res?.response.ok) {
 			this.error = 'That couldn’t be saved. Check your connection and try again.';
 			return null;
 		}
-		this.items = this.items.map((a) => (a.id === id ? data : a));
-		return data;
+		this.items = this.items.map((a) => (a.id === id ? { ...a, ...body } : a));
+		return this.items.find((a) => a.id === id) ?? null;
 	}
 
 	async remove(id: string) {
 		this.error = '';
-		const res = await api
-			.DELETE('/api/books/{book_id}/annotations/{annotation_id}', {
-				params: { path: { ...this.path, annotation_id: id } }
-			})
+		const res = await server
+			.DELETE('/api/notes/{id}', { params: { path: { id } } })
 			.catch(() => null);
 		// 404: it was already deleted elsewhere, which is what was wanted.
 		if (res && (res.response.ok || res.response.status === 404)) {

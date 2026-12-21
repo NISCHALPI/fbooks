@@ -275,3 +275,18 @@ async fn health(db: PgPool) {
         json!({ "code": "database_unavailable" })
     );
 }
+
+/// The frontend's types are built from these names: two the same and one quietly gets the other's.
+#[test]
+fn every_operation_has_its_own_name() {
+    let description = serde_json::to_value(app::openapi()).unwrap();
+    let mut seen = std::collections::HashMap::new();
+    for (path, operations) in description["paths"].as_object().unwrap() {
+        for (method, operation) in operations.as_object().unwrap() {
+            let name = operation["operationId"].as_str().unwrap().to_owned();
+            if let Some(other) = seen.insert(name.clone(), format!("{method} {path}")) {
+                panic!("{name}: {other} and {method} {path}");
+            }
+        }
+    }
+}

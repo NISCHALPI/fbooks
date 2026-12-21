@@ -5,8 +5,9 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '#lib/api/client.js';
+	import { api, server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/schema.js';
+	import type { components as served } from '#lib/api/server-schema.js';
 	import { session } from '#lib/session.svelte.js';
 	import { theme } from '#lib/theme.svelte.js';
 	import type { Component } from 'svelte';
@@ -24,7 +25,7 @@
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import { shortcuts } from '#lib/components/ShortcutsHelp.svelte';
 
-	type BookOut = components['schemas']['BookOut'];
+	type BookOut = served['schemas']['Book'];
 	type Entry = {
 		id: string;
 		group: string;
@@ -129,7 +130,7 @@
 			active = 0;
 			dialog.showModal();
 			input?.focus();
-			void api
+			void server
 				.GET('/api/books', { params: { query: { reading: true, sort: 'recent', limit: 3 } } })
 				.then((r) => (reading = r.data?.items ?? []))
 				.catch(() => {});
@@ -150,7 +151,7 @@
 		searching = true;
 		timer = setTimeout(async () => {
 			const [a, b] = await Promise.all([
-				api.GET('/api/books', { params: { query: { q, limit: 6 } } }).catch(() => null),
+				server.GET('/api/books', { params: { query: { q, limit: 6 } } }).catch(() => null),
 				api.GET('/api/catalog', { params: { query: { q, limit: 6 } } }).catch(() => null)
 			]);
 			if (mineReq !== request) return; // typing moved on

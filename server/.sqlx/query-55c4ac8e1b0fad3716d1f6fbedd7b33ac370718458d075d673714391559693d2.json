@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO reading_progress (user_id, book_id, locator, percent) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (user_id, book_id) DO UPDATE\n             SET locator = excluded.locator, percent = excluded.percent,\n                 revision = reading_progress.revision + 1, updated_at = now()\n             WHERE reading_progress.revision = $5\n         RETURNING locator, percent, revision, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reading_progress",
+            "name": "locator"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "percent",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "reading_progress",
+            "name": "percent"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "reading_progress",
+            "name": "revision"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reading_progress",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "55c4ac8e1b0fad3716d1f6fbedd7b33ac370718458d075d673714391559693d2"
+}

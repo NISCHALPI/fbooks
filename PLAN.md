@@ -122,15 +122,24 @@ And deleting does this: notes, progress and reading time outlive their book and 
 
 ### 4. Personal library and reading (#1, #10, #13)
 
-- [ ] Upload: streamed to disk, size limit on bytes actually received, format read from the content, duplicate and storage checks that two uploads at once can't get round.
-- [ ] Details, covers, editing, download, and reading with partial file requests.
-- [ ] Library, search, personal tags, progress, notes, bookmarks, stats.
-- [ ] Port the error reading in `upload.svelte.ts` and `reader/progress.ts` to the new shape (they still read `.detail`, which the type check cannot catch).
-- [ ] Turn `library.spec.ts` and `reader.spec.ts` back on.
-- [ ] Tests: saving progress with the revision the server sent back succeeds; a file at the size limit is accepted and one byte over is refused.
-- [ ] Storage limits and disk space in the admin page.
+- [x] Upload: streamed to disk, size limit on bytes actually received, format read from the content, duplicate and storage checks that two uploads at once can't get round.
+- [x] Details, covers, editing, download, and reading with partial file requests.
+- [x] Library, search, personal tags, progress, notes, bookmarks, stats.
+- [x] Port the error reading in `upload.svelte.ts` and `reader/progress.ts` to the new shape (they still read `.detail`, which the type check cannot catch).
+- [x] Turn `library.spec.ts` and `reader.spec.ts` back on.
+- [x] Tests: saving progress with the revision the server sent back succeeds; a file at the size limit is accepted and one byte over is refused.
+- [x] Storage limits and disk space in the admin page.
 
 **Done when:** hostile-upload tests pass, and the library and reader browser tests pass.
+
+Notes from building it:
+
+- Files are kept under `FBOOKS_FILE_STORAGE_DIR` as `books/`, `covers/` and `tmp/`. Phase 7's backup and restore must match.
+- "MB" in settings means 1024 × 1024 bytes. Caddy calls that `MiB`; its upload limit in phase 7 must use it.
+- Who may open a book is one database function, `can_read`; every route that hands out a book asks it.
+- Deleting a member removes their books in the database but not the files: phase 6 must call `release_file` for each.
+- The server needs poppler and `prlimit`, and refuses to start without them.
+- The catalog, its search and the book page's sharing section still use the old API and don't work until phase 5.
 
 ### 5. Catalog (#5, #8, #11, #12)
 
@@ -138,6 +147,8 @@ And deleting does this: notes, progress and reading time outlive their book and 
 - [ ] The copy made on submitting; review; browse.
 - [ ] Removal requests, take down, restore, reports.
 - [ ] Catalog tags, history, notices.
+- [ ] Admins see the titles of members' personal books and remove them with a reason; the member gets a notice (Q5). Owners see admins' too.
+- [ ] Catalog books look different in a library (#12); add and remove them.
 - [ ] Port the error reading in `TagManager.svelte`, and `sharing.spec.ts` from `/api/auth/dev-login` to test sign-in, then turn it back on.
 
 **Done when:** the sharing browser test, rewritten for two kinds of book, passes.
@@ -185,4 +196,7 @@ Each is checked in a browser with long titles and a narrow window.
 - Signing in with a second provider that vouches for the same email address opens the same account.
 - Build Rust inside Docker rather than installing it on the laptop.
 - Keep poppler instead of a Rust PDF library: it works and runs apart from the server.
+- Only an owner changes the default upload limit, since it applies to admins too. Admins set members' limits; an owner can also set admins' and their own.
+- Deleting your own book keeps your notes and highlights (Q10): a "Kept notes" page lists and exports them.
+- One member can have at most four uploads arriving at once.
 - Speed goal: the three requests in phase 7 each answer in under 100 ms on the laptop.

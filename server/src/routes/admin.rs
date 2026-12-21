@@ -193,6 +193,14 @@ pub struct Member {
     can_suspend: bool,
     /// Whether the person asking may make them an admin or a member again.
     can_change_role: bool,
+    /// What their personal books take up.
+    used_bytes: i64,
+    /// Their own limit, if they have one.
+    upload_limit_bytes: Option<i64>,
+    /// The limit that applies: their own, or the default.
+    limit_bytes: i64,
+    /// Whether the person asking may change it.
+    can_set_limit: bool,
 }
 
 fn role_of(app: &App, email: Option<&str>, stored: &str) -> Role {
@@ -210,8 +218,12 @@ pub async fn list_members(
 ) -> Result<Json<Vec<Member>>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT u.id, u.name, u.email, u.role, u.suspended_at IS NOT NULL AS "suspended!",
-                  u.created_at, i.name AS "invited_by?"
-           FROM users u LEFT JOIN users i ON i.id = u.invited_by
+                  u.created_at, i.name AS "invited_by?", u.upload_limit_bytes,
+                  coalesce(u.upload_limit_bytes, s.default_upload_limit_bytes) AS "limit!",
+                  (SELECT coalesce(sum(f.size_bytes), 0)::bigint FROM books b
+                   JOIN files f ON f.sha256 = b.file_sha256
+                   WHERE b.owner_id = u.id) AS "used!"
+           FROM users u LEFT JOIN users i ON i.id = u.invited_by CROSS JOIN app_settings s
            ORDER BY u.created_at"#,
     )
     .fetch_all(&app.db)
@@ -224,6 +236,10 @@ pub async fn list_members(
             Member {
                 can_suspend: allowed(actor, (row.id, role), Action::Suspend),
                 can_change_role: allowed(actor, (row.id, role), Action::MakeAdmin),
+                can_set_limit: allowed(actor, (row.id, role), Action::SetUploadLimit),
+                used_bytes: row.used,
+                upload_limit_bytes: row.upload_limit_bytes,
+                limit_bytes: row.limit,
                 id: row.id,
                 name: row.name,
                 email: row.email,
@@ -372,5 +388,117 @@ pub async fn set_role(
         revoke_invites_of(&mut transaction, id).await?;
     }
     transaction.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// Storage ----------------------------------------------------------------------------------------
+
+/// A petabyte: above any real disk, and small enough to add to.
+const MAX_LIMIT_BYTES: i64 = 1 << 50;
+
+fn checked(limit: i64) -> Result<i64, ApiError> {
+    (0..=MAX_LIMIT_BYTES)
+        .contains(&limit)
+        .then_some(limit)
+        .ok_or_else(|| ApiError::invalid("invalid_request"))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewLimit {
+    /// `null` goes back to the default.
+    limit_bytes: Option<i64>,
+}
+
+/// Lowering a limit blocks new uploads and deletes nothing (#13).
+#[utoipa::path(
+    put,
+    path = "/api/admin/members/{id}/upload-limit",
+    tag = "admin",
+    params(("id" = Uuid, Path)),
+    request_body = NewLimit,
+    responses((status = NO_CONTENT), (status = FORBIDDEN, body = ErrorBody)),
+)]
+pub async fn set_upload_limit(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Json(body): Json<NewLimit>,
+) -> Result<StatusCode, ApiError> {
+    let limit = body.limit_bytes.map(checked).transpose()?;
+    let stored = may(&app, &user, id, Action::SetUploadLimit).await?;
+    let done = sqlx::query!(
+        "UPDATE users SET upload_limit_bytes = $3 WHERE id = $1 AND role = $2",
+        id,
+        stored,
+        limit,
+    )
+    .execute(&app.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(changed_meanwhile());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct ServerStorage {
+    default_limit_bytes: i64,
+    /// All uploaded files together, each counted once.
+    books_bytes: i64,
+    disk_total_bytes: u64,
+    disk_free_bytes: u64,
+    /// The default applies to admins too, so only an owner changes it.
+    can_change_default: bool,
+}
+
+#[utoipa::path(get, path = "/api/admin/storage", tag = "admin", responses((status = OK, body = ServerStorage)))]
+pub async fn storage(
+    State(app): State<App>,
+    user: CurrentUser,
+) -> Result<Json<ServerStorage>, ApiError> {
+    let row = sqlx::query!(
+        r#"SELECT default_upload_limit_bytes,
+                  (SELECT coalesce(sum(size_bytes), 0)::bigint FROM files) AS "books!"
+           FROM app_settings"#,
+    )
+    .fetch_one(&app.db)
+    .await?;
+    let (disk_total_bytes, disk_free_bytes) = app.storage.disk_space()?;
+    Ok(Json(ServerStorage {
+        default_limit_bytes: row.default_upload_limit_bytes,
+        books_bytes: row.books,
+        disk_total_bytes,
+        disk_free_bytes,
+        can_change_default: user.role == Role::Owner,
+    }))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewDefaultLimit {
+    default_limit_bytes: i64,
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/admin/storage",
+    tag = "admin",
+    request_body = NewDefaultLimit,
+    responses((status = NO_CONTENT), (status = FORBIDDEN, body = ErrorBody)),
+)]
+pub async fn set_default_limit(
+    State(app): State<App>,
+    user: CurrentUser,
+    Json(body): Json<NewDefaultLimit>,
+) -> Result<StatusCode, ApiError> {
+    if user.role != Role::Owner {
+        return Err(ApiError::forbidden());
+    }
+    let limit = checked(body.default_limit_bytes)?;
+    sqlx::query!(
+        "UPDATE app_settings SET default_upload_limit_bytes = $1",
+        limit
+    )
+    .execute(&app.db)
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
