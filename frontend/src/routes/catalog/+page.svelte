@@ -202,7 +202,7 @@
 		</div>
 		{#if tags?.length}
 			<details class="browse" bind:open={treeOpen}>
-				<summary>Browse by tag</summary>
+				<summary><ChevronRight size={16} class="chev" aria-hidden="true" />Browse by tag</summary>
 				<div class="pt-2"><TagTree {tags} {selected} {q} {keep} base="/catalog" /></div>
 			</details>
 		{/if}
@@ -323,6 +323,24 @@
 		min-height: 36px;
 		display: flex;
 		align-items: center;
+		gap: 0.3rem;
+		list-style: none;
+		border-radius: var(--radius-sm);
+	}
+	.browse summary::-webkit-details-marker {
+		display: none;
+	}
+	.browse summary:hover {
+		color: var(--ink);
+	}
+	.browse :global(.chev) {
+		flex: none;
+		transition: rotate 0.15s;
+	}
+	.browse[open] :global(.chev) {
+		rotate: 90deg;
+	}
+	.browse summary {
 		font-size: var(--text-14);
 		font-weight: 600;
 		color: var(--muted);
