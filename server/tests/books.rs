@@ -567,6 +567,49 @@ async fn uploads_stop_at_the_members_limit(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_nearly_full_disk_takes_no_more_files(db: PgPool) {
+    let (before, folder) = library(db.clone(), &[]);
+    let owner = owner(&before).await;
+    let book = added(&before, &owner, &pdf("d1"), "a.pdf").await;
+    let kept = files(folder.path());
+
+    // More than any disk has.
+    let server = server(
+        db.clone(),
+        &[
+            ("FBOOKS_FILE_STORAGE_DIR", folder.path().to_str().unwrap()),
+            ("FBOOKS_MIN_FREE_DISK_MB", "4294967295"),
+        ],
+    );
+    let full = (StatusCode::INSUFFICIENT_STORAGE, "server_full".to_owned());
+    let declared = upload(&server, &owner, &pdf("d2"), "b.pdf").await;
+    assert_eq!(error_of(declared).await, full);
+    let undeclared = post("/api/books")
+        .signed(&owner)
+        .body(in_pieces(pdf("d3")))
+        .send(&server)
+        .await;
+    assert_eq!(error_of(undeclared).await, full);
+    // Twice: a refusal gives back the member's turn.
+    for _ in 0..2 {
+        let zip = get("/api/account/download").cookie(&owner).send(&server);
+        assert_eq!(error_of(zip.await).await, full);
+    }
+    assert_eq!(files(folder.path()), kept);
+
+    // Reading goes on, and so does making room.
+    let path = format!("/api/books/{}", id_of(&book));
+    let file = get(&format!("{path}/file")).cookie(&owner).send(&server);
+    assert_eq!(file.await.status(), StatusCode::OK);
+    let storage = get("/api/admin/storage").cookie(&owner).send(&server);
+    let storage = body_of(storage.await).await;
+    assert!(storage["disk_free_bytes"].as_u64() < storage["min_free_bytes"].as_u64());
+    let gone = delete(&path).signed(&owner).send(&server).await;
+    assert_eq!(gone.status(), StatusCode::NO_CONTENT);
+    assert_eq!(files(folder.path()), BTreeSet::new());
+}
+
+#[sqlx::test]
 async fn two_uploads_at_once_cannot_both_squeeze_under_the_limit(db: PgPool) {
     let (server, folder) = library(db.clone(), &[]);
     let owner = owner(&server).await;

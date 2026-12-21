@@ -353,6 +353,10 @@ once you're happy.
 Container logs are capped at 50 MB per container, so they won't fill the disk. The free disk space
 is also shown in the app, under **Admin → Members**.
 
+fbooks turns down uploads, and downloads of everyone's own books, that would leave less than 2 GB
+free, because the database stops when the disk is full. Reading goes on as usual. Backups and other
+programs on the machine aren't held back by this.
+
 ### Limits
 
 Storage per member (2 GB to begin with) is set in the app, under **Admin → Members**. The others go
@@ -361,6 +365,7 @@ in `deploy/.env`, followed by `docker compose up -d`:
 | What | Default | Setting |
 |---|---|---|
 | Size of one book, in MiB | 100 | `FBOOKS_MAX_UPLOAD_FILE_MB` |
+| Disk space always left free, in MiB | 2048 | `FBOOKS_MIN_FREE_DISK_MB` |
 | Uploads per member, an hour | 120 | `FBOOKS_MAX_UPLOADS_PER_HOUR` |
 | Reports per member, an hour | 20 | `FBOOKS_MAX_REPORTS_PER_HOUR` |
 | New tags per member, an hour | 300 | `FBOOKS_MAX_NEW_TAGS_PER_HOUR` |

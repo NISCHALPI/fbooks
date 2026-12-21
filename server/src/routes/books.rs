@@ -25,6 +25,7 @@ use crate::{
     },
     rate_limit::Limit,
     session::CurrentUser,
+    storage::Room,
 };
 
 // Upload -----------------------------------------------------------------------------------------
@@ -50,6 +51,7 @@ pub struct UploadName {
         (status = CONFLICT, body = ErrorBody),
         (status = PAYLOAD_TOO_LARGE, body = ErrorBody),
         (status = UNSUPPORTED_MEDIA_TYPE, body = ErrorBody),
+        (status = INSUFFICIENT_STORAGE, body = ErrorBody),
     ),
 )]
 pub async fn upload(
@@ -60,8 +62,8 @@ pub async fn upload(
     mut body: Body,
 ) -> Result<(StatusCode, Json<Book>), ApiError> {
     let max_bytes = app.settings.max_upload_file_mb.saturating_mul(1024 * 1024);
-    let slot = match admit(&app, user.id, &headers, max_bytes).await {
-        Ok(slot) => slot,
+    let (slot, room) = match admit(&app, user.id, &headers, max_bytes).await {
+        Ok(admitted) => admitted,
         // Answering while the file is still on its way would cut off the proxy in the middle of
         // sending it, and the sender would get "bad gateway" instead of the reason.
         Err(refusal) => {
@@ -70,7 +72,7 @@ pub async fn upload(
         }
     };
 
-    let arrived = ingest::receive(&app, body, max_bytes).await?;
+    let arrived = ingest::receive(&app, body, max_bytes, room).await?;
     // On its own task: once the file is here, a dropped connection must not stop this half way.
     // The member's upload slot goes with it, and is only given back once the work is done.
     let name = query.filename.unwrap_or_default();
@@ -90,13 +92,14 @@ pub async fn upload(
 }
 
 /// What can be said about an upload before any of it is read: whether this member may send one
-/// now, and whether what it says it is would fit. What arrives is counted whatever it says.
+/// now, and whether what it says it is would fit, under their limit and on the disk. What arrives
+/// is counted whatever it says.
 async fn admit(
     app: &App,
     user: Uuid,
     headers: &HeaderMap,
     max_bytes: u64,
-) -> Result<Slot, ApiError> {
+) -> Result<(Slot, Room), ApiError> {
     app.limiter
         .check(&app.settings, Limit::Uploads, &user.to_string())?;
     let slot = app.uploading.take(user)?;
@@ -116,7 +119,8 @@ async fn admit(
             return Err(ingest::over_limit(storage.limit_bytes));
         }
     }
-    Ok(slot)
+    let room = app.storage.room_for(declared.unwrap_or(max_bytes))?;
+    Ok((slot, room))
 }
 
 #[derive(Serialize, ToSchema)]

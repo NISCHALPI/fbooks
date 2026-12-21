@@ -61,6 +61,15 @@
                 }
               }
             }
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -1669,6 +1678,15 @@
             }
           },
           "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "507": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4830,6 +4848,7 @@
           "books_bytes",
           "disk_total_bytes",
           "disk_free_bytes",
+          "min_free_bytes",
           "can_change_default"
         ],
         "properties": {
@@ -4854,6 +4873,12 @@
           "disk_total_bytes": {
             "type": "integer",
             "format": "int64",
+            "minimum": 0
+          },
+          "min_free_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "With less than this free, nothing can be uploaded.",
             "minimum": 0
           }
         }

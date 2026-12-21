@@ -205,6 +205,33 @@ test.describe.serial('library', () => {
 		await setOwnLimit(null);
 	});
 
+	test('a server that is out of space says so, and admins see why', async () => {
+		await adminPage.route('**/api/books?*', (route) =>
+			route.fulfill({ status: 507, json: { code: 'server_full' } })
+		);
+		await adminPage.goto('/upload');
+		await adminPage.locator('input[type=file]').setInputFiles({
+			name: 'fine.pdf',
+			mimeType: 'application/pdf',
+			buffer: Buffer.from('%PDF-1.4 ')
+		});
+		await expect(adminPage.getByText('The server is out of space.')).toBeVisible();
+		await adminPage.unroute('**/api/books?*');
+
+		const paused = adminPage.getByText('uploads are paused');
+		await adminPage.goto('/admin?tab=members');
+		await expect(adminPage.getByTestId('server-storage')).toBeVisible();
+		await expect(paused).toBeHidden();
+		await adminPage.route('**/api/admin/storage', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), disk_free_bytes: 1024 ** 3 } });
+		});
+		await adminPage.reload();
+		await expect(paused).toBeVisible();
+		await expect(adminPage.getByTestId('server-storage')).toContainText('until 2.0 GB is free');
+		await adminPage.unroute('**/api/admin/storage');
+	});
+
 	test('notes outlive a deleted book and can be exported', async () => {
 		const id = await openDetails('Principles of Analysis');
 		const made = await adminPage.request.post(`/api/books/${id}/annotations`, {

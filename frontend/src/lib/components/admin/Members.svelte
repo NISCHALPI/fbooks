@@ -168,6 +168,11 @@
 		<div>
 			<div>Disk: {formatBytes(storage.disk_free_bytes)} free of {formatBytes(storage.disk_total_bytes)}. Books take {formatBytes(storage.books_bytes)}.</div>
 			<div class="muted small">Each person may upload {formatBytes(storage.default_limit_bytes)} unless given their own limit.</div>
+			{#if storage.disk_free_bytes < storage.min_free_bytes}
+				<p class="alert mt-2" role="alert">
+					The disk is nearly full, so uploads are paused until {formatBytes(storage.min_free_bytes)} is free.
+				</p>
+			{/if}
 		</div>
 		{#if storage.can_change_default}
 			<button class="btn secondary" onclick={setDefault}>Change default</button>
