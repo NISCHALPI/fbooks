@@ -31,7 +31,7 @@
 
 <style>
 	h1 {
-		font-size: 1.4rem;
+		font-size: var(--text-24);
 		margin: 1.5rem 0 0.75rem;
 	}
 	.reason {

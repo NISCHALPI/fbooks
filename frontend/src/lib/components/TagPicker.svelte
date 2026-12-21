@@ -124,7 +124,7 @@
 		border-radius: 999px;
 		background: var(--accent-soft);
 		color: var(--accent);
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 		font-weight: 500;
 	}
 	.chips button {
@@ -141,9 +141,9 @@
 		max-height: 14rem;
 		overflow-y: auto;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--radius);
 		background: var(--surface);
-		box-shadow: var(--shadow);
+		box-shadow: var(--shadow-3);
 	}
 	.options button {
 		text-align: left;

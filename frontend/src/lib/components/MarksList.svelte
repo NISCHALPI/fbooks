@@ -79,7 +79,7 @@
 	}
 	li {
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--radius);
 		padding: 0.5rem;
 		display: grid;
 		gap: 0.5rem;
@@ -90,7 +90,7 @@
 		text-align: left;
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		padding: 0.25rem;
 		min-height: 44px;
 		align-content: center;
@@ -105,7 +105,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 	}
 	.where {
 		margin-left: auto;
@@ -128,7 +128,7 @@
 	.note {
 		margin: 0;
 		padding: 0 0.25rem;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -139,7 +139,7 @@
 		color: inherit;
 		background: transparent;
 		border: 1px solid var(--line);
-		border-radius: 8px;
+		border-radius: var(--radius);
 		padding: 0.5rem;
 		resize: vertical;
 	}
@@ -154,6 +154,6 @@
 	.small {
 		min-height: 36px;
 		padding: 0.2rem 0.7rem;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Select from '#lib/ui/Select.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import Tags from '@lucide/svelte/icons/tags';
 	import TagBranches from '#lib/components/TagBranches.svelte';
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
 	import { server } from '#lib/api/client.js';
@@ -11,6 +13,7 @@
 	let { scope }: { scope: Scope } = $props();
 
 	let tags = $state.raw<Tag[]>([]);
+	let loaded = $state(false);
 	let error = $state('');
 	// Where the last error belongs: the page, the new-tag form, or the tag being edited.
 	let errorAt = $state<'top' | 'create' | 'edit'>('top');
@@ -43,6 +46,7 @@
 
 	async function refresh() {
 		tags = await loadTags(scope);
+		loaded = true;
 	}
 	onMount(() => {
 		refresh().catch(() => (error = 'Couldn’t load tags.'));
@@ -190,6 +194,12 @@
 	{/if}
 {/snippet}
 
+{#if loaded && !tags.length}
+	<EmptyState icon={Tags} title="No tags yet" compact>
+		{scope === 'catalog' ? 'Add the first one above. Every catalog book needs a tag.' : 'Add one above to sort your books your own way.'}
+	</EmptyState>
+{/if}
+
 <TagBranches {tags} {row} />
 
 <style>
@@ -213,7 +223,7 @@
 	.field {
 		display: grid;
 		gap: 0.3rem;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		font-weight: 500;
 		color: var(--muted);
 	}
@@ -232,7 +242,7 @@
 		color: var(--accent);
 	}
 	.small {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 	}
 	.edit {
 		display: grid;

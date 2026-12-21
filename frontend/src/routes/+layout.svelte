@@ -219,7 +219,7 @@
 	}
 	:global(.brand-mark) {
 		font-family: var(--serif);
-		font-weight: 650;
+		font-weight: 600;
 		font-style: italic;
 		letter-spacing: -0.02em;
 		color: var(--ink);
@@ -230,7 +230,7 @@
 		place-items: center;
 		width: 36px;
 		height: 36px;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		border: 0;
 		background: transparent;
 		color: var(--muted);
@@ -251,11 +251,11 @@
 		height: 38px;
 		padding: 0 0.6rem 0 0.75rem;
 		border: 1px solid var(--border);
-		border-radius: 9px;
+		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--muted);
 		font: inherit;
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		cursor: pointer;
 		transition:
 			border-color 0.15s,
@@ -268,9 +268,9 @@
 	.find kbd {
 		margin-left: auto;
 		font: inherit;
-		font-size: 0.7rem;
+		font-size: var(--text-11);
 		padding: 0.1rem 0.35rem;
-		border-radius: 5px;
+		border-radius: var(--radius-xs);
 		background: var(--sunken);
 	}
 	.shell {
@@ -316,11 +316,11 @@
 		gap: 0.1rem;
 		min-height: 48px;
 		padding-top: 0.3rem;
-		font-size: 0.7rem;
+		font-size: var(--text-11);
 		font-weight: 500;
 		color: var(--muted);
 		text-decoration: none;
-		border-radius: 10px;
+		border-radius: var(--radius);
 	}
 	.tabbar a[aria-current='page'] {
 		color: var(--accent);
@@ -339,7 +339,7 @@
 		min-height: 44px;
 		padding: 0.3rem 0.5rem;
 		border: 0;
-		border-radius: 9px;
+		border-radius: var(--radius);
 		background: transparent;
 		color: var(--ink);
 		cursor: pointer;
@@ -366,7 +366,7 @@
 	.avatar.small {
 		width: 26px;
 		height: 26px;
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 	}
 	.avatar {
 		display: grid;
@@ -377,8 +377,8 @@
 		border-radius: 50%;
 		background: var(--accent-soft);
 		color: var(--accent);
-		font-size: 0.8rem;
-		font-weight: 700;
+		font-size: var(--text-13);
+		font-weight: 600;
 	}
 	.side-link {
 		display: flex;
@@ -387,10 +387,10 @@
 		min-height: 38px;
 		padding: 0 0.75rem;
 		border: 0;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		background: transparent;
 		color: var(--muted);
-		font-size: 0.925rem;
+		font-size: var(--text-15);
 		font-weight: 500;
 		text-decoration: none;
 		text-align: left;

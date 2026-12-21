@@ -71,7 +71,7 @@
 		margin-top: 0.7rem;
 		font-family: var(--serif);
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: var(--text-15);
 		line-height: 1.3;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -82,7 +82,7 @@
 	}
 	.meta {
 		margin-top: 0.15rem;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;

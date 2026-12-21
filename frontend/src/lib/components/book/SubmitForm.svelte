@@ -193,7 +193,7 @@
 	legend,
 	label,
 	.under {
-		font-size: 0.875rem;
+		font-size: var(--text-14);
 		font-weight: 500;
 		color: var(--muted);
 	}

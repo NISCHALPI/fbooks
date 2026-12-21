@@ -1,6 +1,6 @@
 # Bugs and notes
 
-The "cause" and "today" remarks describe the old Python app. The rebuild starts fresh (see PLAN.md), with no data or setting names to keep.
+The "cause" and "today" remarks describe the old Python app. The rebuild starts fresh, with no data or setting names to keep.
 
 "Fixed" means built in the Rust version and checked by its tests or in a test browser. It hasn't been tried on a real deployment yet; reopen anything that turns out wrong.
 
@@ -30,6 +30,7 @@ The "cause" and "today" remarks describe the old Python app. The rebuild starts 
 | 22 | Admin → Editions | Two admins unlink two books from one group of three at the same moment. The third book can be left in an "edition group" of one. Harmless, but untidy. | Race (minor, from reading the code) | `catalog::unlink_edition` locks only its own row, then counts what is left in the group. Each transaction sees the other's book as still linked. | Open |
 | 23 | Upload | If the browser drops the connection after the file has arrived, the server keeps processing it, but the member's "4 uploads at once" slot is freed straight away. | Minor (from reading the code) | `books::upload` holds `_slot` in the request, and `ingest::add` runs on a spawned task. File processing is still capped at 2 for the whole server, so the effect is small. | Open |
 | 24 | Terms of service | After agreeing, a member can't read the terms or the privacy promise again. Opening `/terms` sends them to the library, and no page links to the terms. | Missing feature (found in the browser) | `frontend/src/routes/+layout.svelte` sends anyone who has agreed away from `/terms`. The account page has no link to it. Suggested: let `/terms` show the text read-only once agreed, and link it from Account. | Open |
+| 25 | Reader → PDF zoom | Zooming out with ctrl+wheel just after pressing + twice can be undone, so the page stays at the larger size. The e2e test `PDF: zoom (buttons and ctrl+wheel)` failed in 2 of 4 full-suite runs. It passed 3 of 3 times when the PDF tests ran alone, both with and without the UI changes. | Flaky test / possible race (found in testing) | Zoom flows two ways: the keyboard sets the reader settings and `pdf.ts` `apply()` copies the zoom in, while ctrl+wheel calls `setZoom` and reports back through `host.zoomChanged`. A late `apply()` from the second + can overwrite the wheel's zoom. Unconfirmed; worth checking before trusting the test. | Open |
 
 ## Personal books and catalog books (#12)
 

@@ -87,7 +87,7 @@
 		width: min(30rem, calc(100% - 2rem));
 		max-height: 85dvh;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 		color: var(--ink);
 		box-shadow: var(--shadow-3);
@@ -103,7 +103,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.15rem;
+		font-size: var(--text-18);
 	}
 	section {
 		margin-top: 1.1rem;
@@ -111,7 +111,7 @@
 	h3 {
 		margin: 0 0 0.35rem;
 		font-family: var(--sans);
-		font-size: 0.78rem;
+		font-size: var(--text-12);
 		font-weight: 600;
 		color: var(--muted);
 	}
@@ -130,7 +130,7 @@
 	}
 	dt {
 		flex: 1;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	dd {
 		margin: 0;
@@ -145,10 +145,10 @@
 		padding: 0 0.4rem;
 		border: 1px solid var(--border-strong);
 		border-bottom-width: 2px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--sunken);
 		font: inherit;
-		font-size: 0.78rem;
+		font-size: var(--text-12);
 		font-weight: 600;
 	}
 	@keyframes pop {

@@ -50,6 +50,6 @@
 		overflow-wrap: anywhere;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 </style>

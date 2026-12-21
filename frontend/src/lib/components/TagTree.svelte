@@ -44,9 +44,9 @@
 		gap: 0.5rem;
 		min-height: 36px;
 		padding: 0.2rem 0.5rem;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		color: var(--ink);
-		font-size: 0.925rem;
+		font-size: var(--text-15);
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
@@ -61,7 +61,7 @@
 	.count {
 		flex: none;
 		white-space: nowrap;
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		font-weight: 400;
 	}
 	.chips {
@@ -73,11 +73,11 @@
 	.chip {
 		padding: 0.25rem 0.7rem;
 		border: 1px solid transparent;
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		background: var(--accent-soft);
 		color: var(--accent);
 		font-weight: 500;
 		text-decoration: none;
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 </style>

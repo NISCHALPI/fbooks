@@ -162,10 +162,10 @@
 		min-height: 40px;
 		padding: 0 0.65rem 0 0.8rem;
 		border: 1px solid var(--border-strong);
-		border-radius: 9px;
+		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--ink);
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		font-weight: 500;
 		text-align: left;
 		cursor: pointer;
@@ -216,7 +216,7 @@
 		list-style: none;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-3);
 		outline: none;
 		transform-origin: top;
@@ -237,8 +237,8 @@
 		gap: 0.6rem;
 		min-height: 36px;
 		padding: 0 0.6rem;
-		border-radius: 8px;
-		font-size: 0.9rem;
+		border-radius: var(--radius);
+		font-size: var(--text-14);
 		color: var(--ink);
 		cursor: pointer;
 	}
@@ -260,7 +260,7 @@
 	}
 	.hint {
 		margin-left: auto;
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		color: var(--muted);
 	}
 	.tick {

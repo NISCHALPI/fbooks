@@ -156,7 +156,7 @@
 		padding: 0.3rem;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-3);
 		outline: none;
 		transform-origin: top left;
@@ -179,7 +179,7 @@
 	}
 	.heading {
 		padding: 0.5rem 0.6rem 0.25rem;
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		font-weight: 600;
 		color: var(--muted);
 	}
@@ -194,8 +194,8 @@
 		gap: 0.6rem;
 		min-height: 36px;
 		padding: 0 0.6rem;
-		border-radius: 8px;
-		font-size: 0.9rem;
+		border-radius: var(--radius);
+		font-size: var(--text-14);
 		color: var(--ink);
 		cursor: pointer;
 		white-space: nowrap;
@@ -222,11 +222,11 @@
 	}
 	kbd {
 		font: inherit;
-		font-size: 0.72rem;
+		font-size: var(--text-11);
 		color: var(--muted);
 		padding: 0.05rem 0.35rem;
 		border: 1px solid var(--border);
-		border-radius: 5px;
+		border-radius: var(--radius-xs);
 		background: var(--sunken);
 	}
 	@keyframes drop {

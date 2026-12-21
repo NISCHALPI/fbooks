@@ -24,7 +24,7 @@
 	}
 	h1 {
 		margin: 1.5rem 0 0;
-		font-size: 1.6rem;
+		font-size: var(--text-24);
 	}
 	p {
 		margin: 0 0 0.75rem;

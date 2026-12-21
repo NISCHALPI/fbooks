@@ -484,7 +484,7 @@
 			<button class="close icon" onclick={() => (sheet = null)} aria-label="Close"><XIcon size={19} /></button>
 
 			{#if sheet === 'toc' || sheet === 'marks'}
-				<div class="tabs" role="tablist">
+				<div class="tabs segmented" role="tablist">
 					<button role="tab" aria-selected={sheet === 'toc'} onclick={() => (sheet = 'toc')}>Contents</button>
 					<button role="tab" aria-selected={sheet === 'marks'} onclick={() => (sheet = 'marks')}>Bookmarks</button>
 				</div>
@@ -582,11 +582,10 @@
 		--sunken: color-mix(in srgb, var(--fg) 6%, var(--bg));
 		--border: var(--line);
 		--border-strong: color-mix(in srgb, var(--fg) 22%, transparent);
-		--accent: #2e5e4e;
-		--accent-hover: #244b3e;
+		--accent: var(--green-600);
+		--accent-hover: var(--green-700);
 		--accent-ink: #ffffff;
-		--accent-soft: color-mix(in srgb, #2e5e4e 14%, var(--bg));
-		--shadow: 0 8px 28px -6px rgb(0 0 0 / 0.3);
+		--accent-soft: color-mix(in srgb, var(--green-600) 14%, var(--bg));
 		position: fixed;
 		inset: 0;
 		z-index: 20;
@@ -596,10 +595,10 @@
 		font-family: var(--sans);
 	}
 	.reader[data-theme='dark'] {
-		--accent: #86bfa9;
-		--accent-hover: #a2d1bf;
-		--accent-ink: #10201a;
-		--accent-soft: color-mix(in srgb, #86bfa9 16%, var(--bg));
+		--accent: var(--green-300);
+		--accent-hover: var(--green-200);
+		--accent-ink: var(--green-950);
+		--accent-soft: color-mix(in srgb, var(--green-300) 16%, var(--bg));
 	}
 	.reader[data-theme='sepia'] {
 		--accent: #7a5a2e;
@@ -615,7 +614,7 @@
 		animation: spin 0.8s linear infinite;
 	}
 	.opening {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		color: var(--muted);
 	}
 	@keyframes spin {
@@ -671,7 +670,7 @@
 		min-width: 0;
 		margin: 0;
 		font-family: var(--serif);
-		font-size: 1rem;
+		font-size: var(--text-16);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -694,10 +693,10 @@
 		place-items: center;
 		background: none;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--radius);
 		color: inherit;
 		font: inherit;
-		font-size: 1.15rem;
+		font-size: var(--text-18);
 		opacity: 0.85;
 		transition:
 			background-color 0.15s,
@@ -711,7 +710,7 @@
 		opacity: 1;
 	}
 	.where {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		min-width: 5.5rem;
 		max-width: 28vw;
 		white-space: nowrap;
@@ -720,7 +719,7 @@
 		opacity: 0.8;
 	}
 	.pct {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 		width: 3ch;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
@@ -791,11 +790,11 @@
 		padding: 0.6rem 0.75rem 0.6rem 1rem;
 		background: var(--fg);
 		color: var(--bg);
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		box-shadow: 0 10px 30px -6px rgb(0 0 0 / 0.4);
 		animation: pop 0.18s ease-out;
 		z-index: 4;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	.banner :global(.btn) {
 		min-height: 36px;
@@ -885,31 +884,11 @@
 		cursor: pointer;
 	}
 	.tabs {
-		display: flex;
-		gap: 0.25rem;
 		margin: 0 2.75rem 0.8rem 0;
-	}
-	.tabs button {
-		min-height: 40px;
-		padding: 0.25rem 0.75rem;
-		background: none;
-		border: 0;
-		border-radius: 999px;
-		color: inherit;
-		font: inherit;
-		font-size: 0.9rem;
-		font-weight: 500;
-		cursor: pointer;
-		opacity: 0.7;
-	}
-	.tabs button[aria-selected='true'] {
-		background: var(--sunken);
-		opacity: 1;
-		font-weight: 600;
 	}
 	h2 {
 		margin: 0.2rem 0 0.8rem;
-		font-size: 1.1rem;
+		font-size: var(--text-18);
 	}
 	.toc {
 		list-style: none;
@@ -922,7 +901,7 @@
 		text-align: left;
 		background: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		padding: 0.6rem 0.5rem;
 		min-height: 44px;
 		color: inherit;
@@ -956,7 +935,7 @@
 		flex: 1;
 		min-height: 48px;
 		border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		background: var(--sw-bg);
 		color: var(--sw-fg);
 		font: inherit;
@@ -969,7 +948,7 @@
 	}
 	.keys {
 		margin-top: 1rem;
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 	}
 	.keys dl {
 		display: grid;

@@ -26,15 +26,16 @@
 		return out;
 	});
 
-	// A month label over the first week that starts in it.
-	const months = $derived(
-		weeks.map((w, i) => {
-			const m = w[0].date.getMonth();
-			return i === 0 || m !== weeks[i - 1][0].date.getMonth()
-				? w[0].date.toLocaleDateString(undefined, { month: 'short' })
-				: '';
-		})
-	);
+	// A month label over the first week that starts in it. A label needs about three columns, so the
+	// first column's month is left out when the next month starts too soon after it.
+	const months = $derived.by(() => {
+		const starts = weeks.map((w, i) => i === 0 || w[0].date.getMonth() !== weeks[i - 1][0].date.getMonth());
+		return weeks.map((w, i) => {
+			if (!starts[i]) return '';
+			if (i === 0 && starts.slice(1, 3).some(Boolean)) return '';
+			return w[0].date.toLocaleDateString(undefined, { month: 'short' });
+		});
+	});
 
 	const daysRead = $derived(active.length);
 	let hovered = $state<{ key: string; seconds: number } | null>(null);
@@ -103,16 +104,18 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.2rem;
+		font-size: var(--text-20);
 	}
 	.readout {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		font-variant-numeric: tabular-nums;
 	}
 	.scroller {
 		overflow-x: auto;
 		margin-top: 1rem;
-		padding-bottom: 0.25rem;
+		/* Room for the outline around today's square, which sits on the edge. */
+		padding: 3px;
+		margin-inline: -3px;
 		scrollbar-width: thin;
 		container-type: inline-size;
 	}
@@ -120,7 +123,7 @@
 		--gap: 3px;
 		/* The squares size themselves to show the whole year with its day names; a screen too narrow
 		   for that scrolls. */
-		--cell: clamp(10px, calc((100cqw - 2.5rem) / var(--weeks) - var(--gap)), 13px);
+		--cell: clamp(7px, calc((100cqw - 2.75rem) / var(--weeks) - var(--gap)), 13px);
 		display: grid;
 		grid-template-columns: auto 1fr;
 		grid-template-rows: auto auto;
@@ -133,7 +136,7 @@
 		display: grid;
 		grid-template-columns: repeat(var(--weeks), var(--cell));
 		gap: var(--gap);
-		font-size: 0.72rem;
+		font-size: var(--text-11);
 		color: var(--muted);
 		white-space: nowrap;
 	}
@@ -142,7 +145,7 @@
 		display: grid;
 		grid-template-rows: repeat(7, var(--cell));
 		gap: var(--gap);
-		font-size: 0.68rem;
+		font-size: var(--text-11);
 		line-height: var(--cell);
 		color: var(--muted);
 	}
@@ -196,7 +199,7 @@
 		justify-content: flex-end;
 		gap: 3px;
 		margin-top: 0.6rem;
-		font-size: 0.72rem;
+		font-size: var(--text-11);
 	}
 	.legend .cell:first-of-type {
 		margin-left: 0.35rem;

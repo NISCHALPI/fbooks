@@ -94,11 +94,11 @@
 		line-height: 1.55;
 	}
 	h1 {
-		font-size: 1.6rem;
+		font-size: var(--text-24);
 		margin: 0 0 0.25rem;
 	}
 	h2 {
-		font-size: 1.05rem;
+		font-size: var(--text-16);
 		margin: 1.5rem 0 0.4rem;
 	}
 	ul {

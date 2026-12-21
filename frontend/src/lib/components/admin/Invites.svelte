@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { dialogs } from '#lib/ui/overlays.svelte.js';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import Link from '@lucide/svelte/icons/link';
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import { onMount } from 'svelte';
@@ -72,69 +74,109 @@
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
-<form class="card form" onsubmit={create}>
-	<h2>New invite</h2>
-	<label>
-		Only for this email (optional)
-		<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" aria-describedby="invite-email-help" />
-		<span class="help" id="invite-email-help">Leave empty and anyone with the link can join.</span>
-	</label>
-	<label>
-		How many people can use it
-		<input type="number" bind:value={uses} min="1" max="100" required aria-describedby="invite-uses-help" />
-		<span class="help" id="invite-uses-help">From 1 to 100.</span>
-	</label>
-	<label>
-		Expires after (days)
-		<input type="number" bind:value={expires} min="1" max="90" required aria-describedby="invite-expires-help" />
-		<span class="help" id="invite-expires-help">At most 90 days.</span>
-	</label>
-	<div><button class="btn" aria-busy={busy}>Create invite link</button></div>
-</form>
+<div class="layout">
+	<div class="side">
+		<form class="card form" onsubmit={create}>
+			<h2>New invite</h2>
+			<label>
+				Only for this email (optional)
+				<input type="email" bind:value={email} placeholder="Anyone with the link" maxlength="320" aria-describedby="invite-email-help" />
+				<span class="help" id="invite-email-help">Leave empty and anyone with the link can join.</span>
+			</label>
+			<div class="pair">
+				<label>
+					People who can use it
+					<input type="number" bind:value={uses} min="1" max="100" required aria-describedby="invite-uses-help" />
+					<span class="help" id="invite-uses-help">From 1 to 100.</span>
+				</label>
+				<label>
+					Expires after (days)
+					<input type="number" bind:value={expires} min="1" max="90" required aria-describedby="invite-expires-help" />
+					<span class="help" id="invite-expires-help">At most 90.</span>
+				</label>
+			</div>
+			<div><button class="btn" aria-busy={busy}>Create invite link</button></div>
+		</form>
 
-{#if link}
-	<div class="card created" role="status">
-		<p><strong>Copy this link now.</strong> It won’t be shown again.</p>
-		<code data-testid="invite-link">{link}</code>
-		<div><button class="btn secondary" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button></div>
+		{#if link}
+			<div class="card created" role="status">
+				<p><strong>Copy this link now.</strong> It won’t be shown again.</p>
+				<code data-testid="invite-link">{link}</code>
+				<div><button class="btn secondary small" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button></div>
+			</div>
+		{/if}
 	</div>
-{/if}
 
-{#if invites.length}
-	<ul class="rows">
-		{#each invites as i (i.id)}
-			<li class="card" data-testid="invite">
-				<div>
-					<strong>{i.locked_email ?? 'Anyone with the link'}</strong>
-					<span class="state" data-state={i.state}>{i.state}</span>
-					<div class="muted small">
-						Used {i.uses} of {i.max_uses} · expires {date(i.expires_at)}
-						· made by {i.created_by}
-						{#if i.joined.length}· joined: {i.joined.join(', ')}{/if}
-					</div>
-				</div>
-				{#if i.state === 'active'}
-					<button class="btn secondary" onclick={() => revoke(i)}>Revoke</button>
-				{/if}
-			</li>
-		{/each}
-	</ul>
-{/if}
+	<section class="list" aria-labelledby="invites-heading">
+		<h2 id="invites-heading">Invites</h2>
+		{#if invites.length}
+			<ul class="rows">
+				{#each invites as i (i.id)}
+					<li class="card" data-testid="invite">
+						<div>
+							<strong>{i.locked_email ?? 'Anyone with the link'}</strong>
+							<span class="state" data-state={i.state}>{i.state}</span>
+							<div class="muted small">
+								Used {i.uses} of {i.max_uses} · expires {date(i.expires_at)}
+								· made by {i.created_by}
+								{#if i.joined.length}· joined: {i.joined.join(', ')}{/if}
+							</div>
+						</div>
+						{#if i.state === 'active'}
+							<button class="btn secondary small" onclick={() => revoke(i)}>Revoke</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<EmptyState icon={Link} title="No invites yet" compact>Links you create appear here, with who joined through them.</EmptyState>
+		{/if}
+	</section>
+</div>
 
 <style>
+	.layout {
+		display: grid;
+		gap: 1.5rem;
+		align-items: start;
+	}
+	@media (min-width: 1000px) {
+		.layout {
+			grid-template-columns: 24rem minmax(0, 1fr);
+			gap: 2rem;
+		}
+	}
+	.side {
+		display: grid;
+		gap: 1rem;
+		max-width: 32rem;
+	}
 	.form,
 	.created {
 		display: grid;
-		gap: 0.75rem;
-		max-width: 28rem;
-		margin-bottom: 1rem;
+		gap: 0.9rem;
 	}
 	.form h2,
+	.list h2 {
+		margin: 0;
+		font-size: var(--text-18);
+	}
+	.list h2 {
+		margin-bottom: 0.75rem;
+	}
 	.created p {
 		margin: 0;
-		font-size: 1.1rem;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
 	}
 	code {
+		padding: 0.5rem 0.65rem;
+		border-radius: var(--radius);
+		background: var(--sunken);
+		font-size: var(--text-13);
 		overflow-wrap: anywhere;
 		user-select: all;
 	}
@@ -154,10 +196,10 @@
 		overflow-wrap: anywhere;
 	}
 	.small {
-		font-size: 0.85rem;
+		font-size: var(--text-14);
 	}
 	.state {
-		font-size: 0.75rem;
+		font-size: var(--text-12);
 		margin-left: 0.4rem;
 		padding: 0.1rem 0.45rem;
 		border-radius: 999px;

@@ -88,7 +88,7 @@
 		padding: 0;
 		width: min(28rem, calc(100% - 2rem));
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
 		color: var(--ink);
 		box-shadow: var(--shadow-3);
@@ -123,7 +123,7 @@
 	h2 {
 		margin: 0.15rem 0 0;
 		font-family: var(--serif);
-		font-size: 1.15rem;
+		font-size: var(--text-18);
 		line-height: 1.3;
 	}
 	p {

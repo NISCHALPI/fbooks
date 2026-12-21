@@ -65,9 +65,9 @@
 		width: min(22rem, 100% - 2rem);
 		padding: 0.8rem 1rem;
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-lg);
 		background: var(--surface);
-		box-shadow: var(--shadow);
+		box-shadow: var(--shadow-3);
 		animation: rise 0.2s ease-out;
 	}
 	@media (min-width: 900px) {

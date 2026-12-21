@@ -34,10 +34,10 @@
 		font-weight: 600;
 	}
 	.why {
-		font-size: 0.9rem;
+		font-size: var(--text-14);
 		white-space: pre-wrap;
 	}
 	.when {
-		font-size: 0.8rem;
+		font-size: var(--text-13);
 	}
 </style>
