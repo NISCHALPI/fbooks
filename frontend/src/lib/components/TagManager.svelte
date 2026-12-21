@@ -209,9 +209,9 @@
 <style>
 	.new {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
-		margin-bottom: 1rem;
+		margin-bottom: var(--space-16);
 	}
 	input {
 		min-width: 0;
@@ -226,7 +226,7 @@
 	}
 	.field {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		font-size: var(--text-14);
 		font-weight: 500;
 		color: var(--muted);
@@ -235,7 +235,7 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		min-height: 36px;
 	}
 	.name {
@@ -246,13 +246,13 @@
 		color: var(--accent);
 	}
 	.tree {
-		padding: 0.5rem 0.75rem;
+		padding: var(--space-8) var(--space-12);
 	}
 	.count {
 		display: inline-block;
 		min-width: 1.5rem;
-		margin-left: 0.35rem;
-		padding: 0 0.4rem;
+		margin-left: var(--space-6);
+		padding: 0 var(--space-6);
 		border-radius: 999px;
 		background: var(--sunken);
 		color: var(--muted);
@@ -266,18 +266,18 @@
 	}
 	.edit {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		max-width: 28rem;
-		margin-block: 0.35rem;
+		margin-block: var(--space-6);
 	}
 	.edit label {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 	}
 	.danger {

@@ -246,10 +246,10 @@
 	.find {
 		display: flex;
 		align-items: center;
-		gap: 0.55rem;
-		margin-top: 1.25rem;
+		gap: var(--space-8);
+		margin-top: var(--space-20);
 		height: 38px;
-		padding: 0 0.6rem 0 0.75rem;
+		padding: 0 var(--space-10) 0 var(--space-12);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -269,7 +269,7 @@
 		margin-left: auto;
 		font: inherit;
 		font-size: var(--text-11);
-		padding: 0.1rem 0.35rem;
+		padding: var(--space-2) var(--space-6);
 		border-radius: var(--radius-xs);
 		background: var(--sunken);
 	}
@@ -281,7 +281,7 @@
 		view-transition-name: main;
 		width: min(1180px, 100% - 2rem);
 		margin-inline: auto;
-		padding-block: 1.25rem calc(5.5rem + env(safe-area-inset-bottom));
+		padding-block: var(--space-20) calc(5.5rem + env(safe-area-inset-bottom));
 	}
 	.sidebar {
 		display: none;
@@ -293,7 +293,7 @@
 		display: flex;
 		align-items: center;
 		height: 52px;
-		padding: 0 0.5rem 0 1rem;
+		padding: 0 var(--space-8) 0 var(--space-16);
 		background: color-mix(in srgb, var(--bg) 85%, transparent);
 		backdrop-filter: saturate(1.4) blur(12px);
 		border-bottom: 1px solid var(--border);
@@ -304,7 +304,7 @@
 		z-index: 10;
 		display: flex;
 		justify-content: space-around;
-		padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+		padding: var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
 		background: color-mix(in srgb, var(--surface) 88%, transparent);
 		backdrop-filter: saturate(1.4) blur(14px);
 		border-top: 1px solid var(--border);
@@ -313,9 +313,9 @@
 		flex: 1;
 		display: grid;
 		justify-items: center;
-		gap: 0.1rem;
+		gap: var(--space-2);
 		min-height: 48px;
-		padding-top: 0.3rem;
+		padding-top: var(--space-6);
 		font-size: var(--text-11);
 		font-weight: 500;
 		color: var(--muted);
@@ -334,10 +334,10 @@
 	.profile-btn {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: var(--space-10);
 		width: 100%;
 		min-height: 44px;
-		padding: 0.3rem 0.5rem;
+		padding: var(--space-6) var(--space-8);
 		border: 0;
 		border-radius: var(--radius);
 		background: transparent;
@@ -383,9 +383,9 @@
 	.side-link {
 		display: flex;
 		align-items: center;
-		gap: 0.7rem;
+		gap: var(--space-12);
 		min-height: 38px;
-		padding: 0 0.75rem;
+		padding: 0 var(--space-12);
 		border: 0;
 		border-radius: var(--radius);
 		background: transparent;
@@ -420,7 +420,7 @@
 			height: 100dvh;
 			display: flex;
 			flex-direction: column;
-			padding: 1.25rem 0.75rem 0.75rem;
+			padding: var(--space-20) var(--space-12) var(--space-12);
 			border-right: 1px solid var(--border);
 			background: var(--surface);
 		}
@@ -430,7 +430,7 @@
 		}
 		.content {
 			width: min(1180px, 100% - 4rem);
-			padding-block: 2rem 4rem;
+			padding-block: var(--space-32) var(--space-64);
 		}
 	}
 	.skip:focus {
@@ -440,7 +440,7 @@
 		width: auto;
 		height: auto;
 		clip: auto;
-		padding: 0.5rem 1rem;
+		padding: var(--space-8) var(--space-16);
 		background: var(--surface);
 		z-index: 30;
 	}

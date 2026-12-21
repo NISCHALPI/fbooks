@@ -102,12 +102,12 @@
 	}
 	form {
 		display: grid;
-		gap: 1.1rem;
-		padding: 1.4rem;
+		gap: var(--space-16);
+		padding: var(--space-24);
 	}
 	.head {
 		display: flex;
-		gap: 0.9rem;
+		gap: var(--space-14);
 		align-items: start;
 	}
 	.warn {
@@ -121,13 +121,13 @@
 		color: var(--danger);
 	}
 	h2 {
-		margin: 0.15rem 0 0;
+		margin: var(--space-2) 0 0;
 		font-family: var(--serif);
 		font-size: var(--text-18);
 		line-height: 1.3;
 	}
 	p {
-		margin: 0.4rem 0 0;
+		margin: var(--space-6) 0 0;
 		color: var(--muted);
 		line-height: 1.5;
 	}
@@ -138,14 +138,14 @@
 	.actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	@media (max-width: 480px) {
 		.actions {
 			flex-direction: column-reverse;
 		}
 		.confirm {
-			margin-bottom: 1rem;
+			margin-bottom: var(--space-16);
 		}
 	}
 	@keyframes pop {

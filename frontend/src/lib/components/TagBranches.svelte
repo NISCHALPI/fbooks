@@ -52,7 +52,7 @@
 	.node {
 		display: flex;
 		align-items: flex-start;
-		gap: 0.15rem;
+		gap: var(--space-2);
 	}
 	.content {
 		flex: 1;

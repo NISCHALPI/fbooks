@@ -52,7 +52,7 @@
 <style>
 	.scroll-row {
 		position: relative;
-		margin: 0 -1rem;
+		margin: 0 calc(-1 * var(--space-16));
 		min-width: 0;
 	}
 	ul {
@@ -60,11 +60,11 @@
 		--fade-right: #000;
 		list-style: none;
 		margin: 0;
-		padding: 0.5rem 1rem 1rem;
+		padding: var(--space-8) var(--space-16) var(--space-16);
 		display: grid;
 		grid-auto-flow: column;
 		grid-auto-columns: clamp(118px, 30vw, 145px);
-		gap: 1.25rem;
+		gap: var(--space-20);
 		overflow-x: auto;
 		scroll-behavior: smooth;
 		scroll-snap-type: x proximity;

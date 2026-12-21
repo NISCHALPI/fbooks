@@ -68,7 +68,7 @@
 		text-decoration: none;
 	}
 	.title {
-		margin-top: 0.7rem;
+		margin-top: var(--space-12);
 		font-family: var(--serif);
 		font-weight: 600;
 		font-size: var(--text-15);
@@ -81,7 +81,7 @@
 		overflow-wrap: anywhere;
 	}
 	.meta {
-		margin-top: 0.15rem;
+		margin-top: var(--space-2);
 		font-size: var(--text-14);
 		color: var(--muted);
 		white-space: nowrap;

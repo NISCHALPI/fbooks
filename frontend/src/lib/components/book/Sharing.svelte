@@ -86,8 +86,8 @@
 <style>
 	section {
 		display: grid;
-		gap: 0.65rem;
-		padding-top: 1.5rem;
+		gap: var(--space-10);
+		padding-top: var(--space-24);
 		border-top: 1px solid var(--border);
 	}
 	h2 {
@@ -103,6 +103,6 @@
 	div {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 </style>

@@ -72,10 +72,10 @@
 		background: transparent;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
-		padding: 0.5rem;
+		padding: var(--space-8);
 	}
 	.status {
-		margin: 0.6rem 0;
+		margin: var(--space-10) 0;
 		font-size: var(--text-14);
 		opacity: 0.8;
 	}
@@ -84,17 +84,17 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 0.25rem;
+		gap: var(--space-4);
 	}
 	button {
 		display: grid;
-		gap: 0.2rem;
+		gap: var(--space-4);
 		width: 100%;
 		text-align: left;
 		background: none;
 		border: 0;
 		border-radius: var(--radius);
-		padding: 0.5rem;
+		padding: var(--space-8);
 		min-height: 44px;
 		color: inherit;
 		font: inherit;

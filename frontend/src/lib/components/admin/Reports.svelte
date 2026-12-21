@@ -121,14 +121,14 @@
 	ul {
 		list-style: none;
 		padding: 0;
-		margin: 0 0 1.5rem;
+		margin: 0 0 var(--space-24);
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	li {
 		display: grid;
-		gap: 0.6rem;
-		padding: 1rem;
+		gap: var(--space-10);
+		padding: var(--space-16);
 		overflow-wrap: anywhere;
 	}
 	li p {
@@ -140,7 +140,7 @@
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 	}
 	.danger-text {

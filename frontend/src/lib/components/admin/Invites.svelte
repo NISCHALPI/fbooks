@@ -137,24 +137,24 @@
 <style>
 	.layout {
 		display: grid;
-		gap: 1.5rem;
+		gap: var(--space-24);
 		align-items: start;
 	}
 	@media (min-width: 1000px) {
 		.layout {
 			grid-template-columns: 24rem minmax(0, 1fr);
-			gap: 2rem;
+			gap: var(--space-32);
 		}
 	}
 	.side {
 		display: grid;
-		gap: 1rem;
+		gap: var(--space-16);
 		max-width: 32rem;
 	}
 	.form,
 	.created {
 		display: grid;
-		gap: 0.9rem;
+		gap: var(--space-14);
 	}
 	.form h2,
 	.list h2 {
@@ -162,7 +162,7 @@
 		font-size: var(--text-18);
 	}
 	.list h2 {
-		margin-bottom: 0.75rem;
+		margin-bottom: var(--space-12);
 	}
 	.created p {
 		margin: 0;
@@ -170,10 +170,10 @@
 	.pair {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	code {
-		padding: 0.5rem 0.65rem;
+		padding: var(--space-8) var(--space-10);
 		border-radius: var(--radius);
 		background: var(--sunken);
 		font-size: var(--text-13);
@@ -185,14 +185,14 @@
 		padding: 0;
 		margin: 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.rows li {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.75rem 1rem;
+		gap: var(--space-16);
+		padding: var(--space-12) var(--space-16);
 		overflow-wrap: anywhere;
 	}
 	.small {
@@ -200,8 +200,8 @@
 	}
 	.state {
 		font-size: var(--text-12);
-		margin-left: 0.4rem;
-		padding: 0.1rem 0.45rem;
+		margin-left: var(--space-6);
+		padding: var(--space-2) var(--space-8);
 		border-radius: 999px;
 		border: 1px solid var(--border);
 		color: var(--muted);

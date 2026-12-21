@@ -75,19 +75,19 @@
 <style>
 	.stack {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	.provider {
 		min-height: 46px;
 	}
 	.dev {
 		display: grid;
-		gap: 0.85rem;
-		margin-top: 0.5rem;
+		gap: var(--space-14);
+		margin-top: var(--space-8);
 		border-style: dashed;
 	}
 	.dev .muted {
-		margin-top: -0.6rem;
+		margin-top: calc(-1 * var(--space-10));
 		font-size: var(--text-14);
 	}
 </style>

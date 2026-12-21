@@ -85,15 +85,15 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	li {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.75rem 1rem;
+		gap: var(--space-16);
+		padding: var(--space-12) var(--space-16);
 		overflow-wrap: anywhere;
 	}
 </style>

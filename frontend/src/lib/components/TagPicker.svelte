@@ -102,7 +102,7 @@
 <style>
 	.picker {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		max-width: 28rem;
 	}
 	input {
@@ -114,12 +114,12 @@
 		padding: 0;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: var(--space-6);
 	}
 	.chips li {
 		display: flex;
 		align-items: center;
-		padding-left: 0.7rem;
+		padding-left: var(--space-12);
 		border: 1px solid transparent;
 		border-radius: 999px;
 		background: var(--accent-soft);
@@ -151,7 +151,7 @@
 		border: 0;
 		color: var(--ink);
 		font: inherit;
-		padding: 0.5rem 0.75rem;
+		padding: var(--space-8) var(--space-12);
 		min-height: 40px;
 		cursor: pointer;
 	}

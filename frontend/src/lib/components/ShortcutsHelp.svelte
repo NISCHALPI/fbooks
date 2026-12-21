@@ -99,17 +99,17 @@
 		background: rgb(20 18 15 / 0.4);
 	}
 	.inner {
-		padding: 1.25rem 1.4rem 1.4rem;
+		padding: var(--space-20) var(--space-24) var(--space-24);
 	}
 	h2 {
 		margin: 0;
 		font-size: var(--text-18);
 	}
 	section {
-		margin-top: 1.1rem;
+		margin-top: var(--space-16);
 	}
 	h3 {
-		margin: 0 0 0.35rem;
+		margin: 0 0 var(--space-6);
 		font-family: var(--sans);
 		font-size: var(--text-12);
 		font-weight: 600;
@@ -121,8 +121,8 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		padding: 0.45rem 0;
+		gap: var(--space-16);
+		padding: var(--space-8) 0;
 		border-bottom: 1px solid var(--border);
 	}
 	.row:last-child {
@@ -135,14 +135,14 @@
 	dd {
 		margin: 0;
 		display: flex;
-		gap: 0.25rem;
+		gap: var(--space-4);
 	}
 	kbd {
 		display: inline-grid;
 		place-items: center;
 		min-width: 1.6rem;
 		height: 1.6rem;
-		padding: 0 0.4rem;
+		padding: 0 var(--space-6);
 		border: 1px solid var(--border-strong);
 		border-bottom-width: 2px;
 		border-radius: var(--radius-sm);

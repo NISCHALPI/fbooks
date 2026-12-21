@@ -304,8 +304,8 @@
 	.field {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
-		padding: 0 0.9rem;
+		gap: var(--space-10);
+		padding: 0 var(--space-14);
 		border-bottom: 1px solid var(--border);
 		color: var(--muted);
 	}
@@ -323,11 +323,11 @@
 	}
 	.list {
 		overflow-y: auto;
-		padding: 0.35rem;
+		padding: var(--space-6);
 		flex: 1;
 	}
 	.group {
-		padding: 0.6rem 0.65rem 0.3rem;
+		padding: var(--space-10) var(--space-10) var(--space-6);
 		font-size: var(--text-12);
 		font-weight: 600;
 		color: var(--muted);
@@ -335,9 +335,9 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 0.7rem;
+		gap: var(--space-12);
 		min-height: 2.6rem;
-		padding: 0 0.65rem;
+		padding: 0 var(--space-10);
 		border-radius: var(--radius);
 		cursor: pointer;
 		color: var(--ink);
@@ -369,22 +369,22 @@
 		color: var(--muted);
 	}
 	.row :global(.enter) {
-		margin-left: 0.25rem;
+		margin-left: var(--space-4);
 	}
 	.row:not(:has(.hint)) :global(.enter) {
 		margin-left: auto;
 	}
 	.empty {
 		margin: 0;
-		padding: 1.5rem 0.75rem;
+		padding: var(--space-24) var(--space-12);
 		text-align: center;
 		color: var(--muted);
 		font-size: var(--text-14);
 	}
 	.foot {
 		display: flex;
-		gap: 1rem;
-		padding: 0.5rem 0.9rem;
+		gap: var(--space-16);
+		padding: var(--space-8) var(--space-14);
 		border-top: 1px solid var(--border);
 		font-size: var(--text-12);
 		color: var(--muted);
@@ -394,8 +394,8 @@
 		place-items: center;
 		min-width: 1.35rem;
 		height: 1.35rem;
-		padding: 0 0.3rem;
-		margin-right: 0.15rem;
+		padding: 0 var(--space-6);
+		margin-right: var(--space-2);
 		border-radius: var(--radius-xs);
 		border: 1px solid var(--border);
 		background: var(--sunken);
@@ -408,7 +408,7 @@
 			display: none;
 		}
 		.palette {
-			margin-top: 0.75rem;
+			margin-top: var(--space-12);
 		}
 	}
 	@keyframes rise {

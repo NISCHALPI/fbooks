@@ -63,7 +63,7 @@
 		right: 1rem;
 		bottom: calc(4.75rem + env(safe-area-inset-bottom));
 		width: min(22rem, 100% - 2rem);
-		padding: 0.8rem 1rem;
+		padding: var(--space-12) var(--space-16);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
@@ -78,7 +78,7 @@
 	}
 	.bar {
 		height: 4px;
-		margin-top: 0.6rem;
+		margin-top: var(--space-10);
 		border-radius: 999px;
 		background: var(--sunken);
 		overflow: hidden;

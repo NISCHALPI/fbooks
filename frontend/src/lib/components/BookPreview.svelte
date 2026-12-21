@@ -146,8 +146,8 @@
 	.panel {
 		position: relative;
 		display: grid;
-		gap: 1.25rem;
-		padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+		gap: var(--space-20);
+		padding: var(--space-24) var(--space-24) calc(var(--space-24) + env(safe-area-inset-bottom));
 	}
 	.grip {
 		display: none;
@@ -159,9 +159,9 @@
 	}
 	.top {
 		display: flex;
-		gap: 1.1rem;
+		gap: var(--space-16);
 		align-items: end;
-		padding-right: 2rem;
+		padding-right: var(--space-32);
 	}
 	h2 {
 		margin: 0;
@@ -171,7 +171,7 @@
 		text-wrap: balance;
 	}
 	.author {
-		margin: 0.3rem 0 0;
+		margin: var(--space-6) 0 0;
 		color: var(--muted);
 		overflow-wrap: anywhere;
 	}
@@ -179,7 +179,7 @@
 	.tag-row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: var(--space-6);
 	}
 	.tag-row:empty {
 		display: none;
@@ -188,7 +188,7 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
+		gap: var(--space-10);
 	}
 	.actions > * {
 		flex: 1 1 10rem;
@@ -201,7 +201,7 @@
 	}
 	.description {
 		margin: 0;
-		padding-top: 1.1rem;
+		padding-top: var(--space-16);
 		border-top: 1px solid var(--border);
 		line-height: 1.6;
 		white-space: pre-line;
@@ -222,7 +222,7 @@
 			animation-name: slide-up;
 		}
 		.panel {
-			padding-top: 1.75rem;
+			padding-top: var(--space-28);
 		}
 		.grip {
 			display: block;

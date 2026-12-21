@@ -18,7 +18,7 @@
 <style>
 	label {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		min-width: 0;
 		font-size: var(--text-14);
 		font-weight: 500;
@@ -31,7 +31,7 @@
 	}
 	.pair {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 	}
 </style>

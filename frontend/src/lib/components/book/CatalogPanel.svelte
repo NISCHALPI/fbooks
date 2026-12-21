@@ -236,8 +236,8 @@
 <style>
 	section {
 		display: grid;
-		gap: 0.65rem;
-		padding-top: 1.5rem;
+		gap: var(--space-10);
+		padding-top: var(--space-24);
 		border-top: 1px solid var(--border);
 	}
 	h2,
@@ -261,13 +261,13 @@
 	}
 	label {
 		display: grid;
-		gap: 0.3rem;
+		gap: var(--space-6);
 		max-width: 24rem;
 	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: var(--space-8);
 	}
 	.chip {
 		white-space: normal;

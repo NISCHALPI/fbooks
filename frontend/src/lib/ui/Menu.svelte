@@ -153,7 +153,7 @@
 		top: calc(100% + 6px);
 		left: 0;
 		min-width: 13rem;
-		padding: 0.3rem;
+		padding: var(--space-6);
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
@@ -173,27 +173,27 @@
 		transform-origin: bottom left;
 	}
 	.header {
-		padding: 0.55rem 0.6rem 0.6rem;
-		margin-bottom: 0.3rem;
+		padding: var(--space-8) var(--space-10) var(--space-10);
+		margin-bottom: var(--space-6);
 		border-bottom: 1px solid var(--border);
 	}
 	.heading {
-		padding: 0.5rem 0.6rem 0.25rem;
+		padding: var(--space-8) var(--space-10) var(--space-4);
 		font-size: var(--text-12);
 		font-weight: 600;
 		color: var(--muted);
 	}
 	.sep {
 		height: 1px;
-		margin: 0.3rem 0.2rem;
+		margin: var(--space-6) var(--space-4);
 		background: var(--border);
 	}
 	.item {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: var(--space-10);
 		min-height: 36px;
-		padding: 0 0.6rem;
+		padding: 0 var(--space-10);
 		border-radius: var(--radius);
 		font-size: var(--text-14);
 		color: var(--ink);
@@ -224,7 +224,7 @@
 		font: inherit;
 		font-size: var(--text-11);
 		color: var(--muted);
-		padding: 0.05rem 0.35rem;
+		padding: 0.05rem var(--space-6);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-xs);
 		background: var(--sunken);

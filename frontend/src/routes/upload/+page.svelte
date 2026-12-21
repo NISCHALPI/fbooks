@@ -115,8 +115,8 @@
 	.drop {
 		display: grid;
 		justify-items: center;
-		padding: 2.75rem 1rem;
-		margin: 1.5rem 0;
+		padding: 2.75rem var(--space-16);
+		margin: var(--space-24) 0;
 		border: 1.5px dashed var(--border-strong);
 		border-radius: var(--radius-xl);
 		background: var(--surface);
@@ -137,7 +137,7 @@
 		place-items: center;
 		width: 56px;
 		height: 56px;
-		margin-bottom: 0.9rem;
+		margin-bottom: var(--space-14);
 		border-radius: var(--radius-lg);
 		background: var(--accent-soft);
 		color: var(--accent);
@@ -145,7 +145,7 @@
 	.list {
 		list-style: none;
 		padding: 0;
-		margin: 0 0 1rem;
+		margin: 0 0 var(--space-16);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
@@ -153,10 +153,10 @@
 	}
 	.row {
 		display: flex;
-		gap: 0.75rem 1rem;
+		gap: var(--space-12) var(--space-16);
 		align-items: center;
 		flex-wrap: wrap;
-		padding: 0.75rem 1rem;
+		padding: var(--space-12) var(--space-16);
 	}
 	.row + .row {
 		border-top: 1px solid var(--border);
@@ -193,7 +193,7 @@
 	.state {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		font-size: var(--text-14);
 	}
 	.small {
@@ -229,12 +229,12 @@
 	}
 	.tiny {
 		min-height: 30px;
-		padding: 0.15rem 0.7rem;
+		padding: var(--space-2) var(--space-12);
 		font-size: var(--text-14);
 	}
 	.actions {
 		display: flex;
-		gap: 0.75rem;
+		gap: var(--space-12);
 		flex-wrap: wrap;
 	}
 </style>

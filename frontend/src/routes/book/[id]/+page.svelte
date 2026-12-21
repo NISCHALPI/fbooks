@@ -296,19 +296,19 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: var(--space-6);
 		min-width: 0;
-		margin: -0.25rem 0 1.25rem;
+		margin: calc(-1 * var(--space-4)) 0 var(--space-20);
 		font-size: var(--text-14);
 		color: var(--muted);
 	}
 	.crumbs a {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.15rem;
+		gap: var(--space-2);
 		flex: none;
-		padding: 0.25rem 0.4rem;
-		margin-left: -0.4rem;
+		padding: var(--space-4) var(--space-6);
+		margin-left: calc(-1 * var(--space-6));
 		border-radius: var(--radius-sm);
 		color: var(--muted);
 		font-weight: 500;
@@ -337,17 +337,17 @@
 	}
 	.layout {
 		display: grid;
-		gap: 1.75rem;
+		gap: var(--space-28);
 	}
 	.side {
 		display: grid;
-		gap: 1rem;
+		gap: var(--space-16);
 		width: min(11rem, 50%);
 	}
 	@media (min-width: 720px) {
 		.layout {
 			grid-template-columns: 14rem minmax(0, 1fr);
-			gap: 3rem;
+			gap: var(--space-48);
 			align-items: start;
 		}
 		.side {
@@ -362,7 +362,7 @@
 	}
 	.body {
 		display: grid;
-		gap: 1.5rem;
+		gap: var(--space-24);
 		min-width: 0;
 		max-width: 44rem;
 		overflow-wrap: anywhere;
@@ -372,7 +372,7 @@
 		font-size: clamp(1.7rem, 4vw, 2.4rem);
 	}
 	.author {
-		margin: 0.35rem 0 0.9rem;
+		margin: var(--space-6) 0 var(--space-14);
 		font-size: var(--text-18);
 		color: var(--muted);
 	}
@@ -380,7 +380,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem 0.5rem;
+		gap: var(--space-6) var(--space-8);
 	}
 	.chip.pub {
 		background: var(--accent-soft);
@@ -397,15 +397,15 @@
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 	}
 	section {
 		display: grid;
-		gap: 0.65rem;
+		gap: var(--space-10);
 	}
 	section:not(.danger-zone) {
-		padding-top: 1.5rem;
+		padding-top: var(--space-24);
 		border-top: 1px solid var(--border);
 	}
 	h2 {
@@ -422,7 +422,7 @@
 	dl {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
-		gap: 0.25rem 1rem;
+		gap: var(--space-4) var(--space-16);
 		margin: 0;
 		font-size: var(--text-14);
 	}
@@ -435,12 +435,12 @@
 	.danger-zone {
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 0.5rem 1.5rem;
-		margin-top: 0.5rem;
-		padding: 1rem 1.25rem;
+		gap: var(--space-8) var(--space-24);
+		margin-top: var(--space-8);
+		padding: var(--space-16) var(--space-20);
 	}
 	.danger-zone h2 {
-		margin-bottom: 0.25rem;
+		margin-bottom: var(--space-4);
 	}
 	@media (max-width: 559px) {
 		.danger-zone {
@@ -450,7 +450,7 @@
 	}
 	form {
 		display: grid;
-		gap: 0.75rem;
-		padding: 1rem;
+		gap: var(--space-12);
+		padding: var(--space-16);
 	}
 </style>

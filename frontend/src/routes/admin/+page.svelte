@@ -40,6 +40,6 @@
 
 <style>
 	nav {
-		margin-bottom: 1.5rem;
+		margin-bottom: var(--space-24);
 	}
 </style>

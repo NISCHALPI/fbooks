@@ -99,7 +99,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: var(--space-16);
 		flex-wrap: wrap;
 	}
 	h2 {
@@ -112,7 +112,7 @@
 	}
 	.scroller {
 		overflow-x: auto;
-		margin-top: 1rem;
+		margin-top: var(--space-16);
 		/* Room for the outline around today's square, which sits on the edge. */
 		padding: 3px;
 		margin-inline: -3px;
@@ -127,8 +127,8 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		grid-template-rows: auto auto;
-		column-gap: 0.5rem;
-		row-gap: 0.35rem;
+		column-gap: var(--space-8);
+		row-gap: var(--space-6);
 		width: max-content;
 	}
 	.months {
@@ -198,13 +198,13 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 3px;
-		margin-top: 0.6rem;
+		margin-top: var(--space-10);
 		font-size: var(--text-11);
 	}
 	.legend .cell:first-of-type {
-		margin-left: 0.35rem;
+		margin-left: var(--space-6);
 	}
 	.legend .cell:last-of-type {
-		margin-right: 0.35rem;
+		margin-right: var(--space-6);
 	}
 </style>

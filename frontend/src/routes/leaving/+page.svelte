@@ -32,7 +32,7 @@
 <style>
 	h1 {
 		font-size: var(--text-24);
-		margin: 1.5rem 0 0.75rem;
+		margin: var(--space-24) 0 var(--space-12);
 	}
 	.reason {
 		overflow-wrap: anywhere;
@@ -40,7 +40,7 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem;
-		margin-top: 1.25rem;
+		gap: var(--space-12);
+		margin-top: var(--space-20);
 	}
 </style>

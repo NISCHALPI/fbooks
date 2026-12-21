@@ -143,7 +143,7 @@
 
 <style>
 	section {
-		margin-bottom: 1.5rem;
+		margin-bottom: var(--space-24);
 	}
 	h2 {
 		font-size: var(--text-20);
@@ -153,12 +153,12 @@
 	}
 	.book {
 		display: grid;
-		gap: 0.35rem;
+		gap: var(--space-6);
 		color: inherit;
 		text-decoration: none;
 	}
 	.book .title {
-		margin-top: 0.4rem;
+		margin-top: var(--space-6);
 	}
 	.title {
 		font-family: var(--serif);
@@ -186,12 +186,12 @@
 	/* Five tiles: one row when they fit, else two columns with the last one across. */
 	.tiles-wrap {
 		container-type: inline-size;
-		margin-bottom: 1.5rem;
+		margin-bottom: var(--space-24);
 	}
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.75rem;
+		gap: var(--space-12);
 		margin: 0;
 	}
 	.tiles > :last-child {
@@ -206,7 +206,7 @@
 		}
 	}
 	.tiles .card {
-		padding: 1rem 1.1rem;
+		padding: var(--space-16) var(--space-16);
 	}
 	dt {
 		font-size: var(--text-13);
@@ -214,7 +214,7 @@
 		color: var(--muted);
 	}
 	dd {
-		margin: 0.35rem 0 0;
+		margin: var(--space-6) 0 0;
 		font-family: var(--serif);
 		font-size: var(--text-24);
 		font-weight: 600;
@@ -225,7 +225,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: var(--space-16);
 		flex-wrap: wrap;
 	}
 	.readout {
@@ -235,8 +235,8 @@
 	.plot {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		column-gap: 0.6rem;
-		margin-top: 1.25rem;
+		column-gap: var(--space-10);
+		margin-top: var(--space-20);
 	}
 	/* Each label sits level with its line: the top, the middle and the bottom of the chart. */
 	.scale {
@@ -293,23 +293,23 @@
 	.axis {
 		display: flex;
 		justify-content: space-between;
-		margin-top: 0.3rem;
+		margin-top: var(--space-6);
 	}
 	details {
-		margin-top: 0.75rem;
+		margin-top: var(--space-12);
 		font-size: var(--text-14);
 	}
 	table {
 		width: 100%;
 		max-width: 26rem;
 		border-collapse: collapse;
-		margin-top: 0.5rem;
+		margin-top: var(--space-8);
 		font-variant-numeric: tabular-nums;
 	}
 	th,
 	td {
 		text-align: left;
-		padding: 0.4rem 0;
+		padding: var(--space-6) 0;
 		border-bottom: 1px solid var(--border);
 	}
 	th {

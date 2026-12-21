@@ -157,10 +157,10 @@
 	.trigger {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-8);
 		width: 100%;
 		min-height: 40px;
-		padding: 0 0.65rem 0 0.8rem;
+		padding: 0 var(--space-10) 0 var(--space-12);
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -212,7 +212,7 @@
 		max-height: 20rem;
 		overflow-y: auto;
 		margin: 0;
-		padding: 0.3rem;
+		padding: var(--space-6);
 		list-style: none;
 		background: var(--surface);
 		border: 1px solid var(--border);
@@ -234,9 +234,9 @@
 	li {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: var(--space-10);
 		min-height: 36px;
-		padding: 0 0.6rem;
+		padding: 0 var(--space-10);
 		border-radius: var(--radius);
 		font-size: var(--text-14);
 		color: var(--ink);

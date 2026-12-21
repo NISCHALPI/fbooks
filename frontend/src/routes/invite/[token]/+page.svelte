@@ -37,13 +37,13 @@
 <style>
 	.narrow {
 		display: grid;
-		gap: 0.75rem;
+		gap: var(--space-12);
 	}
 	h1 {
-		margin: 1.5rem 0 0;
+		margin: var(--space-24) 0 0;
 		font-size: var(--text-24);
 	}
 	p {
-		margin: 0 0 0.75rem;
+		margin: 0 0 var(--space-12);
 	}
 </style>

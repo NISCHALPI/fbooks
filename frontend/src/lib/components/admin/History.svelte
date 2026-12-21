@@ -86,10 +86,10 @@
 	ul {
 		list-style: none;
 		padding: 0;
-		margin: 0 0 1rem;
+		margin: 0 0 var(--space-16);
 	}
 	li {
-		padding: 0.6rem 0;
+		padding: var(--space-10) 0;
 		border-bottom: 1px solid var(--border);
 		overflow-wrap: anywhere;
 	}
