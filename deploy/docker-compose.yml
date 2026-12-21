@@ -1,4 +1,6 @@
-# Production: api + postgres + caddy. Copy .env.example to .env and fill it in.
+# Production: caddy + api + postgres. This file publishes no ports. COMPOSE_FILE in .env adds how
+# fbooks is reached: docker-compose.tailscale.yml or docker-compose.local.yml.
+# Run ../setup.sh once to write .env; after that `docker compose up -d` is enough.
 #
 # The explicit name matters: without it Compose names the project after this folder, which is also
 # what docker-compose.dev.yml gets, and bringing this up would replace the dev database container.
@@ -22,6 +24,7 @@ services:
       POSTGRES_DB: fbooks
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fbooks"]
       interval: 5s
@@ -41,7 +44,7 @@ services:
     environment:
       FBOOKS_DATABASE_URL: postgresql+asyncpg://fbooks:${POSTGRES_PASSWORD}@db:5432/fbooks
       FBOOKS_SECRET_KEY: ${FBOOKS_SECRET_KEY:?set FBOOKS_SECRET_KEY}
-      FBOOKS_BASE_URL: https://${DOMAIN:?set DOMAIN}
+      FBOOKS_BASE_URL: ${FBOOKS_BASE_URL:?run ./setup.sh}
       FBOOKS_ADMIN_EMAILS: ${FBOOKS_ADMIN_EMAILS:-[]}
       FBOOKS_GOOGLE_CLIENT_ID: ${FBOOKS_GOOGLE_CLIENT_ID:-}
       FBOOKS_GOOGLE_CLIENT_SECRET: ${FBOOKS_GOOGLE_CLIENT_SECRET:-}
@@ -49,6 +52,8 @@ services:
       FBOOKS_GITHUB_CLIENT_SECRET: ${FBOOKS_GITHUB_CLIENT_SECRET:-}
     volumes:
       - books:/data
+    # default: reached by caddy, and reaches the sign-in provider. backend: reaches the database.
+    networks: [default, backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/healthz')"]
       interval: 10s
@@ -63,17 +68,23 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN}
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
+    # Caddy keeps nothing worth saving: it serves plain HTTP, and HTTPS happens in front of it.
+    tmpfs:
+      - /data
+      - /config
+    # If the container whose network caddy shares (Tailscale) restarts on its own, caddy is left with
+    # no network. Exiting makes Docker restart it into the new one.
+    healthcheck:
+      test: ["CMD-SHELL", "test -e /sys/class/net/eth0 || kill 1"]
+      interval: 15s
+      start_interval: 2s
+      start_period: 10s
 
 volumes:
   pgdata:
   books:
-  caddy_data:
-  caddy_config:
+
+networks:
+  # No route outside Docker.
+  backend:
+    internal: true

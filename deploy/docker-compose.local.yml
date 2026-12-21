@@ -1,0 +1,8 @@
+# Without Tailscale: fbooks on 127.0.0.1 of the server, for your own HTTPS proxy to forward to.
+services:
+  caddy:
+    ports:
+      - "127.0.0.1:${FBOOKS_PORT:-8080}:80"
+    environment:
+      # A proxy on the server reaches the container from a Docker bridge address.
+      FBOOKS_TRUSTED_PROXIES: 127.0.0.1/8 ::1 172.16.0.0/12

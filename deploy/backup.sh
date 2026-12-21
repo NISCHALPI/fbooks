@@ -9,12 +9,13 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export COMPOSE_FILE="${COMPOSE_FILE:-$here/docker-compose.yml}"
 dest="${1:-$here/backups}"
 keep_days="${KEEP_DAYS:-14}"
 
 mkdir -p "$dest/db" "$dest/files"
 dest="$(cd "$dest" && pwd)"
+# From here on: deploy/, so that COMPOSE_FILE in .env picks the same files as your own commands.
+cd "$here"
 chmod 700 "$dest" # the dump holds members' emails and notes
 chmod 755 "$dest/files"
 

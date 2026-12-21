@@ -2,7 +2,7 @@
 # frontend/build) means the server needs no Node, and `up -d --build` is a complete update.
 #
 # The build stage runs on the building machine's own architecture: its output is plain static files.
-# So building this image for a Raspberry Pi on a PC (`--platform linux/arm64`) needs no emulation.
+# So cross-building this image (`--platform`) needs no emulation for this stage.
 FROM --platform=$BUILDPLATFORM node:24-slim AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./

@@ -9,7 +9,6 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export COMPOSE_FILE="${COMPOSE_FILE:-$here/docker-compose.yml}"
 
 yes=""
 if [ "${1:-}" = "--yes" ]; then
@@ -22,6 +21,8 @@ fi
 }
 dump="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 files="$(cd "$(dirname "$dump")/../files" && pwd)"
+# From here on: deploy/, so that COMPOSE_FILE in .env picks the same files as your own commands.
+cd "$here"
 
 if [ -z "$yes" ]; then
 	read -r -p "Replace the live database with $(basename "$dump")? Type 'restore' to continue: " answer
@@ -48,4 +49,4 @@ sql --single-transaction \
 docker compose up -d
 echo "Restored. The previous database is still there as $old."
 echo "Once you are happy, remove it with:"
-echo "  docker compose -f $here/docker-compose.yml exec db dropdb -U fbooks $old"
+echo "  cd $here && docker compose exec db dropdb -U fbooks $old"
