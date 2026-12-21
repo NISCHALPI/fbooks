@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT edition_group FROM books WHERE id = $1 AND owner_id IS NULL FOR UPDATE",
+  "query": "SELECT id FROM books WHERE edition_group = $1 ORDER BY id FOR UPDATE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "edition_group",
+        "name": "id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "books",
-            "name": "edition_group"
+            "name": "id"
           }
         }
       }
@@ -21,8 +21,8 @@
       ]
     },
     "nullable": [
-      true
+      false
     ]
   },
-  "hash": "67c3bbbface9f07cd548027d18024c4f85a2902a8c616af9d6f5d9b47e67905b"
+  "hash": "bb1f5265b232f5d96aa0a15138d48186136b92eb58736f88a6505aa778e37974"
 }

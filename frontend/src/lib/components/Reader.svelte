@@ -428,7 +428,9 @@
 			<EmptyState icon={BookX} title="Couldn’t open this book" tone="error">
 				{errorText}
 				{#snippet actions()}
-					<a class="btn secondary" href="/api/books/{book.id}/file" data-sveltekit-reload>Open the original file</a>
+					{#if book.downloads_allowed}
+						<a class="btn secondary" href="/api/books/{book.id}/file" data-sveltekit-reload>Open the original file</a>
+					{/if}
 					<a class="btn secondary" href="/library">Back to library</a>
 				{/snippet}
 			</EmptyState>

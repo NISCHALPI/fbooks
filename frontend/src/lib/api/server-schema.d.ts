@@ -41,6 +41,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/books/{id}/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_downloads"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/books/{id}/editions": {
         parameters: {
             query?: never;
@@ -1179,6 +1195,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             description?: string | null;
+            /**
+             * @description The file may be saved. Always so for personal books; an admin can turn it off for a catalog
+             *     book, which can then only be read here.
+             */
+            downloads_allowed: boolean;
             edition?: string | null;
             format: components["schemas"]["Format"];
             has_cover: boolean;
@@ -1282,6 +1303,10 @@ export interface components {
             day: string;
             /** Format: int64 */
             seconds: number;
+        };
+        Downloads: {
+            /** @description False makes the book read-only: members can read it here but not save the file. */
+            allowed: boolean;
         };
         /** @description Another edition, or a better scan, of the same book. */
         Edition: {
@@ -1820,6 +1845,37 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_downloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Downloads"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3305,6 +3361,14 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": number[];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             404: {

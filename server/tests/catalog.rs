@@ -808,6 +808,88 @@ async fn reports_are_one_each_and_can_be_dismissed(db: PgPool) {
     );
 }
 
+/// The file of a book with downloads off, as asked for.
+async fn file_status(world: &World, cookie: &str, copy: &str, query: &str, mode: &str) -> u16 {
+    get(&format!("/api/books/{copy}/file{query}"))
+        .cookie(cookie)
+        .header("sec-fetch-mode", mode)
+        .send(&world.server)
+        .await
+        .status()
+        .as_u16()
+}
+
+#[sqlx::test]
+async fn an_admin_makes_a_catalog_book_read_only(db: PgPool) {
+    let w = world(&db).await;
+    let (personal, copy) = published(&w, &w.mel, "ro").await;
+    done(add(&w, &w.hal, &copy).await);
+    let allowed = |seen: Value| seen["book"]["downloads_allowed"].clone();
+    let book = format!("/api/books/{copy}");
+    assert_eq!(allowed(read(&w.server, &w.hal, &book).await), true);
+
+    // Only admins may change it, and only on a catalog book.
+    let off = json!({ "allowed": false });
+    let path = format!("/api/admin/books/{copy}/downloads");
+    let by_member = put(&path)
+        .signed(&w.hal)
+        .json(off.clone())
+        .send(&w.server)
+        .await;
+    assert_eq!(by_member.status(), StatusCode::FORBIDDEN);
+    let on_personal = put(&format!("/api/admin/books/{personal}/downloads"))
+        .signed(&w.admin)
+        .json(off.clone())
+        .send(&w.server)
+        .await;
+    assert_eq!(on_personal.status(), StatusCode::NOT_FOUND);
+    for _ in 0..2 {
+        let response = put(&path)
+            .signed(&w.admin)
+            .json(off.clone())
+            .send(&w.server)
+            .await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    }
+    assert_eq!(allowed(read(&w.server, &w.hal, &book).await), false);
+
+    // The reader still gets it; saving it, or opening it in a tab, does not. For everyone.
+    for cookie in [&w.hal, &w.admin, &w.owner] {
+        assert_eq!(file_status(&w, cookie, &copy, "", "cors").await, 200);
+        assert_eq!(
+            file_status(&w, cookie, &copy, "?download=true", "cors").await,
+            403
+        );
+        assert_eq!(file_status(&w, cookie, &copy, "", "navigate").await, 403);
+    }
+    // So the browser keeps the reader's copy apart from one opened in a tab.
+    let read = get(&format!("/api/books/{copy}/file"))
+        .cookie(&w.hal)
+        .send(&w.server)
+        .await;
+    assert_eq!(read.headers()["vary"], "Sec-Fetch-Mode");
+    // The submitter's own copy is theirs, and stays theirs to save.
+    let own = file_status(&w, &w.mel, &personal, "?download=true", "navigate").await;
+    assert_eq!(own, 200);
+
+    let on = put(&path)
+        .signed(&w.owner)
+        .json(json!({ "allowed": true }))
+        .send(&w.server)
+        .await;
+    assert_eq!(on.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        file_status(&w, &w.hal, &copy, "?download=true", "navigate").await,
+        200
+    );
+    let toggles: Vec<String> = events(&db)
+        .await
+        .into_iter()
+        .filter(|event| event.starts_with("downloads_"))
+        .collect();
+    assert_eq!(toggles, ["downloads_turned_off", "downloads_turned_on"]);
+}
+
 // Browsing ---------------------------------------------------------------------------------------
 
 #[sqlx::test]

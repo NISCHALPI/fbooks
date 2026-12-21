@@ -45,6 +45,7 @@ everyone else.
 | Read, annotate and upload their own books | ✓ | ✓ | ✓ |
 | Submit books to the catalog, and add catalog books | ✓ | ✓ | ✓ |
 | Review submissions, edit, remove or take down catalog books, manage tags | | ✓ | ✓ |
+| Make a catalog book read-only (readable in fbooks, no downloads) | | ✓ | ✓ |
 | Create invites | | ✓ | ✓ |
 | Suspend or remove members, set their storage, see their book titles | | ✓ | ✓ |
 | Do the same to admins, make someone an admin, delete an account at once, set the default storage | | | ✓ |
@@ -58,6 +59,10 @@ everyone else.
 - **The catalog keeps its own copy.** Submitting makes a separate copy, so editing or deleting your
   own book doesn't change the catalog's. A removed catalog book can be put back while anyone still
   has it; a take-down removes it from every library and is final.
+- **Read-only catalog books.** An admin can turn downloads off for a catalog book. Everyone can
+  still read it in fbooks, but the Download button goes and the server refuses to hand the file
+  over except to the reader. This stops casual saving, not a determined person: anything a browser
+  can show, its user can in the end keep.
 - **Leaving.** Members can delete their own account at any time. Someone removed by an admin has 7
   days to download their books. Everyone agrees to the terms before using fbooks, and again when
   they change; they can be read again from **Your account**.

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE books SET downloads_allowed = $2, updated_at = now()\n         WHERE id = $1 AND downloads_allowed <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb3c179aa4c81e501b35e9b3b812fe8e50ebeebb4ff8964a26f3ebac315acc41"
+}

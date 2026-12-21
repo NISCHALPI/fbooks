@@ -64,6 +64,47 @@
         }
       }
     },
+    "/api/admin/books/{id}/downloads": {
+      "put": {
+        "tags": [
+          "moderation"
+        ],
+        "operationId": "set_downloads",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Downloads"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/books/{id}/editions": {
       "post": {
         "tags": [
@@ -2003,6 +2044,15 @@
               }
             }
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -3239,6 +3289,7 @@
           "is_catalog",
           "is_owner",
           "can_edit",
+          "downloads_allowed",
           "in_library",
           "created_at"
         ],
@@ -3273,6 +3324,10 @@
               "string",
               "null"
             ]
+          },
+          "downloads_allowed": {
+            "type": "boolean",
+            "description": "The file may be saved. Always so for personal books; an admin can turn it off for a catalog\nbook, which can then only be read here."
           },
           "edition": {
             "type": [
@@ -3594,6 +3649,18 @@
           "seconds": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Downloads": {
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "False makes the book read-only: members can read it here but not save the file."
           }
         }
       },

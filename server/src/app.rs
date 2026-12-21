@@ -159,6 +159,7 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(moderation::restore))
         .routes(routes!(moderation::take_down))
         .routes(routes!(moderation::set_tags))
+        .routes(routes!(moderation::set_downloads))
         .routes(routes!(
             moderation::link_edition,
             moderation::unlink_edition

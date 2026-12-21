@@ -194,6 +194,28 @@ test.describe.serial('the shared catalog', () => {
 		await frank.ctx.close();
 	});
 
+	test('an admin makes a catalog book read-only: members still read it, but can’t download it', async ({ browser }) => {
+		await admin.goto(copy);
+		const allow = admin.getByTestId('catalog-admin').getByRole('switch', { name: 'Allow downloads' });
+		await expect(allow).toBeChecked();
+		await allow.click();
+		await expect(admin.getByText('Read-only now')).toBeVisible();
+		await expect(allow).not.toBeChecked();
+
+		const frank = await member(browser, 'frank');
+		const p = frank.page;
+		await p.goto(copy);
+		await expect(p.getByText('Read-only', { exact: true })).toBeVisible();
+		await expect(p.getByRole('link', { name: 'Download' })).toHaveCount(0);
+		await p.getByRole('link', { name: 'Read', exact: true }).click();
+		await expect(p.getByTestId('where')).toHaveText(/Page 1 \//);
+		await frank.ctx.close();
+
+		// Back as it was, for the tests that follow.
+		await allow.click();
+		await expect(allow).toBeChecked();
+	});
+
 	test('the submitter asks for removal; members who have it keep it', async ({ browser }) => {
 		const erin = await member(browser, 'erin');
 		await erin.page.goto(copy);
