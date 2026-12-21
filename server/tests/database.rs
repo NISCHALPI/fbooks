@@ -439,8 +439,8 @@ async fn accounts_invites_and_settings_are_whole(db: PgPool) {
             "users_upload_limit",
         ),
         (
-            "INSERT INTO invites (token_hash, created_by, uses, expires_at)
-             VALUES ('\\x01', $1, 2, now())",
+            "INSERT INTO invites (token_hash, created_by, created_by_name, uses, expires_at)
+             VALUES ('\\x01', $1, 'Ada', 2, now())",
             "invites_uses_within_max",
         ),
         (

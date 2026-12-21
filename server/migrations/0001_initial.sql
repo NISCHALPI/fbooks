@@ -64,7 +64,10 @@ CREATE INDEX ON sessions (user_id);
 CREATE TABLE invites (
     id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     token_hash    bytea       NOT NULL CONSTRAINT invites_token_unique UNIQUE,
-    created_by    uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Kept when its maker's account is deleted, with their name copied, so the record of who
+    -- joined through it stays. Deleting the account revokes the link first.
+    created_by    uuid        REFERENCES users (id) ON DELETE SET NULL,
+    created_by_name text      NOT NULL,
     -- Recorded when made, since owner status is not stored on the user. Only an owner's invite lets
     -- a removed person back in.
     made_by_owner boolean     NOT NULL DEFAULT false,

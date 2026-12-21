@@ -41,12 +41,12 @@ pub const PUBLIC_ROUTES: &[(Method, &str)] = &[
 pub const ALLOWED_BEFORE_TERMS: &[(Method, &str)] = &[
     (Method::GET, "/api/auth/me"),
     (Method::POST, "/api/auth/accept-terms"),
-    // Someone who declines can still take their books and go (Q20).
+    // Someone who declines can still take their books and go.
     (Method::GET, "/api/account/download"),
     (Method::DELETE, "/api/account"),
 ];
 
-/// All that someone whose account is being deleted can do: take their books (#15).
+/// All that someone whose account is being deleted can do: take their books.
 pub const ALLOWED_WHEN_LEAVING: &[(Method, &str)] = &[
     (Method::GET, "/api/auth/me"),
     (Method::GET, "/api/account/download"),

@@ -17,3 +17,6 @@ deploy/backups/
 # Rust build output (the dev container keeps its own in a volume)
 server/target/
 server/data/
+
+# Notes kept locally, not published
+BUGS.md

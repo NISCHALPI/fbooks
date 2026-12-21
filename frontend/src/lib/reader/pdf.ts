@@ -95,7 +95,7 @@ export class PdfEngine implements ReaderEngine {
 		return this.slots.length;
 	}
 
-	async open(initial: string | null): Promise<TocItem[]> {
+	async open(initial: string | null): Promise<void> {
 		const task = (this.loading = pdfjs.getDocument({
 			url: this.url,
 			cMapUrl: '/pdfjs/cmaps/',
@@ -105,7 +105,7 @@ export class PdfEngine implements ReaderEngine {
 			iccUrl: '/pdfjs/iccs/'
 		}));
 		this.pdf = await task.promise;
-		if (this.destroyed) return [];
+		if (this.destroyed) return;
 
 		const first = await this.pdf.getPage(1);
 		const v = first.getViewport({ scale: 1 });
@@ -151,7 +151,10 @@ export class PdfEngine implements ReaderEngine {
 		this.emitPosition();
 
 		void this.measureAll();
-		return this.loadOutline();
+		// The pages are ready to read now; don't keep them behind the loading screen for the outline.
+		void this.loadOutline().then((toc) => {
+			if (!this.destroyed) this.host.contents(toc);
+		});
 	}
 
 	// ---- layout ----------------------------------------------------------------------

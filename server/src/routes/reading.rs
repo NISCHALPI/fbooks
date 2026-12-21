@@ -1,5 +1,5 @@
 //! Where you are in a book, what you marked in it, and how long you read. All of it is private to
-//! the person who made it, and outlives the book (Q10, Q11).
+//! the person who made it, and outlives the book.
 
 use axum::{
     Json,
@@ -435,7 +435,7 @@ pub struct KeptNote {
     created_at: OffsetDateTime,
 }
 
-/// Your marks on books you can no longer open, grouped by book (Q10).
+/// Your marks on books you can no longer open, grouped by book.
 #[utoipa::path(get, path = "/api/notes", tag = "reading", responses((status = OK, body = Vec<KeptNote>)))]
 pub async fn kept_notes(
     State(app): State<App>,

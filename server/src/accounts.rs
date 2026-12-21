@@ -82,7 +82,7 @@ pub async fn revoke_invites_of(db: &mut PgConnection, id: Uuid) -> Result<(), sq
 
 /// Brings stored accounts in line with `FBOOKS_OWNER_EMAILS`, which only changes across a restart,
 /// so this runs at start. An owner holds no stored role, so that one taken off the list becomes a
-/// member (Q7), and links made by someone who is now a plain member stop working.
+/// member, and links made by someone who is now a plain member stop working.
 pub async fn apply_owner_list(db: &PgPool, settings: &Settings) -> Result<(), sqlx::Error> {
     let mut transaction = db.begin().await?;
     sqlx::query!(
@@ -275,7 +275,7 @@ async fn new_account(
         name,
         email,
         identity.avatar_url,
-        invite.as_ref().map(|invite| invite.created_by),
+        invite.as_ref().and_then(|invite| invite.created_by),
     )
     .fetch_one(&mut *db)
     .await?;

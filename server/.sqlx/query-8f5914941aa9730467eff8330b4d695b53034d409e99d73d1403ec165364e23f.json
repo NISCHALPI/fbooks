@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.locked_email, i.max_uses, i.uses, i.expires_at, i.created_at,\n                  i.revoked_at IS NOT NULL AS \"revoked!\", u.name AS created_by,\n                  ARRAY(SELECT j.name FROM invite_redemptions r JOIN users j ON j.id = r.user_id\n                        WHERE r.invite_id = i.id ORDER BY r.redeemed_at) AS \"joined!\"\n           FROM invites i JOIN users u ON u.id = i.created_by\n           ORDER BY i.created_at DESC",
+  "query": "SELECT i.id, i.locked_email, i.max_uses, i.uses, i.expires_at, i.created_at,\n                  i.revoked_at IS NOT NULL AS \"revoked!\", i.created_by AS maker,\n                  coalesce(u.name, i.created_by_name) AS \"created_by!\",\n                  ARRAY(SELECT j.name FROM invite_redemptions r JOIN users j ON j.id = r.user_id\n                        WHERE r.invite_id = i.id ORDER BY r.redeemed_at) AS \"joined!\"\n           FROM invites i LEFT JOIN users u ON u.id = i.created_by\n           ORDER BY i.created_at DESC",
   "describe": {
     "columns": [
       {
@@ -77,17 +77,23 @@
       },
       {
         "ordinal": 7,
-        "name": "created_by",
-        "type_info": "Text",
+        "name": "maker",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "users",
-            "name": "name"
+            "table": "invites",
+            "name": "created_by"
           }
         }
       },
       {
         "ordinal": 8,
+        "name": "created_by!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
         "name": "joined!",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -104,9 +110,10 @@
       false,
       false,
       null,
-      false,
+      true,
+      null,
       null
     ]
   },
-  "hash": "38230027a26736298c1adbd3f6cc9e3ed4793768cf31dbf8ff219cb2b9868d51"
+  "hash": "8f5914941aa9730467eff8330b4d695b53034d409e99d73d1403ec165364e23f"
 }

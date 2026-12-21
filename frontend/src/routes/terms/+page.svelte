@@ -11,6 +11,8 @@
 	let blocks = $state.raw<Block[]>([]);
 	let error = $state('');
 	let busy = $state(false);
+	// Agreed already: the same text, to read again, with nothing to agree to.
+	const agreed = $derived(!!session.user?.terms_accepted);
 
 	/** The text uses only headings, lists and paragraphs. */
 	function parse(text: string): Block[] {
@@ -60,7 +62,11 @@
 
 <article class="terms">
 	<h1>Terms and privacy</h1>
-	<p class="muted">Please read this before you start. You need to agree to use fbooks.</p>
+	{#if agreed}
+		<p class="muted">You agreed to these. They’re here to read again whenever you like.</p>
+	{:else}
+		<p class="muted">Please read this before you start. You need to agree to use fbooks.</p>
+	{/if}
 
 	{#each blocks as block, i (i)}
 		{#if 'heading' in block}
@@ -74,24 +80,32 @@
 		{/if}
 	{/each}
 
-	{#if error}<p class="alert" role="alert">{error}</p>{/if}
-	<div class="actions">
-		<button class="btn" onclick={agree} disabled={busy || version === null}>I agree</button>
-		<button class="btn secondary" onclick={signOut}>Sign out</button>
-	</div>
+	{#if agreed}
+		<p class="back"><a href="/account">Back to your account</a></p>
+	{:else}
+		{#if error}<p class="alert" role="alert">{error}</p>{/if}
+		<div class="actions">
+			<button class="btn" onclick={agree} disabled={busy || version === null}>I agree</button>
+			<button class="btn secondary" onclick={signOut}>Sign out</button>
+		</div>
 
-	<div class="decline">
-		<p class="muted">Not agreeing? You can still take your books with you, and leave.</p>
-		<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
-		{#if session.user?.role !== 'owner'}
-			<button class="btn secondary" onclick={deleteAccount}>Delete my account</button>
-		{/if}
-	</div>
+		<div class="decline">
+			<p class="muted">Not agreeing? You can still take your books with you, and leave.</p>
+			<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
+			{#if session.user?.role !== 'owner'}
+				<button class="btn secondary" onclick={deleteAccount}>Delete my account</button>
+			{/if}
+		</div>
+	{/if}
 </article>
 
 <style>
 	.terms {
 		line-height: 1.55;
+		max-width: 40rem;
+	}
+	.back {
+		margin-top: var(--space-28);
 	}
 	h1 {
 		font-size: var(--text-24);

@@ -122,7 +122,7 @@
 								{#if i.joined.length}· joined: {i.joined.join(', ')}{/if}
 							</div>
 						</div>
-						{#if i.state === 'active'}
+						{#if i.state === 'active' && i.can_revoke}
 							<button class="btn secondary small" onclick={() => revoke(i)}>Revoke</button>
 						{/if}
 					</li>

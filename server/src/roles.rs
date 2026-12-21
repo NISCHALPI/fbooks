@@ -1,4 +1,4 @@
-//! Who may do what to whom (BUGS.md, roles).
+//! Who may do what to whom.
 
 use uuid::Uuid;
 
@@ -11,9 +11,9 @@ pub enum Action {
     MakeAdmin,
     MakeMember,
     SetUploadLimit,
-    /// See the titles of their personal books, and remove one (Q5).
+    /// See the titles of their personal books, and remove one.
     ModerateBooks,
-    /// Soft delete, with a reason, and undo it (#15).
+    /// Soft delete, with a reason, and undo it.
     Remove,
     /// Hard delete.
     DeleteNow,

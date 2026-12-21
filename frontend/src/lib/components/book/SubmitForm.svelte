@@ -15,7 +15,7 @@
 	let { book, onsent, oncancel }: { book: Book; onsent: () => void; oncancel: () => void } =
 		$props();
 
-	// Filled in from your book, for you to check and fix (#5).
+	// Filled in from your book, for you to check and fix.
 	let form = $state(untrack(() => toForm(book)));
 	let tags = $state.raw<Tag[]>([]);
 	let picked = $state.raw<string[]>([]);

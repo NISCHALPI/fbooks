@@ -1,4 +1,4 @@
-//! Invites, roles, suspension and the terms (BUGS.md, #14 and #16).
+//! Invites, roles, suspension and the terms.
 
 mod common;
 
@@ -381,7 +381,6 @@ async fn nobody_locks_an_owner_out(db: PgPool) {
     assert_eq!(attempt(&server, "owner", None).await, joined());
 }
 
-// Q25
 #[sqlx::test]
 async fn a_removed_person_comes_back_only_through_the_owners_invite(db: PgPool) {
     let server = server(db.clone(), &[]);
@@ -417,7 +416,6 @@ async fn a_removed_person_comes_back_only_through_the_owners_invite(db: PgPool) 
     assert_eq!(count(&db, "SELECT count(*) FROM blocked_people").await, 0);
 }
 
-// Q7
 #[sqlx::test]
 async fn owners_cannot_act_on_each_other_and_leaving_the_list_makes_a_member(db: PgPool) {
     const BOTH: &str = "owner@example.com,second@example.com";
@@ -592,4 +590,83 @@ async fn nothing_works_before_the_terms_are_accepted(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(me(&server, &cookie).await["terms_accepted"], false);
+}
+
+#[sqlx::test]
+async fn admins_revoke_only_their_own_invites_and_owners_any(db: PgPool) {
+    let server = server(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let ada = join(&server, &owner, "ada").await;
+    let bo = join(&server, &owner, "bo").await;
+    for admin in [&ada, &bo] {
+        set_role(&server, &owner, id_of(&server, admin).await, "admin").await;
+    }
+    invite(&server, &owner, json!({})).await;
+    invite(&server, &bo, json!({})).await;
+    invite(&server, &ada, json!({})).await;
+
+    // The three still open, newest first: Ada's, Bo's, the owner's.
+    let open = |all: Vec<Value>| -> Vec<Value> {
+        all.into_iter().filter(|i| i["state"] == "active").collect()
+    };
+    let seen_by_ada = open(list(&server, &ada, "/api/admin/invites").await);
+    let makers: Vec<&Value> = seen_by_ada.iter().map(|i| &i["created_by"]).collect();
+    assert_eq!(makers, ["ada", "bo", "owner"]);
+    let can: Vec<&Value> = seen_by_ada.iter().map(|i| &i["can_revoke"]).collect();
+    assert_eq!(can, [true, false, false]);
+    let revoke = |i: &Value| format!("/api/admin/invites/{}/revoke", i["id"].as_str().unwrap());
+
+    for other in &seen_by_ada[1..] {
+        let response = post(&revoke(other)).signed(&ada).send(&server).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+    let own = post(&revoke(&seen_by_ada[0]))
+        .signed(&ada)
+        .send(&server)
+        .await;
+    assert_eq!(own.status(), StatusCode::NO_CONTENT);
+
+    let seen_by_owner = list(&server, &owner, "/api/admin/invites").await;
+    assert!(seen_by_owner.iter().all(|i| i["can_revoke"] == true));
+    let bos = post(&revoke(&seen_by_ada[1]))
+        .signed(&owner)
+        .send(&server)
+        .await;
+    assert_eq!(bos.status(), StatusCode::NO_CONTENT);
+    let still_open = open(list(&server, &owner, "/api/admin/invites").await);
+    assert_eq!(still_open.len(), 1);
+    assert_eq!(still_open[0]["created_by"], "owner");
+}
+
+#[sqlx::test]
+async fn a_deleted_admins_invites_stay_listed_but_let_nobody_in(db: PgPool) {
+    let server = server(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let ada = join(&server, &owner, "ada").await;
+    let ada_id = id_of(&server, &ada).await;
+    set_role(&server, &owner, ada_id, "admin").await;
+    let used = invite(&server, &ada, json!({})).await;
+    assert_eq!(attempt(&server, "cy", Some(&used)).await, joined());
+    let unused = invite(&server, &ada, json!({})).await;
+
+    let deleted = delete(&format!("/api/admin/members/{ada_id}"))
+        .signed(&owner)
+        .send(&server)
+        .await;
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+
+    // Kept, not deleted with her, and still under her name. Newest first.
+    let hers: Vec<Value> = list(&server, &owner, "/api/admin/invites")
+        .await
+        .into_iter()
+        .filter(|i| i["created_by"] == "ada")
+        .collect();
+    assert_eq!(hers.len(), 2);
+    assert_eq!(hers[0]["state"], "revoked");
+    assert_eq!(hers[1]["joined"], json!(["cy"]));
+    assert_eq!(valid(&server, &unused).await, false);
+    assert_eq!(
+        attempt(&server, "dee", Some(&unused)).await,
+        refused("invalid_invite")
+    );
 }

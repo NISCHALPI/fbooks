@@ -13,6 +13,12 @@
 	<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
 </section>
 
+<section class="card">
+	<h2>Terms and privacy</h2>
+	<p class="muted">What fbooks keeps, who can see what, and what you agreed to.</p>
+	<a class="btn secondary" href="/terms">Read the terms</a>
+</section>
+
 <section class="card danger-zone">
 	<h2>Delete your account</h2>
 	{#if session.user?.role === 'owner'}

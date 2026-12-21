@@ -1,4 +1,4 @@
-//! Who did what to the catalog (#11). Rows are only ever added.
+//! Who did what to the catalog. Rows are only ever added.
 
 use sqlx::PgConnection;
 use uuid::Uuid;
