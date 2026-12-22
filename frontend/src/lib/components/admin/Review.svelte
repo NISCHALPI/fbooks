@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { typeLabel } from '#lib/documentTypes.js';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Inbox from '@lucide/svelte/icons/inbox';
@@ -81,16 +82,16 @@
 		{@const b = i.book}
 		<li class="card" data-testid="review">
 			<div class="cover" aria-hidden="true">
-				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} />
+				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} type={b.document_type} />
 			</div>
 			<div class="body">
 				<div>
 					<strong class="title">{b.title}</strong>
 					<div class="muted small">
-						{[b.author, b.publisher, b.published_year, b.edition, b.isbn].filter(Boolean).join(' · ')}
+						{[b.author, b.publisher, b.published_year, b.edition, b.isbn].filter(Boolean).join(', ')}
 					</div>
 					<div class="muted small">
-						{b.format.toUpperCase()} · from {i.submitted_by ?? 'a former member'}
+						{typeLabel(b.document_type) ?? 'No type'}, {b.format.toUpperCase()}, from {i.submitted_by ?? 'a former member'}
 					</div>
 				</div>
 				{#if b.description}<p class="desc">{b.description}</p>{/if}

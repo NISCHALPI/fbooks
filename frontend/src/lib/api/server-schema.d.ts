@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/download/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the download would start now. A browser that is refused one doesn't show why, so the page
+         *     asks first.
+         */
+        get: operations["check_my_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/books/{id}/downloads": {
         parameters: {
             query?: never;
@@ -667,6 +687,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/books/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many books of each type are in your library. */
+        get: operations["library_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books/{id}": {
         parameters: {
             query?: never;
@@ -868,6 +905,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/books/{id}/type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changes only what type of document it is, so that sorting books out can't undo another change to
+         *     their details. Allowed to whoever may edit the book.
+         */
+        put: operations["set_book_type"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog": {
         parameters: {
             query?: never;
@@ -893,6 +950,23 @@ export interface paths {
         };
         /** The catalog tags with the most books, each with its newest. */
         get: operations["catalog_shelves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many books of each type are in the catalog. */
+        get: operations["catalog_types"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1195,6 +1269,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             description?: string | null;
+            document_type?: components["schemas"]["DocumentType"] | null;
             /**
              * @description The file may be saved. Always so for personal books; an admin can turn it off for a catalog
              *     book, which can then only be read here.
@@ -1304,6 +1379,11 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        /**
+         * @description What kind of document a book is. What it is about is for tags to say.
+         * @enum {string}
+         */
+        DocumentType: "book" | "textbook" | "paper" | "thesis" | "research_notes" | "lecture_notes" | "slides" | "report" | "manual";
         Downloads: {
             /** @description False makes the book read-only: members can read it here but not save the file. */
             allowed: boolean;
@@ -1522,6 +1602,7 @@ export interface components {
         NewDetails: {
             author?: string | null;
             description?: string | null;
+            document_type?: components["schemas"]["DocumentType"] | null;
             edition?: string | null;
             isbn?: string | null;
             language?: string | null;
@@ -1577,6 +1658,9 @@ export interface components {
             /** Format: uuid */
             parent_id?: string | null;
             scope: components["schemas"]["Scope"];
+        };
+        NewType: {
+            document_type?: components["schemas"]["DocumentType"] | null;
         };
         Note: {
             /** @description Shown to the person it concerns. */
@@ -1798,6 +1882,12 @@ export interface components {
             invite?: string | null;
             name?: string | null;
         };
+        /** @description How many books are of one type. */
+        TypeCount: {
+            /** Format: int64 */
+            count: number;
+            document_type?: components["schemas"]["DocumentType"] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1848,6 +1938,39 @@ export interface operations {
                 content: {
                     "application/zip": number[];
                 };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    check_my_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             429: {
                 headers: {
@@ -3043,6 +3166,10 @@ export interface operations {
                 sort?: "added" | "recent" | "title" | "author" | "progress";
                 /** @description Only books that are started and not finished. */
                 reading?: boolean;
+                /** @description Only documents of this type. */
+                document_type?: "book" | "textbook" | "paper" | "thesis" | "research_notes" | "lecture_notes" | "slides" | "report" | "manual";
+                /** @description Only books nobody has given a type. */
+                untyped?: boolean;
             };
             header?: never;
             path?: never;
@@ -3130,6 +3257,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    library_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeCount"][];
                 };
             };
         };
@@ -3711,6 +3857,45 @@ export interface operations {
             };
         };
     };
+    set_book_type: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewType"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     browse_catalog: {
         parameters: {
             query?: {
@@ -3720,6 +3905,10 @@ export interface operations {
                 tag?: string[];
                 sort?: "newest" | "title" | "author" | "popular";
                 format?: "pdf" | "epub";
+                /** @description Only documents of this type. */
+                document_type?: "book" | "textbook" | "paper" | "thesis" | "research_notes" | "lecture_notes" | "slides" | "report" | "manual";
+                /** @description Only books nobody has given a type. */
+                untyped?: boolean;
                 /** @description From 1 to 100. */
                 limit?: number;
                 offset?: number;
@@ -3763,6 +3952,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+        };
+    };
+    catalog_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeCount"][];
                 };
             };
         };

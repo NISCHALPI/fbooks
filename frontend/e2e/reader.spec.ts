@@ -37,7 +37,7 @@ const locator = async (p: Page) => (await where(p).getAttribute('data-locator'))
 async function openBook(page: Page, title: string) {
 	await page.goto('/library');
 	// A book being read is on the Continue reading shelf too; the last link is the one in the grid.
-	await page.getByRole('link', { name: new RegExp(title) }).last().click();
+	await page.locator('a[href^="/read/"]').filter({ hasText: title }).last().click();
 	await expect(page.getByTestId('stage')).toBeVisible();
 	await expect(where(page)).toHaveText(/\S/); // the book has opened: shortcuts are live
 	// Nothing covers the pages any more, so the mouse reaches them.
@@ -351,6 +351,23 @@ test.describe.serial('reader', () => {
 			.toMatch(/^p4@/);
 	});
 
+	test('a sign-in that runs out while reading is shown, and saving goes on after signing in', async ({ browser }) => {
+		const m = await signIn(browser);
+		await openBook(m.page, 'Long Notes');
+		await m.ctx.clearCookies();
+		await m.page.keyboard.press('ArrowRight');
+		const banner = m.page.getByText('You’ve been signed out.');
+		await expect(banner).toBeVisible({ timeout: 8000 });
+		const here = await locator(m.page);
+		await m.page.getByRole('link', { name: 'Sign in' }).click();
+		await expect(m.page).toHaveURL(/\/login$/);
+		await signInAsOwner(m.page);
+		await openBook(m.page, 'Long Notes');
+		await expect(where(m.page)).toHaveAttribute('data-locator', here);
+		await expect(banner).toBeHidden();
+		await m.ctx.close();
+	});
+
 	// ---- bookmarks and highlights ----------------------------------------------------
 
 	const star = () => page.getByRole('button', { name: 'Bookmark this page' });
@@ -535,6 +552,9 @@ test.describe.serial('reader', () => {
 		await page.getByRole('link', { name: 'Stats' }).click();
 		await expect(page.getByRole('heading', { name: 'Continue reading' })).toBeVisible();
 		await expect(page.getByRole('region', { name: 'Continue reading' }).getByRole('link', { name: /Long Notes/ })).toBeVisible();
+		// The row scrolls inside itself and never widens the page.
+		const spill = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		expect(await spill()).toBe(0);
 		await expect(page.getByTestId('finished')).toHaveText(/^\d+$/);
 		await page.locator('.chart .col').last().hover();
 		await expect(page.getByTestId('readout')).toContainText(':');

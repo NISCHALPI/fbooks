@@ -263,8 +263,8 @@ pub async fn submit(
 
     let id = sqlx::query_scalar!(
         "INSERT INTO books (file_sha256, title, author, description, language, isbn, publisher,
-             published_year, edition, catalog_status, submitted_by, submitted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10, now())
+             published_year, edition, document_type, catalog_status, submitted_by, submitted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, 'pending', $10, now())
          RETURNING id",
         sha256,
         details.title,
@@ -276,6 +276,7 @@ pub async fn submit(
         details.published_year,
         details.edition,
         user.id,
+        details.document_type.map(|kind| kind.as_str()),
     )
     .fetch_one(&mut *transaction)
     .await?;
@@ -710,6 +711,26 @@ pub async fn restore(db: &PgPool, admin: &CurrentUser, id: Uuid) -> Result<(), A
     Ok(())
 }
 
+/// Locks every catalog book made from this one's file, in order of id. Locking this one first and
+/// the others after could leave two people waiting on each other.
+async fn lock_copies(db: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+    let sha256 = sqlx::query_scalar!(
+        "SELECT file_sha256 FROM books WHERE id = $1 AND owner_id IS NULL",
+        id,
+    )
+    .fetch_optional(&mut *db)
+    .await?
+    .ok_or_else(ApiError::not_found)?;
+    lock_file(db, &sha256).await?;
+    sqlx::query!(
+        "SELECT id FROM books WHERE file_sha256 = $1 AND owner_id IS NULL ORDER BY id FOR UPDATE",
+        sha256,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(())
+}
+
 /// Removes a file from the catalog and from every member's library, for good, and stops it being
 /// submitted again. Personal books with the file stay.
 pub async fn take_down(
@@ -721,6 +742,7 @@ pub async fn take_down(
 ) -> Result<(), ApiError> {
     let why = reason(why)?;
     let mut transaction = db.begin().await?;
+    lock_copies(&mut transaction, id).await?;
     let book = lock(&mut transaction, id).await?;
     if book.status == CatalogStatus::Pending {
         return Err(wrong_state()); // that is what rejecting is for
@@ -862,6 +884,32 @@ pub async fn remove_from_library(
 
 // Editions ---------------------------------------------------------------------------------------
 
+/// Locks these catalog books and every other edition of them, with the group each is in. Changes to
+/// groups take turns, so that nobody moves a book between groups while they are being locked. The
+/// books are locked in order of id, as wherever several are.
+async fn lock_editions(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, Option<Uuid>)>, sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('editions', 2))")
+        .execute(&mut *db)
+        .await?;
+    let rows = sqlx::query!(
+        "SELECT id, edition_group FROM books
+         WHERE owner_id IS NULL AND (id = ANY($1) OR edition_group IN (
+             SELECT edition_group FROM books WHERE id = ANY($1)
+         ))
+         ORDER BY id FOR UPDATE",
+        ids,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.id, row.edition_group))
+        .collect())
+}
+
 /// Says that two catalog books are editions, or better scans, of one another.
 pub async fn link_editions(
     db: &PgPool,
@@ -873,17 +921,14 @@ pub async fn link_editions(
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut transaction = db.begin().await?;
-    let rows = sqlx::query!(
-        "SELECT id, edition_group FROM books WHERE id = ANY($1) AND owner_id IS NULL
-         ORDER BY id FOR UPDATE",
-        &[id, other],
-    )
-    .fetch_all(&mut *transaction)
-    .await?;
-    if rows.len() != 2 {
+    let rows = lock_editions(&mut transaction, &[id, other]).await?;
+    if ![id, other]
+        .iter()
+        .all(|wanted| rows.iter().any(|(book, _)| book == wanted))
+    {
         return Err(ApiError::not_found());
     }
-    let groups: Vec<Uuid> = rows.iter().filter_map(|row| row.edition_group).collect();
+    let groups: Vec<Uuid> = rows.iter().filter_map(|(_, group)| *group).collect();
     let group = groups.first().copied().unwrap_or_else(Uuid::new_v4);
     sqlx::query!(
         "UPDATE books SET edition_group = $1 WHERE id = ANY($2) OR edition_group = ANY($3)",
@@ -900,29 +945,14 @@ pub async fn link_editions(
 
 pub async fn unlink_edition(db: &PgPool, admin: &CurrentUser, id: Uuid) -> Result<(), ApiError> {
     let mut transaction = db.begin().await?;
-    // Lock the whole group, in the same order as linking, so that two admins unlinking from one
-    // group at once take turns and the second sees what the first left. If it was merged into
-    // another group meanwhile, look again.
-    let group = loop {
-        let group = sqlx::query_scalar!(
-            "SELECT edition_group FROM books WHERE id = $1 AND owner_id IS NULL",
-            id,
-        )
-        .fetch_optional(&mut *transaction)
-        .await?
-        .ok_or_else(ApiError::not_found)?;
-        let Some(group) = group else {
-            return Ok(());
-        };
-        let members = sqlx::query_scalar!(
-            "SELECT id FROM books WHERE edition_group = $1 ORDER BY id FOR UPDATE",
-            group,
-        )
-        .fetch_all(&mut *transaction)
-        .await?;
-        if members.contains(&id) {
-            break group;
-        }
+    let rows = lock_editions(&mut transaction, &[id]).await?;
+    let group = rows
+        .iter()
+        .find(|(book, _)| *book == id)
+        .ok_or_else(ApiError::not_found)?
+        .1;
+    let Some(group) = group else {
+        return Ok(());
     };
     sqlx::query!("UPDATE books SET edition_group = NULL WHERE id = $1", id)
         .execute(&mut *transaction)

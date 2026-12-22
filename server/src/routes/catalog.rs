@@ -16,7 +16,7 @@ use crate::{
     catalog::{self, NewTagName, Submission, shelves},
     error::{ApiError, ErrorBody},
     extract::{self, Format},
-    library::{self, Book, CatalogStatus, NewDetails},
+    library::{self, Book, CatalogStatus, DocumentType, NewDetails, TypeCount},
     lookup::{self, Found, Wanted},
     rate_limit::Limit,
     session::CurrentUser,
@@ -64,6 +64,11 @@ pub struct CatalogQuery {
     sort: Option<CatalogSort>,
     #[param(inline)]
     format: Option<Format>,
+    /// Only documents of this type.
+    #[param(inline)]
+    document_type: Option<DocumentType>,
+    /// Only books nobody has given a type.
+    untyped: Option<bool>,
     /// From 1 to 100.
     limit: Option<i64>,
     offset: Option<i64>,
@@ -86,6 +91,8 @@ struct Filter<'a> {
     q: &'a str,
     tags: &'a [Uuid],
     format: Option<&'a str>,
+    document_type: Option<&'a str>,
+    untyped: bool,
     sort: &'a str,
 }
 
@@ -131,6 +138,8 @@ async fn search(
                      WHERE bt.book_id = b.id
                  )
              )
+             AND ($8::text IS NULL OR b.document_type = $8)
+             AND (NOT $9 OR b.document_type IS NULL)
            ORDER BY
              CASE WHEN $5 = 'title' THEN lower(b.title) END,
              CASE WHEN $5 = 'author' THEN lower(b.author) END NULLS LAST,
@@ -146,6 +155,8 @@ async fn search(
         filter.sort,
         limit,
         offset,
+        filter.document_type,
+        filter.untyped,
     )
     .fetch_all(&app.db)
     .await?;
@@ -189,13 +200,51 @@ pub async fn browse(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    let filter = Filter {
+    let filter = || Filter {
         q,
         tags: &query.tag,
         format: query.format.map(Format::as_str),
+        document_type: query.document_type.map(DocumentType::as_str),
+        untyped: query.untyped.unwrap_or(false),
         sort: query.sort.unwrap_or_default().name(),
     };
-    Ok(Json(search(&app, &user, filter, limit, offset).await?))
+    let mut page = search(&app, &user, filter(), limit, offset).await?;
+    if page.items.is_empty() && offset > 0 {
+        // Past the end, where no row carries the count.
+        page.total = search(&app, &user, filter(), 1, 0).await?.total;
+    }
+    Ok(Json(page))
+}
+
+/// How many books of each type are in the catalog.
+#[utoipa::path(
+    get,
+    operation_id = "catalog_types",
+    path = "/api/catalog/types",
+    tag = "catalog",
+    responses((status = OK, body = Vec<TypeCount>)),
+)]
+pub async fn types(
+    State(app): State<App>,
+    _user: CurrentUser,
+) -> Result<Json<Vec<TypeCount>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT document_type, count(*) AS "count!" FROM books
+           WHERE catalog_status = 'published' GROUP BY document_type"#,
+    )
+    .fetch_all(&app.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| TypeCount {
+                document_type: row
+                    .document_type
+                    .as_deref()
+                    .and_then(DocumentType::from_stored),
+                count: row.count,
+            })
+            .collect(),
+    ))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -238,6 +287,8 @@ pub async fn catalog_shelves(
             q: "",
             tags: &[tag_id],
             format: None,
+            document_type: None,
+            untyped: false,
             sort: "newest",
         };
         let page = search(&app, &user, filter, BOOKS_PER_SHELF, 0).await?;

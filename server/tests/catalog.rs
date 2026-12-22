@@ -1179,3 +1179,45 @@ async fn lookups_fail_plainly_and_are_limited(db: PgPool) {
     let (code, _) = send(&server, &cookie, LOOKUP, json!({ "title": "x" })).await;
     assert_eq!(code, 429);
 }
+
+#[sqlx::test]
+async fn the_catalog_keeps_the_type_a_book_is_submitted_with(db: PgPool) {
+    let world = world(&db).await;
+    let book = added(&world.server, &world.mel, &pdf("typed"), "a.pdf").await;
+    let mut form = form(&world.tag);
+    form["details"]["document_type"] = json!("textbook");
+    let path = format!("/api/books/{}/submit", id_of(&book));
+    let (status, copy) = send(&world.server, &world.mel, &path, form).await;
+    assert_eq!(status, 201, "{copy}");
+    done(approve(&world, id_of(&copy)).await);
+    published(&world, &world.hal, "untyped").await;
+
+    let page = async |query: &str| {
+        let path = format!("/api/catalog?{query}");
+        let page = read(&world.server, &world.hal, &path).await;
+        let types: Vec<Value> = page["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["book"]["document_type"].clone())
+            .collect();
+        (types, page["total"].as_i64().unwrap())
+    };
+    assert_eq!(
+        page("document_type=textbook").await,
+        (vec![json!("textbook")], 1)
+    );
+    assert_eq!(page("document_type=textbook&offset=9").await, (vec![], 1));
+    assert_eq!(page("untyped=true").await, (vec![Value::Null], 1));
+    assert_eq!(page("document_type=paper").await, (vec![], 0));
+
+    let counts = read(&world.server, &world.hal, "/api/catalog/types").await;
+    let mut counts: Vec<String> = counts
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| format!("{} {}", row["document_type"], row["count"]))
+        .collect();
+    counts.sort();
+    assert_eq!(counts, ["\"textbook\" 1", "null 1"]);
+}

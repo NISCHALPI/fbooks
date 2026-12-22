@@ -134,7 +134,11 @@ pub async fn put_progress(
             ApiError::new(StatusCode::CONFLICT, "progress_conflict").with("current", current)
         );
     };
-    library::keep_while_reading(&app.db, user.id, id).await?;
+    // Later saves don't add it: a tab left open would bring back a book since taken out of the
+    // library. Opening it again does, as a new sitting.
+    if row.revision == 1 {
+        library::keep_while_reading(&app.db, user.id, id).await?;
+    }
     Ok(Json(Progress {
         locator: Some(row.locator),
         percent: row.percent,
@@ -618,6 +622,28 @@ fn streaks(active: &[Date], today: Date) -> (u32, u32) {
     (if still_going { last_run } else { 0 }, longest)
 }
 
+/// Names that browsers still send for zones since renamed. The database's list has only the new ones.
+pub const RENAMED_ZONES: &[(&str, &str)] = &[
+    ("Africa/Asmera", "Africa/Asmara"),
+    ("America/Buenos_Aires", "America/Argentina/Buenos_Aires"),
+    ("America/Catamarca", "America/Argentina/Catamarca"),
+    ("America/Cordoba", "America/Argentina/Cordoba"),
+    ("America/Godthab", "America/Nuuk"),
+    ("America/Indianapolis", "America/Indiana/Indianapolis"),
+    ("America/Jujuy", "America/Argentina/Jujuy"),
+    ("America/Louisville", "America/Kentucky/Louisville"),
+    ("America/Mendoza", "America/Argentina/Mendoza"),
+    ("Asia/Calcutta", "Asia/Kolkata"),
+    ("Asia/Katmandu", "Asia/Kathmandu"),
+    ("Asia/Rangoon", "Asia/Yangon"),
+    ("Asia/Saigon", "Asia/Ho_Chi_Minh"),
+    ("Atlantic/Faeroe", "Atlantic/Faroe"),
+    ("Europe/Kiev", "Europe/Kyiv"),
+    ("Pacific/Enderbury", "Pacific/Kanton"),
+    ("Pacific/Ponape", "Pacific/Pohnpei"),
+    ("Pacific/Truk", "Pacific/Chuuk"),
+];
+
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct StatsQuery {
@@ -637,7 +663,11 @@ pub async fn stats(
     user: CurrentUser,
     Query(query): Query<StatsQuery>,
 ) -> Result<Json<Stats>, ApiError> {
-    let tz = query.tz.unwrap_or_else(|| "UTC".to_owned());
+    let tz = query.tz.as_deref().unwrap_or("UTC");
+    let tz = RENAMED_ZONES
+        .iter()
+        .find(|(old, _)| *old == tz)
+        .map_or(tz, |(_, new)| new);
     // Postgres does the date arithmetic, so Postgres says which zone names are valid.
     let known = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1) AS "known!""#,

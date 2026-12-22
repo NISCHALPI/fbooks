@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { DetailsForm } from '#lib/details.js';
 
+	import TypeSelect from '#lib/components/TypeSelect.svelte';
+
 	let { form = $bindable(), authorRequired }: { form: DetailsForm; authorRequired: boolean } = $props();
 </script>
 
@@ -8,6 +10,10 @@
 <label>Author <input bind:value={form.author} required={authorRequired} maxlength="500" /></label>
 <label>Description <textarea bind:value={form.description} rows="5" maxlength="5000"></textarea></label>
 <div class="pair">
+	<div class="field">
+		<span aria-hidden="true">Type</span>
+		<TypeSelect value={form.document_type} onchange={(type) => (form.document_type = type)} full />
+	</div>
 	<label>Publisher <input bind:value={form.publisher} maxlength="200" /></label>
 	<label>Year <input bind:value={form.year} inputmode="numeric" maxlength="4" /></label>
 	<label>Edition <input bind:value={form.edition} maxlength="100" /></label>
@@ -16,7 +22,8 @@
 </div>
 
 <style>
-	label {
+	label,
+	.field {
 		display: grid;
 		gap: var(--space-6);
 		min-width: 0;

@@ -9,12 +9,17 @@
 
 <script lang="ts">
 	// A book's cover, or a typeset stand-in for books without one. Fills its container's width at 2:3.
+	// A bound book fills that box and has a spine. Papers, notes and other loose pages stand at the
+	// bottom of it in their own shape, whole.
+	import { isBound, type DocumentType } from '#lib/documentTypes.js';
+
 	let {
 		id,
 		title,
 		author = null,
 		hasCover,
 		format = '',
+		type = null,
 		progress = null,
 		eager = false
 	}: {
@@ -23,6 +28,7 @@
 		author?: string | null;
 		hasCover: boolean;
 		format?: string;
+		type?: DocumentType | null;
 		progress?: number | null;
 		eager?: boolean;
 	} = $props();
@@ -30,47 +36,63 @@
 	let failed = $state(false);
 	let loaded = $state(false);
 	let img = $state<HTMLImageElement>();
+	// Width by height of a loose page. A4 until the picture says otherwise.
+	let shape = $state(1 / Math.SQRT2);
+	function onload() {
+		loaded = true;
+		if (img?.naturalHeight) shape = Math.max(2 / 3, img.naturalWidth / img.naturalHeight);
+	}
 	// A cached image can finish before the load handler is attached.
 	$effect(() => {
-		if (img?.complete && img.naturalWidth) loaded = true;
+		if (img?.complete && img.naturalWidth) onload();
 	});
 
+	const loose = $derived(!isBound(type));
 	const hue = $derived(coverHue(title));
 	const pct = $derived(progress == null ? null : Math.max(0, Math.min(100, Math.round(progress))));
 </script>
 
-<div class="cover" class:loaded={loaded || !hasCover || failed} style="--h:{hue}">
-	{#if hasCover && !failed}
-		<img
-			bind:this={img}
-			src="/api/books/{id}/cover"
-			alt=""
-			loading={eager ? 'eager' : 'lazy'}
-			decoding="async"
-			onload={() => (loaded = true)}
-			onerror={() => (failed = true)}
-		/>
-	{:else}
-		<div class="plain" aria-hidden="true">
-			<span class="t">{title}</span>
-			{#if author}<span class="a">{author}</span>{/if}
-			{#if format}<span class="f">{format.toUpperCase()}</span>{/if}
-		</div>
-	{/if}
-	{#if pct}
-		<span class="progress" aria-hidden="true" data-testid="progress"><span style="width:{pct}%"></span></span>
-	{/if}
+<div class="stand">
+	<div class="cover" class:loose class:loaded={loaded || !hasCover || failed} style:--h={hue} style:--shape={shape}>
+		{#if hasCover && !failed}
+			<img
+				bind:this={img}
+				src="/api/books/{id}/cover"
+				alt=""
+				loading={eager ? 'eager' : 'lazy'}
+				decoding="async"
+				{onload}
+				onerror={() => (failed = true)}
+			/>
+		{:else}
+			<div class="plain" aria-hidden="true">
+				<span class="t">{title}</span>
+				{#if author}<span class="a">{author}</span>{/if}
+				{#if format}<span class="f">{format.toUpperCase()}</span>{/if}
+			</div>
+		{/if}
+		{#if pct}
+			<span class="progress" aria-hidden="true" data-testid="progress"><span style="width:{pct}%"></span></span>
+		{/if}
+	</div>
 </div>
 
 <style>
+	.stand {
+		display: flex;
+		align-items: flex-end;
+		aspect-ratio: 2 / 3;
+	}
 	.cover {
 		position: relative;
-		aspect-ratio: 2 / 3;
-		border-radius: 4px 7px 7px 4px;
+		width: 100%;
+		height: 100%;
+		border-radius: 3px 6px 6px 3px;
 		overflow: hidden;
-		background: var(--sunken);
+		background: hsl(var(--h) 14% 60% / 0.3);
 		box-shadow: var(--cover-shadow);
 		isolation: isolate;
+		transition: box-shadow 0.2s;
 	}
 	/* A hairline edge, so a white first page still reads as a book on a light background. */
 	.cover::before {
@@ -79,10 +101,10 @@
 		inset: 0;
 		z-index: 1;
 		border-radius: inherit;
-		box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.07));
+		box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.07));
 		pointer-events: none;
 	}
-	/* A hint of a spine on every cover. */
+	/* The spine. */
 	.cover::after {
 		content: '';
 		position: absolute;
@@ -91,29 +113,32 @@
 		background: linear-gradient(90deg, rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.08) 60%, transparent);
 		pointer-events: none;
 	}
-	/* While a cover loads: a soft wash in the book's own colour, gently breathing. */
-	.cover:not(.loaded) {
-		background:
-			radial-gradient(120% 80% at 30% 20%, hsl(var(--h) 30% 75% / 0.55), transparent 70%),
-			hsl(var(--h) 18% 55% / 0.35);
-		animation: pulse 1.2s ease-in-out infinite alternate;
+	.loose {
+		height: auto;
+		aspect-ratio: var(--shape);
+		border-radius: 1px;
+		background: light-dark(#fff, #2a2723);
+	}
+	/* White pages are softened a little on a dark screen. */
+	.loose::before {
+		background: light-dark(transparent, rgb(20 19 17 / 0.12));
+	}
+	.loose::after {
+		content: none;
 	}
 	img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		opacity: 0;
-		filter: blur(8px);
-		scale: 1.04;
-		transition:
-			opacity 0.35s ease,
-			filter 0.45s ease,
-			scale 0.45s ease;
+		transition: opacity 0.15s;
 	}
 	.loaded img {
 		opacity: 1;
-		filter: none;
-		scale: 1;
+	}
+	.loose .plain {
+		background: light-dark(#fff, #e9e6df);
+		color: #2b2925;
 	}
 	.plain {
 		height: 100%;
@@ -161,10 +186,5 @@
 		display: block;
 		height: 100%;
 		background: var(--brass);
-	}
-	@keyframes pulse {
-		to {
-			opacity: 0.6;
-		}
 	}
 </style>

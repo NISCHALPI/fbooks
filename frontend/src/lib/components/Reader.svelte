@@ -69,6 +69,7 @@
 	let fullscreen = $state(false);
 	let canFullscreen = $state(false);
 	let otherDevice = $state<OtherDevice | null>(null);
+	let signedOut = $state(false);
 	// The first position an engine reports is just where we restored to, not something the reader
 	// did: showing it is right, saving it would make an idle device overwrite a further one.
 	let baseline: string | null = null;
@@ -206,6 +207,7 @@
 
 	async function start() {
 		sync.onConflict = (other) => (otherDevice = other);
+		sync.onSignedOut = (out) => (signedOut = out);
 		void marks.load();
 		try {
 			const remote = await sync.remote();
@@ -418,7 +420,7 @@
 		<!-- The book's own cover while it opens. Shown after a moment, so a quick open doesn't flash. -->
 		<div class="overlay opening" aria-live="polite">
 			<div class="opening-cover" aria-hidden="true">
-				<BookCover id={book.id} title={book.title} author={book.author} hasCover={book.has_cover} format={book.format} eager />
+				<BookCover id={book.id} title={book.title} author={book.author} hasCover={book.has_cover} format={book.format} type={book.document_type} eager />
 			</div>
 			<span class="loading-bar" aria-hidden="true"></span>
 			<span class="opening-text">Opening…</span>
@@ -442,7 +444,12 @@
 		<button class="edge next" onclick={() => engine?.next()} aria-label="Next page" tabindex="-1"><ChevronRight size={30} strokeWidth={1.5} /></button>
 	{/if}
 
-	{#if marks.error}
+	{#if signedOut}
+		<div class="banner" role="alert">
+			<span>You’ve been signed out. Your place is kept on this device only.</span>
+			<a class="btn small" href="/login" data-sveltekit-reload>Sign in</a>
+		</div>
+	{:else if marks.error}
 		<div class="banner" role="alert">
 			<span>{marks.error}</span>
 			<button class="btn secondary small" onclick={() => (marks.error = '')}>Dismiss</button>
@@ -462,7 +469,7 @@
 		</div>
 	{/if}
 
-	{#if otherDevice}
+	{#if otherDevice && !signedOut}
 		<div class="banner" role="status">
 			<span>You read further on another device ({Math.round(otherDevice.percent)}%).</span>
 			<button class="btn small" onclick={acceptOtherDevice}>Continue from there</button>

@@ -3,6 +3,9 @@
 	import { page } from '$app/state';
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
+	import TypeSelect from '#lib/components/TypeSelect.svelte';
+	import { saveType, typeLabel, type DocumentType } from '#lib/documentTypes.js';
+	import { timeAgo } from '#lib/time.js';
 	import TagPicker from '#lib/components/TagPicker.svelte';
 	import CatalogPanel from '#lib/components/book/CatalogPanel.svelte';
 	import DetailsFields from '#lib/components/book/DetailsFields.svelte';
@@ -95,6 +98,12 @@
 		busy = false;
 	}
 
+	async function setType(to: DocumentType | null) {
+		const mine = d!;
+		d = { ...mine, book: { ...mine.book, document_type: to } };
+		if (!(await saveType(mine.book.id, to)) && d?.book.id === mine.book.id) d = mine;
+	}
+
 	// Tags and deleting ----------------------------------------------------------------------
 
 	async function setPersonal(ids: string[]) {
@@ -172,12 +181,20 @@
 	</div>
 {:else if d}
 	{@const b = d.book}
+	{@const pct = Math.round(b.progress_percent ?? 0)}
+	{@const finished = (b.progress_percent ?? 0) >= 99.5}
 	<div class="layout">
 		<div class="side">
 			<div class="cover-wrap">
-				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} eager />
+				<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} type={b.document_type} eager />
 			</div>
-			<a class="btn read" href="/read/{b.id}"><BookOpen size={18} /> Read</a>
+			<a class="btn read" href="/read/{b.id}"><BookOpen size={18} /> {pct && !finished ? 'Continue reading' : finished ? 'Read again' : 'Read'}</a>
+			{#if pct}
+				<div class="progress">
+					<span class="track" aria-hidden="true"><span style:width="{pct}%"></span></span>
+					<span>{finished ? 'Finished' : `${pct}% read`}{#if b.last_read_at}, last opened {timeAgo(b.last_read_at)}{/if}</span>
+				</div>
+			{/if}
 			{#if b.downloads_allowed}
 				<a class="btn secondary read" href="/api/books/{b.id}/file?download=true" download><Download size={18} /> Download</a>
 			{/if}
@@ -186,15 +203,14 @@
 			<header>
 				<h1>{b.title}</h1>
 				<p class="author">{b.author ?? 'Unknown author'}</p>
-				<div class="facts">
-					<span class="chip">{b.format.toUpperCase()}</span>
-					<span class="chip">{formatBytes(b.size_bytes)}</span>
-					{#if b.has_text_layer === false}<span class="chip">Scanned</span>{/if}
-					{#if b.is_catalog}<span class="chip pub">Catalog book</span>{/if}
-					{#if !b.downloads_allowed}
-						<span class="chip" use:tip={'Read it here. Downloads are off for this book.'}><Lock size={13} /> Read-only</span>
-					{/if}
-				</div>
+				{#if b.is_catalog || !b.downloads_allowed}
+					<div class="facts">
+						{#if b.is_catalog}<span class="chip pub">Catalog book</span>{/if}
+						{#if !b.downloads_allowed}
+							<span class="chip" use:tip={'Read it here. Downloads are off for this book.'}><Lock size={13} /> Read-only</span>
+						{/if}
+					</div>
+				{/if}
 			</header>
 
 			{#if error}<p class="alert" role="alert">{error}</p>{/if}
@@ -210,15 +226,25 @@
 				</form>
 			{:else}
 				{#if b.description}<p class="desc">{b.description}</p>{/if}
-				{#if b.publisher || b.published_year != null || b.edition || b.isbn || b.language}
-					<dl>
-						{#if b.publisher}<dt>Publisher</dt><dd>{b.publisher}</dd>{/if}
-						{#if b.published_year != null}<dt>Year</dt><dd>{b.published_year}</dd>{/if}
-						{#if b.edition}<dt>Edition</dt><dd>{b.edition}</dd>{/if}
-						{#if b.isbn}<dt>ISBN</dt><dd>{b.isbn}</dd>{/if}
-						{#if b.language}<dt>Language</dt><dd>{b.language}</dd>{/if}
-					</dl>
-				{/if}
+				<dl>
+					<div>
+						<dt>Type</dt>
+						<dd class:pick={b.can_edit}>
+							{#if b.can_edit}
+								<TypeSelect value={b.document_type ?? null} empty="Set a type" quiet onchange={setType} />
+							{:else}
+								{typeLabel(b.document_type) ?? 'Not set'}
+							{/if}
+						</dd>
+					</div>
+					<div><dt>Format</dt><dd>{b.format.toUpperCase()}{#if b.has_text_layer === false}, scanned{/if}</dd></div>
+					<div><dt>Size</dt><dd>{formatBytes(b.size_bytes)}</dd></div>
+					{#if b.publisher}<div><dt>Publisher</dt><dd>{b.publisher}</dd></div>{/if}
+					{#if b.published_year != null}<div><dt>Year</dt><dd>{b.published_year}</dd></div>{/if}
+					{#if b.edition}<div><dt>Edition</dt><dd>{b.edition}</dd></div>{/if}
+					{#if b.isbn}<div><dt>ISBN</dt><dd>{b.isbn}</dd></div>{/if}
+					{#if b.language}<div><dt>Language</dt><dd>{b.language}</dd></div>{/if}
+				</dl>
 				{#if b.can_edit}
 					<div><button class="btn secondary small" onclick={edit}><Pencil size={15} /> Edit details</button></div>
 				{/if}
@@ -363,6 +389,39 @@
 			top: 2rem;
 		}
 	}
+	/* On a phone the cover and title share the first screen, with what to do right under them. */
+	@media (max-width: 719px) {
+		.layout {
+			grid-template-columns: 6.5rem minmax(0, 1fr);
+			gap: var(--space-20) var(--space-16);
+			overflow-wrap: anywhere;
+		}
+		.layout .side,
+		.layout .body {
+			display: contents;
+		}
+		.side > *,
+		.body > :global(*) {
+			grid-column: 1 / -1;
+		}
+		.side > .cover-wrap,
+		.side > .skeleton {
+			order: -2;
+			grid-column: 1;
+		}
+		.body > header {
+			order: -1;
+			grid-column: 2;
+			align-self: center;
+		}
+		.layout h1 {
+			font-size: var(--text-24);
+		}
+		.layout .author {
+			margin-bottom: var(--space-8);
+			font-size: var(--text-16);
+		}
+	}
 	.read {
 		width: 100%;
 		min-height: 44px;
@@ -428,16 +487,42 @@
 	}
 	dl {
 		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: var(--space-4) var(--space-16);
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+		gap: var(--space-16) var(--space-24);
 		margin: 0;
-		font-size: var(--text-14);
+		padding: var(--space-16) 0;
+		border-block: 1px solid var(--border);
 	}
 	dt {
+		font-size: var(--text-13);
 		color: var(--muted);
 	}
 	dd {
-		margin: 0;
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-15);
+		font-weight: 500;
+	}
+	/* Lines the picker's text up with the others'. */
+	.pick {
+		margin: -2px 0 -5px calc(-1 * var(--space-8) - 1px);
+	}
+	.progress {
+		display: grid;
+		gap: var(--space-6);
+		font-size: var(--text-13);
+		color: var(--muted);
+	}
+	.track {
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.track span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--brass);
 	}
 	.danger-zone {
 		grid-template-columns: minmax(0, 1fr) auto;

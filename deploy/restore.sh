@@ -36,6 +36,8 @@ sql -c 'DROP DATABASE IF EXISTS fbooks_incoming'
 sql -c 'CREATE DATABASE fbooks_incoming'
 docker compose exec -T db pg_restore -U fbooks -d fbooks_incoming --exit-on-error <"$dump"
 
+# If anything goes wrong from here until the swap, the app goes back up with the data it had.
+trap 'echo "The restore failed. Starting fbooks again with the data it had." >&2; docker compose up -d' EXIT
 docker compose stop caddy api
 docker compose run --rm --no-deps -T --user 0:0 -v "$files:/backup:ro" api sh -euc '
 	for kind in books covers; do
@@ -48,6 +50,7 @@ old="fbooks_before_$(date -u +%Y%m%d_%H%M%S)"
 sql --single-transaction \
 	-c "ALTER DATABASE fbooks RENAME TO $old" \
 	-c 'ALTER DATABASE fbooks_incoming RENAME TO fbooks'
+trap - EXIT
 
 docker compose up -d
 echo "Restored. The previous database is still there as $old."

@@ -27,6 +27,9 @@
 	import Toaster from '#lib/ui/Toaster.svelte';
 	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
 	import { tip } from '#lib/ui/tooltip.js';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
@@ -62,7 +65,12 @@
 		theme.value === 'system' ? 'System theme' : theme.value === 'light' ? 'Light theme' : 'Dark theme'
 	);
 
-	onMount(() => session.load());
+	onMount(() => {
+		void session.load();
+		const online = () => session.failed && void session.load();
+		window.addEventListener('online', online);
+		return () => window.removeEventListener('online', online);
+	});
 	// News may have arrived since; looked for on moving between pages, but not while reading.
 	$effect(() => {
 		if (path.startsWith('/read/')) return;
@@ -70,7 +78,7 @@
 	});
 
 	$effect(() => {
-		if (!session.loaded) return;
+		if (!session.loaded || session.failed) return;
 		if (!session.user && !isPublic) goto('/login', { replace: true });
 		else if (leaving) {
 			if (path !== '/leaving') goto('/leaving', { replace: true });
@@ -121,7 +129,7 @@
 <a class="skip sr-only" href="#main">Skip to content</a>
 
 {#snippet themeButton(cls: string)}
-	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel} · click to change`} aria-label="{themeLabel}. Change theme">
+	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel}, click to change`} aria-label="{themeLabel}. Change theme">
 		{#if theme.value === 'light'}<Sun size={18} />{:else if theme.value === 'dark'}<Moon size={18} />{:else}<SunMoon size={18} />{/if}
 	</button>
 {/snippet}
@@ -131,7 +139,16 @@
 	{#if session.user?.email}<div class="muted truncate text-xs">{session.user.email}</div>{/if}
 {/snippet}
 
-{#if bare && session.user && !mustAgree && !leaving}
+{#if session.failed}
+	<div class="grid min-h-dvh place-items-center px-4">
+		<EmptyState icon={CloudOff} title="Can’t reach fbooks" tone="error">
+			Check your connection, then try again.
+			{#snippet actions()}
+				<button class="btn" onclick={() => session.load()}><RotateCw size={16} /> Try again</button>
+			{/snippet}
+		</EmptyState>
+	</div>
+{:else if bare && session.user && !mustAgree && !leaving}
 	<main id="main">{@render children()}</main>
 {:else if !session.loaded || (!session.user && !isPublic) || (mustAgree && !agreeing) || (leaving && path !== '/leaving')}
 	<div class="grid min-h-dvh place-items-center" aria-live="polite">

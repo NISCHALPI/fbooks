@@ -7,7 +7,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { children }: { children: Snippet } = $props();
+	let { children, wide = false }: { children: Snippet; /** For cards rather than covers. */ wide?: boolean } = $props();
 
 	let row = $state<HTMLUListElement>();
 	let left = $state(false);
@@ -38,7 +38,7 @@
 </script>
 
 <div class="scroll-row">
-	<ul bind:this={row} onscroll={measure} class:left class:right>
+	<ul bind:this={row} onscroll={measure} class:left class:right class:wide>
 		{@render children()}
 	</ul>
 	{#if left}
@@ -58,6 +58,8 @@
 	ul {
 		--fade-left: #000;
 		--fade-right: #000;
+		/* Holds text kept for screen readers, which would otherwise widen the page. */
+		position: relative;
 		list-style: none;
 		margin: 0;
 		padding: var(--space-8) var(--space-16) var(--space-16);
@@ -71,6 +73,11 @@
 		scroll-padding-inline: 1rem;
 		scrollbar-width: none;
 		mask-image: linear-gradient(to right, var(--fade-left), #000 3rem, #000 calc(100% - 3rem), var(--fade-right));
+	}
+	ul.wide {
+		grid-auto-columns: min(19rem, 82vw);
+		gap: var(--space-12);
+		padding-block: var(--space-2);
 	}
 	ul.left {
 		--fade-left: transparent;

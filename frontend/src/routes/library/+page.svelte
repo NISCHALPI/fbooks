@@ -13,19 +13,32 @@
 	import { page } from '$app/state';
 	import BookCover from '#lib/components/BookCover.svelte';
 	import TagTree from '#lib/components/TagTree.svelte';
-	import ScrollRow from '#lib/ui/ScrollRow.svelte';
+	import BookTile from '#lib/components/BookTile.svelte';
+	import ResumeRow from '#lib/components/ResumeRow.svelte';
+	import TypeSelect from '#lib/components/TypeSelect.svelte';
+	import TypeTabs from '#lib/components/TypeTabs.svelte';
+	import {
+		saveType,
+		typeFromParams,
+		typeLabel,
+		typeQuery,
+		type DocumentType,
+		type TypeCount
+	} from '#lib/documentTypes.js';
 	import Select from '#lib/ui/Select.svelte';
 	import { tip } from '#lib/ui/tooltip.js';
 	import { fullDate, timeAgo } from '#lib/time.js';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import List from '@lucide/svelte/icons/list';
-	import { fromParams, loadTags, type Tag } from '#lib/tags.js';
+	import { filterUrl, fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { uploads } from '#lib/upload.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Tags from '@lucide/svelte/icons/tags';
+	import Compass from '@lucide/svelte/icons/compass';
+	import Info from '@lucide/svelte/icons/info';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import { portal } from '#lib/ui/portal.js';
 
@@ -65,6 +78,7 @@
 	let loadedOnce = $state(false);
 	let failed = $state(false);
 	let shelf = $state<Book[]>([]);
+	let counts = $state.raw<TypeCount[]>([]);
 	let tags = $state.raw<Tag[] | null>(null);
 	let request = 0;
 
@@ -75,7 +89,11 @@
 		(SORTS.some((s) => s.value === params.get('sort')) ? params.get('sort') : 'added') as Sort
 	);
 	const selected = $derived(tags ? fromParams(tags, params) : []);
-	const filtered = $derived(q !== '' || selected.length > 0);
+	const type = $derived(typeFromParams(params));
+	const searching = $derived(q !== '' || selected.length > 0);
+	const filtered = $derived(searching || !!type);
+	const kept = $derived(counts.reduce((n, c) => n + c.count, 0));
+	const keep = $derived({ ...(sort !== 'added' && { sort }), ...(type && { type }) } as Record<string, string>);
 
 	let typed = $state(untrack(() => q));
 	// Back, "Clear filters" and the Library link change the URL; the box follows. Changes the box made
@@ -115,6 +133,24 @@
 		setParam('q', null);
 	}
 
+	async function loadCounts() {
+		const res = await server.GET('/api/books/types').catch(() => null);
+		if (res?.data) counts = res.data;
+	}
+
+	async function setType(book: Book, to: DocumentType | null) {
+		const before = book.document_type;
+		book.document_type = to;
+		if (!(await saveType(book.id, to))) return void (book.document_type = before);
+		void loadCounts();
+		// Filtered by type, it has left the list. This also keeps the next page's offset right.
+		const fits = !type || (type === 'none' ? !to : type === to);
+		if (!fits && books.some((b) => b.id === book.id)) {
+			books = books.filter((b) => b.id !== book.id);
+			total--;
+		}
+	}
+
 	async function load(more = false) {
 		const mine = ++request;
 		loading = true;
@@ -127,7 +163,8 @@
 						offset: more ? books.length : 0,
 						tag: selected,
 						q: q || undefined,
-						sort
+						sort,
+						...typeQuery(type)
 					}
 				}
 			})
@@ -172,6 +209,7 @@
 			.then((t) => (tags = t))
 			.catch(() => (tags = []));
 		void loadShelf();
+		void loadCounts();
 	});
 
 	$effect(() => {
@@ -179,6 +217,7 @@
 		void selected;
 		void q;
 		void sort;
+		void type;
 		untrack(() => load());
 	});
 
@@ -189,7 +228,14 @@
 		if (uploads.added === seenAdded) return;
 		seenAdded = uploads.added;
 		clearTimeout(refresh);
-		refresh = setTimeout(() => untrack(() => load()), 400);
+		refresh = setTimeout(
+			() =>
+				untrack(() => {
+					void load();
+					void loadCounts();
+				}),
+			400
+		);
 	});
 
 	// Infinite scroll: load the next page as the end of the grid comes near.
@@ -234,8 +280,10 @@
 
 <div class="page-head">
 	<h1>Library</h1>
-	{#if total > 0 && !filtered}<span class="muted text-sm">{total} {total === 1 ? 'book' : 'books'}</span>{/if}
-	<button class="btn ml-auto" onclick={() => picker.click()}><Plus size={18} /> Add books</button>
+	{#if kept}<span class="muted text-sm">{kept} {kept === 1 ? 'book' : 'books'}</span>{/if}
+	<span class="ml-auto"></span>
+	{#if submissions}<a class="btn ghost subs" href="/library/submissions">Your submissions</a>{/if}
+	<button class="btn" onclick={() => picker.click()}><Plus size={18} /> Add books</button>
 	<input
 		bind:this={picker}
 		class="sr-only"
@@ -262,33 +310,19 @@
 	</section>
 {/if}
 
-{#if keptNotes || submissions}
-	<p class="links mb-4 text-sm">
-		{#if submissions}<a href="/library/submissions">Your submissions</a>{/if}
-		{#if keptNotes}<a href="/library/notes">Notes from books you can no longer open</a>{/if}
-	</p>
+{#if keptNotes}
+	<p class="mb-6 text-sm"><a href="/library/notes">Notes from books you can no longer open</a></p>
 {/if}
 
 {#if !filtered && shelf.length}
-	<section class="mb-10" aria-labelledby="shelf-h">
+	<section class="mb-8" aria-labelledby="shelf-h">
 		<h2 id="shelf-h" class="mb-3 text-lg">Continue reading</h2>
-		<ScrollRow>
-			{#each shelf as b (b.id)}
-				<li>
-					<a href="/read/{b.id}" class="group block no-underline [overflow-wrap:anywhere]" data-sveltekit-preload-code="hover">
-						<div class="transition-transform duration-200 group-hover:-translate-y-1">
-							<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} eager />
-						</div>
-						<span class="mt-2.5 line-clamp-1 font-serif text-[0.95rem] font-semibold text-ink">{b.title}</span>
-						<span class="text-xs font-medium text-brass">{Math.round(b.progress_percent ?? 0)}% read</span>
-					</a>
-				</li>
-			{/each}
-		</ScrollRow>
+		<ResumeRow books={shelf} />
 	</section>
 {/if}
 
 {#if loadedOnce && (total > 0 || filtered)}
+	<TypeTabs {counts} current={type} href={(t) => filterUrl('/library', tags ?? [], selected, q, { ...(sort !== 'added' && { sort }), ...(t && { type: t }) })} />
 	<div class="toolbar">
 		<label class="search-field">
 			<span class="sr-only">Search your library</span>
@@ -311,11 +345,11 @@
 	</div>
 	{#if tagsOpen && tags?.length}
 		<div class="card tag-panel">
-			<TagTree {tags} {selected} base="/library" {q} keep={sort === 'added' ? {} : { sort }} />
+			<TagTree {tags} {selected} base="/library" {q} {keep} />
 			<a class="text-sm" href="/library/tags">Manage my tags</a>
 		</div>
 	{/if}
-	{#if filtered && loadedOnce}
+	{#if searching}
 		<p class="muted mb-4 text-sm" aria-live="polite">
 			{total} {total === 1 ? 'match' : 'matches'}
 		</p>
@@ -328,7 +362,7 @@
 		{#snippet actions()}<button class="btn secondary" onclick={() => load()}><RotateCw size={16} /> Try again</button>{/snippet}
 	</EmptyState>
 {:else if !loadedOnce}
-	<ul class="grid-books" aria-busy="true" aria-label="Loading books">
+	<ul class="book-grid" aria-busy="true" aria-label="Loading books">
 		{#each { length: 12 } as _, i (i)}
 			<li>
 				<div class="skeleton aspect-[2/3]"></div>
@@ -339,7 +373,13 @@
 	</ul>
 {:else if !loading && books.length === 0 && filtered}
 	<EmptyState icon={SearchX} title="No books match">
-		Nothing in your library matches{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}. Try other words, or fewer tags.
+		{#if searching}
+			Nothing {type ? 'of this type' : 'in your library'} matches{#if q} “{q}”{/if}{#if selected.length}{q ? ' with' : ''} these tags{/if}. Try other words, or fewer filters.
+		{:else if type === 'none'}
+			Every book in your library has a type.
+		{:else}
+			You haven’t marked a book as this type yet. Set a book’s type on its details page.
+		{/if}
 		{#snippet actions()}<a class="btn secondary" href="/library">Clear filters</a>{/snippet}
 	</EmptyState>
 {:else if !loading && books.length === 0}
@@ -356,12 +396,19 @@
 			{@const pct = Math.round(b.progress_percent ?? 0)}
 			<li class="row">
 				<a class="row-main" href="/read/{b.id}" data-sveltekit-preload-code="hover">
-					<div class="thumb"><BookCover id={b.id} title={b.title} hasCover={b.has_cover} /></div>
+					<div class="thumb"><BookCover id={b.id} title={b.title} hasCover={b.has_cover} type={b.document_type} /></div>
 					<div class="min-w-0">
 						<div class="row-title">{b.title}{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}</div>
 						<div class="meta">{b.author ?? 'Unknown author'}</div>
 					</div>
 				</a>
+				<div class="row-type">
+					{#if b.can_edit}
+						<TypeSelect value={b.document_type ?? null} label="Type of {b.title}" quiet onchange={(t) => setType(b, t)} />
+					{:else if b.document_type}
+						<span class="fixed-type">{typeLabel(b.document_type)}</span>
+					{/if}
+				</div>
 				<div class="row-progress" aria-label="{pct}% read">
 					<span class="bar"><span style="width:{pct}%"></span></span>
 					<span class="pct">{pct >= 100 ? 'Done' : pct ? `${pct}%` : 'New'}</span>
@@ -382,25 +429,23 @@
 		</div>
 	{/if}
 {:else}
-	<ul class="grid-books" aria-busy={loading}>
+	<ul class="book-grid" aria-busy={loading}>
 		{#each books as b (b.id)}
-			<li class:catalog={b.is_catalog} data-testid="library-book">
-				<a class="book group" href="/read/{b.id}" data-sveltekit-preload-code="hover">
-					<div class="art transition-transform duration-200 group-hover:-translate-y-1">
-						<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} progress={b.progress_percent} />
-					</div>
-					<span class="title">{b.title}</span>
-					<span class="meta">{b.author ?? 'Unknown author'}</span>
-					<span class="sr-only">
-						{#if b.progress_percent}{Math.round(b.progress_percent)}% read{/if}
-					</span>
-				</a>
-				<div class="foot">
-					{#if b.is_catalog}<span class="from-catalog">Catalog</span>{/if}
-					<span use:tip={formatBytes(b.size_bytes)}>{b.format.toUpperCase()}</span>
-					{#if b.has_text_layer === false}<span>scanned</span>{/if}
-					<a class="details" href="/book/{b.id}">Details</a>
-				</div>
+			<li data-testid="library-book">
+				{#snippet fromCatalog()}
+					<span class="cover-badge" use:tip={'From the catalog'}><Compass size={15} strokeWidth={2.2} /><span class="sr-only">Catalog</span></span>
+				{/snippet}
+				<BookTile
+					book={b}
+					href="/read/{b.id}"
+					progress={b.progress_percent}
+					note={b.progress_percent ? `${Math.round(b.progress_percent)}% read` : ''}
+					corner={b.is_catalog ? fromCatalog : undefined}
+				>
+					{#snippet action()}
+						<a class="icon-btn info" href="/book/{b.id}" aria-label="Details of {b.title}" use:tip={'Details'}><Info size={17} /></a>
+					{/snippet}
+				</BookTile>
 			</li>
 		{/each}
 	</ul>
@@ -424,6 +469,17 @@
 {/if}
 
 <style>
+	/* On a phone, under the heading rather than squeezed in beside the button. */
+	@media (max-width: 520px) {
+		.subs {
+			order: 1;
+			flex-basis: 100%;
+			justify-content: start;
+			min-height: 32px;
+			padding: 0;
+			color: var(--accent);
+		}
+	}
 	.rows {
 		list-style: none;
 		margin: 0;
@@ -431,12 +487,10 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
-		box-shadow: var(--shadow-1);
-		overflow: hidden;
 	}
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 9rem 3.5rem 7.5rem auto;
+		grid-template-columns: minmax(0, 1fr) 10.5rem 8rem 3rem 7rem auto;
 		align-items: center;
 		gap: var(--space-16);
 		padding: var(--space-8) var(--space-16) var(--space-8) var(--space-10);
@@ -445,6 +499,23 @@
 	}
 	.row:first-child {
 		border-top: 0;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	}
+	.row:last-child {
+		border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+	}
+	.row-type {
+		min-width: 0;
+		font-size: var(--text-14);
+	}
+	.fixed-type {
+		padding-left: calc(var(--space-8) + 1px);
+		font-weight: 500;
+	}
+	.info {
+		width: 30px;
+		height: 30px;
+		margin-right: -6px;
 	}
 	.row:hover {
 		background: color-mix(in srgb, var(--sunken) 60%, transparent);
@@ -460,9 +531,6 @@
 	.thumb {
 		width: 34px;
 		flex: none;
-	}
-	.thumb :global(.cover) {
-		border-radius: 2px 4px 4px 2px;
 	}
 	.thumb :global(.plain) {
 		padding: 0;
@@ -516,78 +584,27 @@
 	}
 	@media (max-width: 760px) {
 		.row {
-			grid-template-columns: minmax(0, 1fr) 6.5rem auto;
+			grid-template-columns: minmax(0, 1fr) 9.5rem auto;
 		}
+		.row-progress,
 		.row-format,
 		.row-when {
 			display: none;
 		}
 	}
-	@media (max-width: 460px) {
+	/* The type goes under the title. */
+	@media (max-width: 520px) {
 		.row {
 			grid-template-columns: minmax(0, 1fr) auto;
+			row-gap: 0;
 		}
-		.row-progress {
-			display: none;
+		.row-type {
+			grid-row: 2;
+			padding-left: calc(34px + var(--space-6));
 		}
-	}
-	.toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-10);
-		margin-bottom: var(--space-16);
-	}
-	.search-field {
-		flex: 1 1 16rem;
-	}
-	.count {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.3rem;
-		height: 1.3rem;
-		padding: 0 var(--space-6);
-		border-radius: 999px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-size: var(--text-12);
-	}
-	.tag-panel {
-		margin-bottom: var(--space-20);
-		padding: var(--space-16) var(--space-20);
-		max-width: 28rem;
-	}
-	.grid-books {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-		gap: var(--space-32) var(--space-20);
-	}
-	@media (max-width: 520px) {
-		.grid-books {
-			grid-template-columns: repeat(2, 1fr);
-			gap: var(--space-24) var(--space-16);
+		.row .details {
+			grid-area: 1 / 2 / 3;
 		}
-	}
-	.book {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		color: inherit;
-		text-decoration: none;
-	}
-	.title {
-		margin-top: var(--space-12);
-		font-family: var(--serif);
-		font-weight: 600;
-		font-size: var(--text-15);
-		line-height: 1.3;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		overflow-wrap: anywhere;
 	}
 	.meta {
 		margin-top: var(--space-2);
@@ -612,23 +629,12 @@
 	.news-head h2 {
 		margin: 0 auto 0 0;
 		font-family: var(--sans);
-		font-size: var(--text-12);
+		font-size: var(--text-14);
 		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 		color: var(--muted);
 	}
 	.news-head a {
 		font-size: var(--text-14);
-	}
-	.links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-4) var(--space-20);
-	}
-	.catalog .art :global(.cover) {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 	.from-catalog {
 		display: inline-block;
@@ -644,16 +650,6 @@
 		margin-left: var(--space-8);
 		vertical-align: middle;
 	}
-	.foot {
-		display: flex;
-		align-items: center;
-		gap: var(--space-8);
-		margin-top: var(--space-4);
-		font-size: var(--text-12);
-		font-weight: 500;
-		letter-spacing: 0.03em;
-		color: var(--muted);
-	}
 	.details {
 		margin-left: auto;
 		padding: var(--space-6) 0 var(--space-6) var(--space-8);
@@ -665,12 +661,6 @@
 		color: var(--accent);
 		text-decoration: underline;
 		text-underline-offset: 2px;
-	}
-	.book .art :global(.cover) {
-		transition: box-shadow 0.2s;
-	}
-	.book:hover .art :global(.cover) {
-		box-shadow: var(--shadow-3);
 	}
 	.dropzone {
 		position: fixed;

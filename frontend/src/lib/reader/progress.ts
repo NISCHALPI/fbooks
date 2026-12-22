@@ -72,6 +72,9 @@ export class ProgressSync {
 	/** Called when another device has saved a position this device hasn't seen. */
 	onConflict: (other: OtherDevice) => void = () => {};
 
+	/** Called with true when a save finds the reader signed out, and with false when one works. */
+	onSignedOut: (out: boolean) => void = () => {};
+
 	private latest: Position | null = null;
 	private sentKey: string | null = null;
 	private base: number | null = null;
@@ -201,7 +204,9 @@ export class ProgressSync {
 				this.blocked = true;
 				return;
 			}
+			if (res.status === 401 && !this.destroyed) this.onSignedOut(true);
 			if (!res.ok) throw new Error(String(res.status));
+			this.onSignedOut(false);
 			this.sentKey = this.key(pos);
 			// Also for keepalive saves: a tab that was only hidden comes back and saves again.
 			const saved: RemoteProgress = await res.json();

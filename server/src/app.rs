@@ -119,12 +119,15 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(admin::undo_removal))
         .routes(routes!(admin::delete_member))
         .routes(routes!(account::download))
+        .routes(routes!(account::check_download))
         .routes(routes!(account::delete))
         .routes(routes!(admin::storage, admin::set_default_limit))
         .routes(routes!(books::list, books::upload))
         .routes(routes!(books::details, books::edit, books::delete))
         .routes(routes!(books::file))
         .routes(routes!(books::cover))
+        .routes(routes!(books::types))
+        .routes(routes!(books::set_type))
         .routes(routes!(books::my_storage))
         .routes(routes!(reading::get_progress, reading::put_progress))
         .routes(routes!(
@@ -143,6 +146,7 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(tags::set_on_book))
         .routes(routes!(catalog::browse))
         .routes(routes!(catalog::catalog_shelves))
+        .routes(routes!(catalog::types))
         .routes(routes!(
             catalog::add_to_library,
             catalog::remove_from_library

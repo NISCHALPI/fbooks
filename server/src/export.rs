@@ -121,13 +121,15 @@ fn write_zip(
 ) -> Result<(), zip::result::ZipError> {
     let mut zip = ZipWriter::new(BufWriter::new(out));
     let mut taken = HashSet::new();
+    let mut missing = Vec::new();
     for book in books {
         let path = storage.book(&book.sha256, book.format);
         let mut file = match File::open(&path) {
             Ok(file) => file,
             // Deleted while this was being built, or lost: the rest is still worth having.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                tracing::warn!("a book's file is missing from storage, left out of a download");
+                tracing::error!("a book's file is missing from storage, left out of a download");
+                missing.push(book.title.as_str());
                 continue;
             }
             Err(error) => return Err(error.into()),
@@ -140,12 +142,36 @@ fn write_zip(
         zip.start_file(name, options)?;
         room.used(io::copy(&mut file, &mut zip)?);
     }
+    if !missing.is_empty() {
+        zip.start_file("missing-books.txt", SimpleFileOptions::default())?;
+        writeln!(
+            zip,
+            "The server no longer has the files of these books, so they aren't in this download:\n"
+        )?;
+        for title in missing {
+            writeln!(zip, "- {title}")?;
+        }
+    }
     if !notes.is_empty() {
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         zip.start_file("notes.md", options)?;
         zip.write_all(markdown(notes).as_bytes())?;
     }
     zip.finish()?.flush()?;
+    Ok(())
+}
+
+/// Whether `build` would be let start now: not while another is being sent, nor on a full disk.
+pub async fn check(app: &App, user: Uuid) -> Result<(), ApiError> {
+    let _slot = app.downloading.take(user)?;
+    let size = sqlx::query_scalar!(
+        r#"SELECT coalesce(sum(f.size_bytes), 0)::bigint AS "size!"
+           FROM books b JOIN files f ON f.sha256 = b.file_sha256 WHERE b.owner_id = $1"#,
+        user,
+    )
+    .fetch_one(&app.db)
+    .await?;
+    app.storage.room_for(size.max(0) as u64)?;
     Ok(())
 }
 

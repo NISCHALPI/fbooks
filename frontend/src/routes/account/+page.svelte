@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DOWNLOAD_URL, deleteAccount } from '#lib/account.js';
+	import { DOWNLOAD_URL, deleteAccount, downloadBooks } from '#lib/account.js';
 	import { session } from '#lib/session.svelte.js';
 </script>
 
@@ -10,7 +10,7 @@
 <section class="card">
 	<h2>Take your books with you</h2>
 	<p class="muted">One zip file of your personal books, with your notes, highlights and bookmarks.</p>
-	<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
+	<a class="btn secondary" href={DOWNLOAD_URL} onclick={downloadBooks} download>Download my books</a>
 </section>
 
 <section class="card">

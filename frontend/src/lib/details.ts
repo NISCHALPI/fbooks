@@ -12,7 +12,8 @@ export const toForm = (b: Book) => ({
 	isbn: b.isbn ?? '',
 	publisher: b.publisher ?? '',
 	year: b.published_year?.toString() ?? '',
-	edition: b.edition ?? ''
+	edition: b.edition ?? '',
+	document_type: b.document_type ?? null
 });
 export type DetailsForm = ReturnType<typeof toForm>;
 

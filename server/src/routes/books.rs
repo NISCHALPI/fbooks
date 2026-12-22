@@ -20,7 +20,7 @@ use crate::{
     catalog,
     error::{ApiError, ErrorBody},
     library::{
-        self, Book, FINISHED_PERCENT, NewDetails,
+        self, Book, DocumentType, FINISHED_PERCENT, NewDetails, TypeCount,
         ingest::{self, Slot},
     },
     rate_limit::Limit,
@@ -204,6 +204,11 @@ pub struct LibraryQuery {
     sort: Option<Sort>,
     /// Only books that are started and not finished.
     reading: Option<bool>,
+    /// Only documents of this type.
+    #[param(inline)]
+    document_type: Option<DocumentType>,
+    /// Only books nobody has given a type.
+    untyped: Option<bool>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -245,8 +250,9 @@ pub async fn list(
         return Err(ApiError::invalid("invalid_request"));
     }
     // The word search matches whole words; the patterns find a title while it is being typed.
-    let rows = sqlx::query!(
-        r#"SELECT b.id, count(*) OVER () AS "total!"
+    let page = async |limit: i64, offset: i64| {
+        sqlx::query!(
+            r#"SELECT b.id, count(*) OVER () AS "total!"
            FROM library_items l
            JOIN books b ON b.id = l.book_id
            LEFT JOIN reading_progress p ON p.book_id = b.id AND p.user_id = l.user_id
@@ -265,6 +271,8 @@ pub async fn list(
                      WHERE lt.user_id = $1 AND lt.book_id = b.id
                  )
              )
+             AND ($11::text IS NULL OR b.document_type = $11)
+             AND (NOT $12 OR b.document_type IS NULL)
            ORDER BY
              CASE WHEN $8 = 'title' THEN lower(b.title) END,
              CASE WHEN $8 = 'author' THEN lower(b.author) END NULLS LAST,
@@ -273,23 +281,66 @@ pub async fn list(
              CASE WHEN $8 = 'progress' THEN p.percent END DESC NULLS LAST,
              l.added_at DESC, b.id
            LIMIT $9 OFFSET $10"#,
-        user.id,
-        library::is_admin(&user),
-        q,
-        contains_pattern(q),
-        query.reading.unwrap_or(false),
-        FINISHED_PERCENT,
-        &query.tag,
-        query.sort.unwrap_or_default().name(),
-        limit,
-        offset,
-    )
-    .fetch_all(&app.db)
-    .await?;
-    let total = rows.first().map_or(0, |row| row.total);
+            user.id,
+            library::is_admin(&user),
+            q,
+            contains_pattern(q),
+            query.reading.unwrap_or(false),
+            FINISHED_PERCENT,
+            &query.tag,
+            query.sort.unwrap_or_default().name(),
+            limit,
+            offset,
+            query.document_type.map(DocumentType::as_str),
+            query.untyped.unwrap_or(false),
+        )
+        .fetch_all(&app.db)
+        .await
+    };
+    let rows = page(limit, offset).await?;
+    let mut total = rows.first().map_or(0, |row| row.total);
+    if rows.is_empty() && offset > 0 {
+        // Past the end, where no row carries the count.
+        total = page(1, 0).await?.first().map_or(0, |row| row.total);
+    }
     let ids: Vec<Uuid> = rows.into_iter().map(|row| row.id).collect();
     let items = library::books(&app.db, &user, &ids).await?;
     Ok(Json(LibraryPage { items, total }))
+}
+
+/// How many books of each type are in your library.
+#[utoipa::path(
+    get,
+    operation_id = "library_types",
+    path = "/api/books/types",
+    tag = "books",
+    responses((status = OK, body = Vec<TypeCount>)),
+)]
+pub async fn types(
+    State(app): State<App>,
+    user: CurrentUser,
+) -> Result<Json<Vec<TypeCount>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT b.document_type, count(*) AS "count!"
+           FROM library_items l JOIN books b ON b.id = l.book_id
+           WHERE l.user_id = $1 AND can_read(b, $1, $2)
+           GROUP BY b.document_type"#,
+        user.id,
+        library::is_admin(&user),
+    )
+    .fetch_all(&app.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| TypeCount {
+                document_type: row
+                    .document_type
+                    .as_deref()
+                    .and_then(DocumentType::from_stored),
+                count: row.count,
+            })
+            .collect(),
+    ))
 }
 
 // One book ---------------------------------------------------------------------------------------
@@ -377,7 +428,8 @@ pub async fn edit(
     let mut transaction = app.db.begin().await?;
     let done = sqlx::query!(
         "UPDATE books SET title = $4, author = $5, description = $6, language = $7, isbn = $8,
-                publisher = $9, published_year = $10, edition = $11, updated_at = now()
+                publisher = $9, published_year = $10, edition = $11, document_type = $12,
+                updated_at = now()
          WHERE id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND $3))",
         id,
         user.id,
@@ -390,6 +442,7 @@ pub async fn edit(
         new.publisher,
         new.published_year,
         new.edition,
+        new.document_type.map(DocumentType::as_str),
     )
     .execute(&mut *transaction)
     .await?;
@@ -402,6 +455,58 @@ pub async fn edit(
     }
     transaction.commit().await?;
     Ok(Json(details_of(&app, &user, id).await?))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewType {
+    /// Null clears it.
+    document_type: Option<DocumentType>,
+}
+
+/// Changes only what type of document it is, so that sorting books out can't undo another change to
+/// their details. Allowed to whoever may edit the book.
+#[utoipa::path(
+    put,
+    operation_id = "set_book_type",
+    path = "/api/books/{id}/type",
+    tag = "books",
+    params(("id" = Uuid, Path)),
+    request_body = NewType,
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+    ),
+)]
+pub async fn set_type(
+    State(app): State<App>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Json(new): Json<NewType>,
+) -> Result<StatusCode, ApiError> {
+    let book = library::book(&app.db, &user, id).await?;
+    if !book.can_edit {
+        return Err(ApiError::forbidden());
+    }
+    let mut transaction = app.db.begin().await?;
+    let done = sqlx::query!(
+        "UPDATE books SET document_type = $4, updated_at = now()
+         WHERE id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND $3))",
+        id,
+        user.id,
+        library::is_admin(&user),
+        new.document_type.map(DocumentType::as_str),
+    )
+    .execute(&mut *transaction)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::not_found());
+    }
+    if book.is_catalog && book.document_type != new.document_type {
+        catalog::edited(&mut transaction, &user, id).await?;
+    }
+    transaction.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Deletes your own personal book. Notes, progress and reading time stay.
@@ -505,10 +610,16 @@ pub async fn file(
         return Err(ApiError::new(StatusCode::FORBIDDEN, "downloads_off"));
     }
     let path = app.storage.book(&found.sha256, found.format);
-    let mut response = ServeFile::new(path).try_call(request).await?;
-    if response.status() == StatusCode::NOT_FOUND {
+    let missing = || {
         tracing::error!("the file of book {id} is missing from storage");
-        return Err(ApiError::not_found());
+        ApiError::not_found()
+    };
+    let mut response = match ServeFile::new(path).try_call(request).await {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(missing()),
+        answer => answer?,
+    };
+    if response.status() == StatusCode::NOT_FOUND {
+        return Err(missing());
     }
     if response.status().is_success() {
         let name = disposition(
@@ -565,7 +676,13 @@ pub async fn cover(
     if !found.has_cover {
         return Err(ApiError::not_found());
     }
-    let picture = tokio::fs::read(app.storage.cover(&found.sha256)).await?;
+    let picture = match tokio::fs::read(app.storage.cover(&found.sha256)).await {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            tracing::error!("the cover of book {id} is missing from storage");
+            return Err(ApiError::not_found());
+        }
+        read => read?,
+    };
     Ok((
         [
             (header::CONTENT_TYPE, "image/webp"),

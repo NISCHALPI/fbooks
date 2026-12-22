@@ -4,6 +4,7 @@ mod common;
 
 use axum::{Router, body::Body, http::Response, http::StatusCode};
 use common::{samples::*, *};
+use fbooks::routes::reading::RENAMED_ZONES;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -98,6 +99,29 @@ async fn reading_a_catalog_book_keeps_it_in_your_library(db: PgPool) {
     let mine = read(&server, &reader, "/api/books").await;
     assert_eq!(mine["total"], 1);
     assert_eq!(mine["items"][0]["is_catalog"], true);
+
+    // Taken out again while a tab still has it open: its saves don't bring the book back.
+    let gone = delete(&format!("/api/books/{shared}/library"))
+        .signed(&reader)
+        .send(&server)
+        .await;
+    assert_eq!(gone.status(), StatusCode::NO_CONTENT);
+    let saved = send(
+        &server,
+        &reader,
+        put(&format!("/api/books/{shared}/progress")),
+        json!({ "locator": "p2", "percent": 2, "base_revision": 1 }),
+    )
+    .await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    assert_eq!(read(&server, &reader, "/api/books").await["total"], 0);
+    // Opening it to read does.
+    let sitting = post(&format!("/api/books/{shared}/sessions"))
+        .signed(&reader)
+        .send(&server)
+        .await;
+    assert_eq!(sitting.status(), StatusCode::CREATED);
+    assert_eq!(read(&server, &reader, "/api/books").await["total"], 1);
 }
 
 // Notes ------------------------------------------------------------------------------------------
@@ -311,6 +335,16 @@ async fn a_session_counts_no_more_than_the_time_that_passed(db: PgPool) {
     assert_eq!(stats["year"].as_array().unwrap().len(), 1);
     assert_eq!(stats["continue_reading"][0]["progress_percent"], 40.0);
     assert_eq!(stats["finished"], 0);
+    for (old, new) in RENAMED_ZONES {
+        let known: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1)")
+                .bind(new)
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert!(known, "{new}");
+        read(&server, &owner, &format!("/api/stats?tz={old}")).await;
+    }
     let bad = get("/api/stats?tz=Mars%2FOlympus")
         .cookie(&owner)
         .send(&server)
@@ -382,6 +416,10 @@ async fn your_own_tags_form_a_tree_that_filters_your_library(db: PgPool) {
         async |call: Call, body: Value| code_of(send(&server, &owner, call, body).await).await;
     let again = json!({ "scope": "personal", "name": "MATH" });
     assert_eq!(refused(post("/api/tags"), again).await, "name_taken");
+    // The same to the database, though not to Rust.
+    tag(&server, &owner, "ΑΣ", None).await;
+    let greek = json!({ "scope": "personal", "name": "ασ" });
+    assert_eq!(refused(post("/api/tags"), greek).await, "name_taken");
     let under_itself = json!({ "parent_id": analysis });
     assert_eq!(
         refused(patch(&format!("/api/tags/{math}")), under_itself).await,

@@ -42,6 +42,62 @@ impl CatalogStatus {
     }
 }
 
+/// What kind of document a book is. What it is about is for tags to say.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentType {
+    /// Any book that isn't one of the others.
+    Book,
+    Textbook,
+    Paper,
+    Thesis,
+    ResearchNotes,
+    LectureNotes,
+    Slides,
+    Report,
+    Manual,
+}
+
+impl DocumentType {
+    pub const ALL: [Self; 9] = [
+        Self::Book,
+        Self::Textbook,
+        Self::Paper,
+        Self::Thesis,
+        Self::ResearchNotes,
+        Self::LectureNotes,
+        Self::Slides,
+        Self::Report,
+        Self::Manual,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Book => "book",
+            Self::Textbook => "textbook",
+            Self::Paper => "paper",
+            Self::Thesis => "thesis",
+            Self::ResearchNotes => "research_notes",
+            Self::LectureNotes => "lecture_notes",
+            Self::Slides => "slides",
+            Self::Report => "report",
+            Self::Manual => "manual",
+        }
+    }
+
+    pub fn from_stored(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
+    }
+}
+
+/// How many books are of one type.
+#[derive(Serialize, ToSchema)]
+pub struct TypeCount {
+    /// Null counts the books nobody has given a type.
+    pub document_type: Option<DocumentType>,
+    pub count: i64,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct Book {
     pub id: Uuid,
@@ -53,6 +109,8 @@ pub struct Book {
     pub publisher: Option<String>,
     pub published_year: Option<i32>,
     pub edition: Option<String>,
+    /// Null until someone says.
+    pub document_type: Option<DocumentType>,
     pub format: Format,
     pub size_bytes: i64,
     pub has_cover: bool,
@@ -93,6 +151,7 @@ pub struct NewDetails {
     pub publisher: Option<String>,
     pub published_year: Option<i32>,
     pub edition: Option<String>,
+    pub document_type: Option<DocumentType>,
 }
 
 impl NewDetails {
@@ -122,6 +181,7 @@ impl NewDetails {
             publisher: optional(self.publisher, MAX_PUBLISHER, false),
             published_year: self.published_year,
             edition: optional(self.edition, MAX_EDITION, false),
+            document_type: self.document_type,
         })
     }
 }
@@ -139,7 +199,7 @@ pub async fn books(
     let admin = is_admin(user);
     let rows = sqlx::query!(
         r#"SELECT b.id, b.title, b.author, b.description, b.language, b.isbn, b.publisher,
-                  b.published_year, b.edition, b.created_at, b.catalog_status,
+                  b.published_year, b.edition, b.document_type, b.created_at, b.catalog_status,
                   b.downloads_allowed, f.format, f.size_bytes, f.has_cover, f.has_text_layer,
                   b.owner_id IS NULL AS "is_catalog!",
                   coalesce(b.owner_id = $1, false) AS "is_owner!",
@@ -171,6 +231,10 @@ pub async fn books(
             publisher: row.publisher,
             published_year: row.published_year,
             edition: row.edition,
+            document_type: row
+                .document_type
+                .as_deref()
+                .and_then(DocumentType::from_stored),
             format: Format::from_stored(&row.format),
             size_bytes: row.size_bytes,
             has_cover: row.has_cover,

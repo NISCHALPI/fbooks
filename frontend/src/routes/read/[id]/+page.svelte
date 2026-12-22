@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import BookX from '@lucide/svelte/icons/book-x';
 
 	type Book = components['schemas']['Book'];
@@ -13,12 +14,19 @@
 	const id = $derived(page.params.id ?? '');
 	let book = $state<Book | null>(null);
 	let missing = $state(false);
+	let failed = $state(false);
 
-	onMount(async () => {
-		const { data } = await server.GET('/api/books/{id}', { params: { path: { id } } });
-		if (data) book = data.book;
-		else missing = true;
-	});
+	async function load() {
+		failed = false;
+		const res = await server.GET('/api/books/{id}', { params: { path: { id } } }).catch(() => null);
+		const status = res?.response.status;
+		if (res?.data) book = res.data.book;
+		else if (status === 401) window.location.assign('/login'); // the sign-in ran out
+		// Not there, or not an id at all.
+		else if (status === 404 || status === 400) missing = true;
+		else failed = true;
+	}
+	onMount(load);
 </script>
 
 <svelte:head><title>{book ? `${book.title} · fbooks` : 'Reading · fbooks'}</title></svelte:head>
@@ -28,6 +36,16 @@
 		<EmptyState icon={BookX} title="Book not found">
 			It may have been removed, or it isn’t in your library.
 			{#snippet actions()}<a class="btn" href="/library">Back to your library</a>{/snippet}
+		</EmptyState>
+	</div>
+{:else if failed}
+	<div class="screen">
+		<EmptyState icon={CloudOff} title="Couldn’t open this book" tone="error">
+			Check your connection, then try again.
+			{#snippet actions()}
+				<button class="btn" onclick={load}>Try again</button>
+				<a class="btn secondary" href="/library">Back to your library</a>
+			{/snippet}
 		</EmptyState>
 	</div>
 {:else if book}

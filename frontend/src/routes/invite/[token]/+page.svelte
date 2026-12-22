@@ -1,24 +1,36 @@
 <script lang="ts">
 	import Logo from '#lib/components/Logo.svelte';
 	import { server } from '#lib/api/client.js';
+	import { loginMessage } from '#lib/errors.js';
 	import SignIn from '#lib/components/SignIn.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 
 	const token = $derived(page.params.token ?? '');
 	let valid = $state<boolean | null>(null);
+	let problem = $state('');
 
-	onMount(async () => {
-		const { data } = await server.GET('/api/invites/{token}', { params: { path: { token } } });
-		valid = data?.valid ?? false;
-	});
+	async function check() {
+		problem = '';
+		const res = await server
+			.GET('/api/invites/{token}', { params: { path: { token } } })
+			.catch(() => null);
+		if (res?.data) valid = res.data.valid;
+		else if (res?.response.status === 429) problem = loginMessage('rate_limited');
+		else problem = 'fbooks couldn’t be reached. Check your connection and try again.';
+	}
+	onMount(check);
 </script>
 
 <svelte:head><title>You're invited · fbooks</title></svelte:head>
 
 <section class="narrow">
 	<span class="text-4xl" aria-hidden="true"><Logo /></span>
-	{#if valid === null}
+	{#if problem}
+		<h1>Your invitation couldn’t be checked</h1>
+		<p class="alert" role="alert">{problem}</p>
+		<button class="btn secondary" onclick={check}>Try again</button>
+	{:else if valid === null}
 		<p class="muted" aria-live="polite">Checking your invitation…</p>
 	{:else if valid}
 		<h1>You're invited</h1>

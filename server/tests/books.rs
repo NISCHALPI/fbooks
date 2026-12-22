@@ -592,8 +592,10 @@ async fn a_nearly_full_disk_takes_no_more_files(db: PgPool) {
     assert_eq!(error_of(undeclared).await, full);
     // Twice: a refusal gives back the member's turn.
     for _ in 0..2 {
-        let zip = get("/api/account/download").cookie(&owner).send(&server);
-        assert_eq!(error_of(zip.await).await, full);
+        for path in ["/api/account/download", "/api/account/download/check"] {
+            let zip = get(path).cookie(&owner).send(&server);
+            assert_eq!(error_of(zip.await).await, full);
+        }
     }
     assert_eq!(files(folder.path()), kept);
 
@@ -607,6 +609,55 @@ async fn a_nearly_full_disk_takes_no_more_files(db: PgPool) {
     let gone = delete(&path).signed(&owner).send(&server).await;
     assert_eq!(gone.status(), StatusCode::NO_CONTENT);
     assert_eq!(files(folder.path()), BTreeSet::new());
+}
+
+#[sqlx::test]
+async fn files_missing_from_the_disk_are_not_found(db: PgPool) {
+    let (server, folder) = library(db, &[]);
+    let owner = owner(&server).await;
+    let book = added(&server, &owner, &pdf("m1"), "a.pdf").await;
+    let check = get("/api/account/download/check").cookie(&owner);
+    assert_eq!(check.send(&server).await.status(), StatusCode::NO_CONTENT);
+    for path in files(folder.path()) {
+        std::fs::remove_file(folder.path().join(path)).unwrap();
+    }
+    for part in ["file", "cover"] {
+        let path = format!("/api/books/{}/{part}", id_of(&book));
+        let response = get(&path).cookie(&owner).send(&server).await;
+        assert_eq!(
+            error_of(response).await,
+            (StatusCode::NOT_FOUND, "not_found".into()),
+            "{part}"
+        );
+    }
+    // The download says what it leaves out.
+    let zip = get("/api/account/download").cookie(&owner).send(&server);
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes_of(zip.await).await)).unwrap();
+    assert_eq!(zip.len(), 1);
+    let list = std::io::read_to_string(zip.by_name("missing-books.txt").unwrap()).unwrap();
+    assert!(list.contains(book["title"].as_str().unwrap()), "{list}");
+}
+
+#[sqlx::test]
+async fn a_page_past_the_end_still_says_how_many_there_are(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    added(&server, &owner, &pdf("t1"), "a.pdf").await;
+    added(&server, &owner, &pdf("t2"), "b.pdf").await;
+    sqlx::query(
+        "INSERT INTO books (file_sha256, title, author, catalog_status, submitted_at, published_at)
+         SELECT file_sha256, title, 'A', 'published', now(), now() FROM books",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    for (path, total) in [("books", 2), ("catalog", 2), ("books?q=nothing&x=1", 0)] {
+        let mark = if path.contains('?') { '&' } else { '?' };
+        let page = get(&format!("/api/{path}{mark}offset=50")).cookie(&owner);
+        let page = body_of(page.send(&server).await).await;
+        assert_eq!(page["items"], json!([]), "{path}");
+        assert_eq!(page["total"], total, "{path}");
+    }
 }
 
 #[sqlx::test]
@@ -1051,4 +1102,86 @@ async fn admins_set_members_limits_and_the_owner_sets_the_rest(db: PgPool) {
     assert_eq!(change(&owner).await, StatusCode::NO_CONTENT);
     let mine = body_of(get("/api/storage").cookie(&member).send(&server).await).await;
     assert_eq!(mine["limit_bytes"], 5);
+}
+
+#[sqlx::test]
+async fn books_are_sorted_out_by_type(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let member = join(&server, &owner, "mel").await;
+    let mut ids = Vec::new();
+    for title in ["one", "two", "three"] {
+        let book = added(&server, &member, &pdf(title), &format!("{title}.pdf")).await;
+        assert_eq!(book["document_type"], Value::Null, "nobody has said");
+        ids.push(id_of(&book).to_owned());
+    }
+    let set = async |cookie: &str, id: &str, body: Value| {
+        put(&format!("/api/books/{id}/type"))
+            .signed(cookie)
+            .json(body)
+            .send(&server)
+            .await
+            .status()
+    };
+    let paper = json!({ "document_type": "paper" });
+    assert_eq!(set(&member, &ids[0], paper.clone()).await, 204);
+    assert_eq!(set(&member, &ids[1], paper.clone()).await, 204);
+    assert_eq!(set(&owner, &ids[2], paper.clone()).await, 404, "not theirs");
+    let wrong = set(&member, &ids[2], json!({ "document_type": "poster" })).await;
+    assert!(wrong.is_client_error(), "{wrong}");
+
+    let page = async |query: &str| {
+        let response = get(&format!("/api/books?{query}"))
+            .cookie(&member)
+            .send(&server)
+            .await;
+        assert_eq!(response.status(), StatusCode::OK, "{query}");
+        let page = body_of(response).await;
+        let shown = page["items"].as_array().unwrap().len();
+        (shown, page["total"].as_i64().unwrap())
+    };
+    assert_eq!(page("document_type=paper").await, (2, 2));
+    assert_eq!(page("document_type=paper&offset=5").await, (0, 2));
+    assert_eq!(page("document_type=thesis").await, (0, 0));
+    assert_eq!(page("untyped=true").await, (1, 1));
+    assert_eq!(page("").await, (3, 3));
+
+    let response = get("/api/books/types").cookie(&member).send(&server).await;
+    let counts = body_of(response).await;
+    let count = |kind: Value| {
+        let row = |row: &&Value| row["document_type"] == kind;
+        counts.as_array().unwrap().iter().find(row).unwrap()["count"].clone()
+    };
+    assert_eq!(
+        (count(json!("paper")), count(Value::Null)),
+        (2.into(), 1.into())
+    );
+
+    // Saving every detail says the type too, so leaving it out clears it.
+    let kept = json!({ "title": "One", "document_type": "thesis" });
+    let saved = body_of(edit(&server, &member, &ids[0], kept).await).await;
+    assert_eq!(saved["book"]["document_type"], "thesis");
+    let saved = body_of(edit(&server, &member, &ids[0], json!({ "title": "One" })).await).await;
+    assert_eq!(saved["book"]["document_type"], Value::Null);
+    // Saying only the type changes nothing else.
+    assert_eq!(
+        set(&member, &ids[0], json!({ "document_type": null })).await,
+        204
+    );
+    assert_eq!(set(&member, &ids[0], paper.clone()).await, 204);
+    assert_eq!(
+        titles(&server, &member, "document_type=paper&sort=title").await,
+        ["One", "Real Analysis"]
+    );
+
+    // In the catalog that is for admins, and is noted once for a real change.
+    let shared = catalog_copy(&db, &ids[1], "published").await;
+    assert_eq!(set(&member, &shared, paper.clone()).await, 403);
+    assert_eq!(set(&owner, &shared, paper.clone()).await, 204);
+    assert_eq!(set(&owner, &shared, paper).await, 204);
+    let noted: Vec<String> = sqlx::query_scalar("SELECT event FROM history")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(noted, ["details_edited"]);
 }

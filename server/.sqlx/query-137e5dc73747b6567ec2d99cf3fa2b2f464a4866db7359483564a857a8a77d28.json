@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.document_type, count(*) AS \"count!\"\n           FROM library_items l JOIN books b ON b.id = l.book_id\n           WHERE l.user_id = $1 AND can_read(b, $1, $2)\n           GROUP BY b.document_type",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "document_type"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "137e5dc73747b6567ec2d99cf3fa2b2f464a4866db7359483564a857a8a77d28"
+}

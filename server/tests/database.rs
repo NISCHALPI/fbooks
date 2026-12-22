@@ -661,3 +661,37 @@ async fn a_bad_tag_file_adds_nothing(db: PgPool) {
     assert_eq!(count(&db, "SELECT count(*) FROM tags").await, 0);
     assert!(seed::parse(r#"[{"nme": "typo"}]"#).is_err());
 }
+
+#[sqlx::test]
+async fn a_document_type_is_one_of_the_list_or_unknown(db: PgPool) {
+    let owner = user(&db, "Ann").await;
+    let file = file(&db, 1).await;
+    let book = personal_book(&db, owner, &file).await.unwrap();
+    // Every type the server knows is one the database takes.
+    use fbooks::library::DocumentType;
+    for kind in DocumentType::ALL {
+        assert_eq!(DocumentType::from_stored(kind.as_str()), Some(kind));
+        sqlx::query("UPDATE books SET document_type = $2 WHERE id = $1")
+            .bind(book)
+            .bind(kind.as_str())
+            .execute(&db)
+            .await
+            .unwrap();
+    }
+    run(
+        &db,
+        "UPDATE books SET document_type = NULL WHERE id = $1",
+        book,
+    )
+    .await
+    .unwrap();
+    refused(
+        run(
+            &db,
+            "UPDATE books SET document_type = 'poster' WHERE id = $1",
+            book,
+        )
+        .await,
+        "books_document_type",
+    );
+}

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-	import { DOWNLOAD_URL, deleteAccount, signOut } from '#lib/account.js';
+	import { DOWNLOAD_URL, deleteAccount, downloadBooks, signOut } from '#lib/account.js';
 	import { server } from '#lib/api/client.js';
 	import { session } from '#lib/session.svelte.js';
 	import { goto } from '$app/navigation';
@@ -97,7 +97,7 @@
 
 		<div class="decline">
 			<p class="muted">Not agreeing? You can still take your books with you, and leave.</p>
-			<a class="btn secondary" href={DOWNLOAD_URL} download>Download my books</a>
+			<a class="btn secondary" href={DOWNLOAD_URL} onclick={downloadBooks} download>Download my books</a>
 			{#if session.user?.role !== 'owner'}
 				<button class="btn secondary" onclick={deleteAccount}>Delete my account</button>
 			{/if}

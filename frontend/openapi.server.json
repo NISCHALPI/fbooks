@@ -74,6 +74,36 @@
         }
       }
     },
+    "/api/account/download/check": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Whether the download would start now. A browser that is refused one doesn't show why, so the page\nasks first.",
+        "operationId": "check_my_download",
+        "responses": {
+          "204": {},
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/books/{id}/downloads": {
       "put": {
         "tags": [
@@ -1585,6 +1615,36 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "document_type",
+            "in": "query",
+            "description": "Only documents of this type.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "What kind of document a book is. What it is about is for tags to say.",
+              "enum": [
+                "book",
+                "textbook",
+                "paper",
+                "thesis",
+                "research_notes",
+                "lecture_notes",
+                "slides",
+                "report",
+                "manual"
+              ]
+            }
+          },
+          {
+            "name": "untyped",
+            "in": "query",
+            "description": "Only books nobody has given a type.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -1691,6 +1751,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/books/types": {
+      "get": {
+        "tags": [
+          "books"
+        ],
+        "summary": "How many books of each type are in your library.",
+        "operationId": "library_types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TypeCount"
+                  }
                 }
               }
             }
@@ -2506,6 +2589,57 @@
         }
       }
     },
+    "/api/books/{id}/type": {
+      "put": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Changes only what type of document it is, so that sorting books out can't undo another change to\ntheir details. Allowed to whoever may edit the book.",
+        "operationId": "set_book_type",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewType"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog": {
       "get": {
         "tags": [
@@ -2559,6 +2693,36 @@
                 "pdf",
                 "epub"
               ]
+            }
+          },
+          {
+            "name": "document_type",
+            "in": "query",
+            "description": "Only documents of this type.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "What kind of document a book is. What it is about is for tags to say.",
+              "enum": [
+                "book",
+                "textbook",
+                "paper",
+                "thesis",
+                "research_notes",
+                "lecture_notes",
+                "slides",
+                "report",
+                "manual"
+              ]
+            }
+          },
+          {
+            "name": "untyped",
+            "in": "query",
+            "description": "Only books nobody has given a type.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -2618,6 +2782,29 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Shelf"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/types": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "How many books of each type are in the catalog.",
+        "operationId": "catalog_types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TypeCount"
                   }
                 }
               }
@@ -3344,6 +3531,17 @@
               "null"
             ]
           },
+          "document_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType",
+                "description": "Null until someone says."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "downloads_allowed": {
             "type": "boolean",
             "description": "The file may be saved. Always so for personal books; an admin can turn it off for a catalog\nbook, which can then only be read here."
@@ -3670,6 +3868,21 @@
             "format": "int64"
           }
         }
+      },
+      "DocumentType": {
+        "type": "string",
+        "description": "What kind of document a book is. What it is about is for tags to say.",
+        "enum": [
+          "book",
+          "textbook",
+          "paper",
+          "thesis",
+          "research_notes",
+          "lecture_notes",
+          "slides",
+          "report",
+          "manual"
+        ]
       },
       "Downloads": {
         "type": "object",
@@ -4372,6 +4585,16 @@
               "null"
             ]
           },
+          "document_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "edition": {
             "type": [
               "string",
@@ -4538,6 +4761,22 @@
           },
           "scope": {
             "$ref": "#/components/schemas/Scope"
+          }
+        }
+      },
+      "NewType": {
+        "type": "object",
+        "properties": {
+          "document_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType",
+                "description": "Null clears it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -5198,6 +5437,30 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        }
+      },
+      "TypeCount": {
+        "type": "object",
+        "description": "How many books are of one type.",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "document_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType",
+                "description": "Null counts the books nobody has given a type."
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }

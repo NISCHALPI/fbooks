@@ -1,4 +1,5 @@
 import { server } from './api/client';
+import type { DocumentType } from './documentTypes';
 import { errorCode, formatBytes } from './errors';
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'canceled';
@@ -41,6 +42,8 @@ export class UploadItem {
 	progress = $state(0);
 	message = $state('');
 	bookId = $state<string | null>(null);
+	/** What kind of document it was marked as, once it is here. */
+	type = $state<DocumentType | null>(null);
 	xhr: XMLHttpRequest | null = null;
 
 	constructor(file: File) {

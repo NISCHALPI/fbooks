@@ -10,6 +10,7 @@
 	let providers = $state<string[]>([]);
 	let testSignIn = $state(false);
 	let ready = $state(false);
+	let failed = $state(false);
 	let identity = $state('');
 	let email = $state('');
 	let error = $state('');
@@ -18,12 +19,15 @@
 	const query = (p: string) => `/api/auth/${p}/login${invite ? `?invite=${encodeURIComponent(invite)}` : ''}`;
 	const label: Record<string, string> = { google: 'Continue with Google', github: 'Continue with GitHub' };
 
-	onMount(async () => {
-		const { data } = await server.GET('/api/auth/providers');
-		providers = data?.providers ?? [];
-		testSignIn = data?.test_sign_in ?? false;
+	async function load() {
+		const res = await server.GET('/api/auth/providers').catch(() => null);
+		failed = !res?.data;
+		if (!res?.data) return;
+		providers = res.data.providers;
+		testSignIn = res.data.test_sign_in;
 		ready = true;
-	});
+	}
+	onMount(load);
 
 	async function submitTest(e: SubmitEvent) {
 		e.preventDefault();
@@ -42,6 +46,10 @@
 	}
 </script>
 
+{#if failed}
+	<p class="alert" role="alert">fbooks couldn’t be reached. Check your connection.</p>
+	<button class="btn secondary" onclick={load}>Try again</button>
+{/if}
 {#if ready}
 	<div class="stack">
 		{#each providers as p (p)}

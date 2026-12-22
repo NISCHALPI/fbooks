@@ -2,7 +2,9 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import { formatBytes } from '#lib/errors.js';
-	import { uploads as queue } from '#lib/upload.svelte.js';
+	import { uploads as queue, type UploadItem } from '#lib/upload.svelte.js';
+	import TypeSelect from '#lib/components/TypeSelect.svelte';
+	import { saveType, type DocumentType } from '#lib/documentTypes.js';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Check from '@lucide/svelte/icons/check';
@@ -20,7 +22,19 @@
 			.catch(() => {});
 	});
 
-	const anyDone = $derived(queue.items.some((i) => i.status === 'done'));
+	const done = $derived(queue.items.filter((i) => i.status === 'done'));
+	const used = $derived(room ? Math.min(100, (room.used_bytes / Math.max(1, room.limit_bytes)) * 100) : 0);
+
+	async function setType(item: UploadItem, to: DocumentType | null) {
+		const before = item.type;
+		item.type = to;
+		if (!(await saveType(item.bookId!, to))) item.type = before;
+	}
+	/** The one type they all have, if they do. */
+	const common = $derived(done.every((i) => i.type === done[0]?.type) ? (done[0]?.type ?? null) : null);
+	async function setAll(to: DocumentType | null) {
+		for (const item of done) await setType(item, to);
+	}
 	const anyFinished = $derived(queue.items.some((i) => i.status !== 'queued' && i.status !== 'uploading'));
 
 	function onPick() {
@@ -38,13 +52,7 @@
 
 <div class="mx-auto max-w-2xl">
 <h1>Upload books</h1>
-<p class="muted">PDF and EPUB. Only you can open what you upload; admins can see the titles.</p>
-{#if room}
-	<p class="muted text-sm" data-testid="storage">
-		You’ve used {formatBytes(room.used_bytes)} of {formatBytes(room.limit_bytes)}. One file can be up to {formatBytes(room.max_file_bytes)}.
-	</p>
-{/if}
-
+<p class="muted">Only you can open what you upload. Admins can see the titles.</p>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="drop"
@@ -57,9 +65,9 @@
 	ondrop={onDrop}
 >
 	<div class="drop-icon"><FileUp size={28} strokeWidth={1.6} /></div>
-	<p class="font-medium text-ink">Drag files here</p>
-	<p class="muted mb-2 text-sm">or</p>
-	<button class="btn" onclick={() => input.click()}>Choose files</button>
+	<p class="lead">Drop PDF or EPUB files here</p>
+	{#if room}<p class="muted text-sm">Up to {formatBytes(room.max_file_bytes)} each</p>{/if}
+	<button class="btn mt-4" onclick={() => input.click()}>Choose files</button>
 	<input
 		bind:this={input}
 		class="sr-only"
@@ -72,6 +80,19 @@
 	/>
 </div>
 
+{#if room}
+	<div class="room" data-testid="storage">
+		<span class="meter" aria-hidden="true"><span class:near={used > 90} style:width="{used}%"></span></span>
+		<span class="muted text-sm">You’ve used {formatBytes(room.used_bytes)} of {formatBytes(room.limit_bytes)}.</span>
+	</div>
+{/if}
+
+{#if done.length > 1}
+	<div class="all">
+		<span class="muted text-sm">Set the type of all {done.length}</span>
+		<TypeSelect value={common} label="Type of all of them" empty="Choose…" align="end" onchange={setAll} />
+	</div>
+{/if}
 {#if queue.items.length}
 	<ul class="list" aria-live="polite">
 		{#each queue.items as item (item)}
@@ -89,6 +110,7 @@
 						<span class="muted small">{item.status === 'queued' ? 'Waiting…' : `${Math.round(item.progress * 100)}%`}</span>
 						<button class="btn secondary tiny" onclick={() => queue.cancel(item)}>Cancel</button>
 					{:else if item.status === 'done'}
+						<TypeSelect value={item.type} label="Type of {item.file.name}" empty="Set a type" align="end" onchange={(t) => setType(item, t)} />
 						<span class="ok">Added</span>
 						<a href="/read/{item.bookId}">Open</a>
 					{:else if item.status === 'canceled'}
@@ -105,7 +127,7 @@
 		{/each}
 	</ul>
 	<div class="actions">
-		{#if anyDone}<a class="btn" href="/library">Go to library</a>{/if}
+		{#if done.length}<a class="btn" href="/library">Go to library</a>{/if}
 		{#if anyFinished}<button class="btn secondary" onclick={() => queue.clearFinished()}>Clear finished</button>{/if}
 	</div>
 {/if}
@@ -116,7 +138,7 @@
 		display: grid;
 		justify-items: center;
 		padding: 2.75rem var(--space-16);
-		margin: var(--space-24) 0;
+		margin: var(--space-24) 0 var(--space-20);
 		border: 1.5px dashed var(--border-strong);
 		border-radius: var(--radius-xl);
 		background: var(--surface);
@@ -142,6 +164,42 @@
 		background: var(--accent-soft);
 		color: var(--accent);
 	}
+	.drop .lead {
+		font-family: var(--serif);
+		font-size: var(--text-18);
+		font-weight: 600;
+	}
+	.room {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-8) var(--space-16);
+		margin-bottom: var(--space-32);
+	}
+	.meter {
+		flex: 1 1 12rem;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.meter span {
+		display: block;
+		height: 100%;
+		min-width: 4px;
+		border-radius: inherit;
+		background: var(--accent);
+	}
+	.meter .near {
+		background: var(--danger);
+	}
+	.all {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-12);
+		margin-bottom: var(--space-10);
+	}
 	.list {
 		list-style: none;
 		padding: 0;
@@ -149,7 +207,6 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
-		overflow: hidden;
 	}
 	.row {
 		display: flex;
@@ -181,7 +238,8 @@
 	}
 	.info {
 		display: grid;
-		flex: 1;
+		/* When there is no room for a readable name, what follows goes on the next line. */
+		flex: 1 1 11rem;
 		min-width: 0;
 	}
 	.name {

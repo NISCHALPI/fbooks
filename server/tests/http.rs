@@ -147,6 +147,11 @@ async fn expired_sessions_stop_working_and_used_ones_are_renewed(db: PgPool) {
 
     expire_in("-1 second").await.unwrap();
     assert_eq!(ask().await.status(), StatusCode::UNAUTHORIZED);
+    // It is still there until the hourly clean-up, which leaves the others alone.
+    owner(&server).await;
+    assert_eq!(fbooks::session::delete_expired(&db).await.unwrap(), 1);
+    assert_eq!(fbooks::session::delete_expired(&db).await.unwrap(), 0);
+    assert!(days_left().await > 29.0);
 }
 
 #[sqlx::test]
