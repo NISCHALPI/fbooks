@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT document_type, count(*) AS \"count!\" FROM books\n           WHERE catalog_status = 'published' GROUP BY document_type",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "document_type"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "1b46e669f477ccc0f476c061c5faf150556dc5812af4c083535ffa3c091d507f"
+}

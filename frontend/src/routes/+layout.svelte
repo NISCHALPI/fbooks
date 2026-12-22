@@ -129,7 +129,7 @@
 <a class="skip sr-only" href="#main">Skip to content</a>
 
 {#snippet themeButton(cls: string)}
-	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel} · click to change`} aria-label="{themeLabel}. Change theme">
+	<button class={cls} onclick={() => theme.cycle()} use:tip={`${themeLabel}, click to change`} aria-label="{themeLabel}. Change theme">
 		{#if theme.value === 'light'}<Sun size={18} />{:else if theme.value === 'dark'}<Moon size={18} />{:else}<SunMoon size={18} />{/if}
 	</button>
 {/snippet}

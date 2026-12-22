@@ -31,6 +31,8 @@ Contents:
   book. Notes stay readable, and can be exported, after a book is gone.
 - **Your library.** Upload by dropping files anywhere, sort and tag your books, and see what you
   were reading last. Stats show your reading time and a year of reading days.
+- **Document types.** Mark each book as a book, textbook, paper, thesis, research notes, lecture
+  notes, slides, report or manual, and filter your library or the catalog by type.
 - **A shared catalog.** Submit a book with its details (or fetch them by ISBN or title), an admin
   reviews it, and then every member can add it. Books are browsed by a tree of tags, editions are
   linked, and an admin can make a book read-only. Approvals and removals arrive as notices.

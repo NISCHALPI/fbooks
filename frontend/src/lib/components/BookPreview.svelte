@@ -2,6 +2,7 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import BookCover from '#lib/components/BookCover.svelte';
+	import { typeLabel } from '#lib/documentTypes.js';
 	import { formatBytes } from '#lib/errors.js';
 	import { filterUrl, label, type Tag } from '#lib/tags.js';
 	import X from '@lucide/svelte/icons/x';
@@ -74,7 +75,7 @@
 			<button class="icon-btn close" onclick={() => dialog?.close()} aria-label="Close preview"><X size={19} /></button>
 			<div class="top">
 				<div class="w-28 flex-none sm:w-32">
-					<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} />
+					<BookCover id={b.id} title={b.title} author={b.author} hasCover={b.has_cover} format={b.format} type={b.document_type} />
 				</div>
 				<div class="min-w-0">
 					<h2 id="preview-title">{b.title}</h2>
@@ -84,6 +85,7 @@
 
 			<div class="facts">
 				{#if owned}<span class="chip in-lib"><Check size={13} strokeWidth={3} /> In your library</span>{/if}
+				{#if b.document_type}<span class="chip">{typeLabel(b.document_type)}</span>{/if}
 				<span class="chip">{b.format.toUpperCase()}</span>
 				<span class="chip">{formatBytes(b.size_bytes)}</span>
 				{#if b.language}<span class="chip">{b.language}</span>{/if}

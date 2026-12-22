@@ -37,7 +37,7 @@ const locator = async (p: Page) => (await where(p).getAttribute('data-locator'))
 async function openBook(page: Page, title: string) {
 	await page.goto('/library');
 	// A book being read is on the Continue reading shelf too; the last link is the one in the grid.
-	await page.getByRole('link', { name: new RegExp(title) }).last().click();
+	await page.locator('a[href^="/read/"]').filter({ hasText: title }).last().click();
 	await expect(page.getByTestId('stage')).toBeVisible();
 	await expect(where(page)).toHaveText(/\S/); // the book has opened: shortcuts are live
 	// Nothing covers the pages any more, so the mouse reaches them.
@@ -552,6 +552,9 @@ test.describe.serial('reader', () => {
 		await page.getByRole('link', { name: 'Stats' }).click();
 		await expect(page.getByRole('heading', { name: 'Continue reading' })).toBeVisible();
 		await expect(page.getByRole('region', { name: 'Continue reading' }).getByRole('link', { name: /Long Notes/ })).toBeVisible();
+		// The row scrolls inside itself and never widens the page.
+		const spill = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		expect(await spill()).toBe(0);
 		await expect(page.getByTestId('finished')).toHaveText(/^\d+$/);
 		await page.locator('.chart .col').last().hover();
 		await expect(page.getByTestId('readout')).toContainText(':');

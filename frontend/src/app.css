@@ -653,6 +653,63 @@
 	.page-head h1 {
 		margin: 0;
 	}
+	/* Covers on their shelves: the library's and the catalog's books. */
+	.book-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+		gap: var(--space-28) var(--space-24);
+	}
+	/* Search, sorting and filters above a list. */
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-10);
+		margin-bottom: var(--space-24);
+	}
+	.toolbar .search-field {
+		flex: 1 1 16rem;
+	}
+	.toolbar .btn {
+		position: relative;
+	}
+	.toolbar .count {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.3rem;
+		height: 1.3rem;
+		padding: 0 var(--space-6);
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: var(--text-12);
+	}
+	.tag-panel {
+		margin-bottom: var(--space-24);
+		padding: var(--space-16) var(--space-20);
+	}
+	/* Pictures only, in a circle on a cover. */
+	.cover-badge {
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--accent-ink);
+		box-shadow: 0 0 0 2px var(--surface);
+	}
+	@media (max-width: 520px) {
+		.book-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--space-24) var(--space-16);
+		}
+		.toolbar .search-field {
+			flex-basis: 100%;
+		}
+	}
 }
 
 @keyframes loading-slide {

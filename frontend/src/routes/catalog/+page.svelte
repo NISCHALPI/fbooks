@@ -13,11 +13,14 @@
 	import ScrollRow from '#lib/ui/ScrollRow.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { toasts } from '#lib/ui/overlays.svelte.js';
+	import TypeTabs from '#lib/components/TypeTabs.svelte';
+	import { typeFromParams, typeQuery, type TypeCount } from '#lib/documentTypes.js';
 	import CatalogCard from '#lib/components/CatalogCard.svelte';
 	import BookPreview from '#lib/components/BookPreview.svelte';
 	import { filterUrl, fromParams, loadTags, type Tag } from '#lib/tags.js';
 	import { onMount } from 'svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import Tags from '@lucide/svelte/icons/tags';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Item = components['schemas']['CatalogItem'];
@@ -26,15 +29,15 @@
 	type Format = 'epub' | 'pdf';
 	const PAGE = 48;
 	// Shelves only help once there is more than a screenful to browse.
-	const SHELVES_FROM = 8;
+	const SHELVES_FROM = 24;
 	const SORTS: { value: Sort; label: string }[] = [
 		{ value: 'newest', label: 'Newest' },
 		{ value: 'popular', label: 'Most added' },
 		{ value: 'title', label: 'Title' },
 		{ value: 'author', label: 'Author' }
 	];
-	const FORMATS: { value: Format | null; label: string }[] = [
-		{ value: null, label: 'All' },
+	const FORMATS: { value: Format | ''; label: string }[] = [
+		{ value: '', label: 'Any format' },
 		{ value: 'epub', label: 'EPUB' },
 		{ value: 'pdf', label: 'PDF' }
 	];
@@ -43,6 +46,7 @@
 	let items = $state.raw<Item[]>([]);
 	let shelves = $state.raw<Shelf[]>([]);
 	let total = $state(0);
+	let counts = $state.raw<TypeCount[]>([]);
 	let loading = $state(true);
 	let loadedOnce = $state(false);
 	let failed = $state(false);
@@ -55,13 +59,16 @@
 	const params = $derived(page.url.searchParams);
 	const q = $derived(params.get('q') ?? '');
 	const sort = $derived<Sort>(SORTS.find((s) => s.value === params.get('sort'))?.value ?? 'newest');
-	const format = $derived<Format | null>(FORMATS.find((f) => f.value === params.get('format'))?.value ?? null);
+	const format = $derived<Format | null>(FORMATS.find((f) => f.value === params.get('format'))?.value || null);
+	const type = $derived(typeFromParams(params));
+	const shared = $derived(counts.reduce((n, c) => n + c.count, 0));
 	const selected = $derived(tags ? fromParams(tags, params) : []);
 	const keep = $derived({
 		...(sort !== 'newest' && { sort }),
-		...(format && { format })
+		...(format && { format }),
+		...(type && { type })
 	} as Record<string, string>);
-	const browsing = $derived(!q && !selected.length && !format && sort === 'newest');
+	const browsing = $derived(!q && !selected.length && !format && !type && sort === 'newest');
 	const showShelves = $derived(browsing && total >= SHELVES_FROM && shelves.length > 0);
 
 	const owned = (i: Item) => i.book.in_library || !!added[i.book.id];
@@ -86,6 +93,7 @@
 						tag: selected,
 						sort,
 						format: format ?? undefined,
+						...typeQuery(type),
 						limit: PAGE,
 						offset: more ? items.length : 0
 					}
@@ -124,6 +132,10 @@
 				loading = false;
 			});
 		server
+			.GET('/api/catalog/types')
+			.then((r) => (counts = r.data ?? []))
+			.catch(() => {}); // the tabs too
+		server
 			.GET('/api/catalog/shelves')
 			.then((r) => (shelves = r.data ?? []))
 			.catch(() => {}); // shelves are extra; the grid still works without them
@@ -136,6 +148,7 @@
 		void selected;
 		void sort;
 		void format;
+		void type;
 		void load();
 	});
 
@@ -149,10 +162,13 @@
 	}
 
 	function setKeep(name: 'sort' | 'format', value: string | null) {
+		navigate(withKeep(name, value));
+	}
+	function withKeep(name: string, value: string | null) {
 		const next = { ...keep };
 		if (value) next[name] = value;
 		else delete next[name];
-		navigate(filterUrl('/catalog', tags ?? [], selected, q, next));
+		return filterUrl('/catalog', tags ?? [], selected, q, next);
 	}
 
 	async function add(item: Item) {
@@ -175,47 +191,43 @@
 
 <div class="page-head">
 	<h1>Catalog</h1>
-	{#if loadedOnce && browsing && total}<span class="muted text-sm">{total} shared {total === 1 ? 'book' : 'books'}</span>{/if}
+	{#if shared}<span class="muted text-sm">{shared} shared {shared === 1 ? 'book' : 'books'}</span>{/if}
 </div>
 
-<div class="layout">
-	<aside>
-		<label class="search-field">
-			<SearchIcon size={17} class="icon" aria-hidden="true" />
-			<input
-				type="search"
-				placeholder="Search titles, authors, tags"
-				aria-label="Search the catalog"
-				maxlength="200"
-				value={q}
-				oninput={(e) => search(e.currentTarget.value)}
-				autocomplete="off"
-			/>
-		</label>
-		<div class="controls">
-			<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" full onchange={(v) => setKeep('sort', v === 'newest' ? null : v)} />
-			<div class="segmented fill" role="group" aria-label="Format">
-				{#each FORMATS as f (f.label)}
-					<button aria-pressed={format === f.value} onclick={() => setKeep('format', f.value)}>{f.label}</button>
-				{/each}
-			</div>
-		</div>
-		{#if tags?.length}
-			<details class="browse" bind:open={treeOpen}>
-				<summary><ChevronRight size={16} class="chev" aria-hidden="true" />Browse by tag</summary>
-				<div class="pt-2"><TagTree {tags} {selected} {q} {keep} base="/catalog" /></div>
-			</details>
-		{/if}
-	</aside>
+{#if shared}<TypeTabs {counts} current={type} href={(t) => withKeep('type', t)} />{/if}
 
-	<div class="results">
+<div class="toolbar">
+	<label class="search-field">
+		<SearchIcon size={17} class="icon" aria-hidden="true" />
+		<input
+			type="search"
+			placeholder="Search titles, authors, tags"
+			aria-label="Search the catalog"
+			maxlength="200"
+			value={q}
+			oninput={(e) => search(e.currentTarget.value)}
+			autocomplete="off"
+		/>
+	</label>
+	<Select value={format ?? ''} options={FORMATS} label="Format" onchange={(v) => setKeep('format', v || null)} />
+	<Select value={sort} options={SORTS} label="Sort by" prefix="Sort:" align="end" onchange={(v) => setKeep('sort', v === 'newest' ? null : v)} />
+	{#if tags?.length}
+		<button class="btn secondary" aria-expanded={treeOpen} onclick={() => (treeOpen = !treeOpen)}>
+			<Tags size={17} /> <span class="long">Browse by tag</span>{#if selected.length}<span class="count">{selected.length}</span>{/if}
+		</button>
+	{/if}
+</div>
+{#if treeOpen && tags?.length}
+	<div class="card tag-panel"><TagTree {tags} {selected} {q} {keep} base="/catalog" /></div>
+{/if}
+
 		{#if failed}
 			<EmptyState icon={CloudOff} title="Couldn’t load the catalog" tone="error">
 				Check your connection, then reload the page.
 				{#snippet actions()}<button class="btn secondary" onclick={() => location.reload()}><RotateCw size={16} /> Reload</button>{/snippet}
 			</EmptyState>
 		{:else if !loadedOnce}
-			<ul class="grid" aria-busy="true" aria-label="Loading books">
+			<ul class="book-grid" aria-busy="true" aria-label="Loading books">
 				{#each { length: 10 } as _, i (i)}
 					<li>
 						<div class="skeleton aspect-[2/3]"></div>
@@ -225,9 +237,9 @@
 				{/each}
 			</ul>
 		{:else if !loading && !items.length}
-			{#if q || selected.length || format}
+			{#if q || selected.length || format || type}
 				<EmptyState icon={SearchX} title="No books match">
-					No books match. Try fewer words or tags.
+					No books match. Try fewer words or filters.
 					{#snippet actions()}<a class="btn secondary" href="/catalog">Clear filters</a>{/snippet}
 				</EmptyState>
 			{:else}
@@ -256,10 +268,10 @@
 					</section>
 				{/each}
 				<h2 class="all-head">All books</h2>
-			{:else if !browsing}
+			{:else if q || selected.length || format}
 				<p class="muted mb-4 text-sm" aria-live="polite">{total} {total === 1 ? 'match' : 'matches'}</p>
 			{/if}
-			<ul class="grid" aria-busy={loading}>
+			<ul class="book-grid" aria-busy={loading}>
 				{#each items as i (i.book.id)}
 					<li>
 						<CatalogCard item={i} owned={owned(i)} adding={!!adding[i.book.id]} testid="catalog-book" onopen={(it) => (previewing = it)} onadd={add} />
@@ -272,8 +284,6 @@
 				</div>
 			{/if}
 		{/if}
-	</div>
-</div>
 
 <BookPreview
 	item={previewing}
@@ -285,65 +295,15 @@
 />
 
 <style>
-	.layout {
-		display: grid;
-		/* minmax(0, …) so the scrolling shelves can't widen the page. */
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-24);
-	}
-	@media (min-width: 860px) {
-		.layout {
-			grid-template-columns: 15rem minmax(0, 1fr);
-			gap: var(--space-40);
-			align-items: start;
+	/* The icon alone, still named for screen readers, so the filters fit on one line. */
+	@media (max-width: 520px) {
+		.long {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
 		}
-		aside {
-			position: sticky;
-			top: 2rem;
-		}
-	}
-	aside {
-		display: grid;
-		/* A long tag name wraps inside the column and never widens it. */
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-12);
-		min-width: 0;
-	}
-	.controls {
-		display: grid;
-		gap: var(--space-8);
-	}
-	/* Side by side when there's room (phones, tablets); stacked in the narrow desktop sidebar. */
-	@media (max-width: 859px) {
-		.controls {
-			grid-template-columns: minmax(0, 1fr) auto;
-		}
-	}
-	.browse summary {
-		min-height: 36px;
-		display: flex;
-		align-items: center;
-		gap: var(--space-6);
-		list-style: none;
-		border-radius: var(--radius-sm);
-	}
-	.browse summary::-webkit-details-marker {
-		display: none;
-	}
-	.browse summary:hover {
-		color: var(--ink);
-	}
-	.browse :global(.chev) {
-		flex: none;
-		transition: rotate 0.15s;
-	}
-	.browse[open] :global(.chev) {
-		rotate: 90deg;
-	}
-	.browse summary {
-		font-size: var(--text-14);
-		font-weight: 600;
-		color: var(--muted);
 	}
 	.shelf-section {
 		margin-bottom: var(--space-28);
@@ -375,19 +335,5 @@
 		margin: var(--space-8) 0 var(--space-16);
 		padding-top: var(--space-24);
 		border-top: 1px solid var(--border);
-	}
-	.grid {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-		gap: var(--space-32) var(--space-20);
-	}
-	@media (max-width: 520px) {
-		.grid {
-			grid-template-columns: repeat(2, 1fr);
-			gap: var(--space-24) var(--space-16);
-		}
 	}
 </style>

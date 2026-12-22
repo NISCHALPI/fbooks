@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE books SET document_type = $4, updated_at = now()\n         WHERE id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND $3))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eecc038144f2042e350b95174498e28eef10d3c208f7cbf67d361123cb9a9c9c"
+}

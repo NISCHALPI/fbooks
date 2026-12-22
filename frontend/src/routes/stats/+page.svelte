@@ -2,9 +2,8 @@
 	import { server } from '#lib/api/client.js';
 	import type { components } from '#lib/api/server-schema.js';
 	import { onMount } from 'svelte';
-	import BookCover from '#lib/components/BookCover.svelte';
 	import ReadingHeatmap from '#lib/components/ReadingHeatmap.svelte';
-	import ScrollRow from '#lib/ui/ScrollRow.svelte';
+	import ResumeRow from '#lib/components/ResumeRow.svelte';
 
 	type Stats = components['schemas']['Stats'];
 
@@ -61,20 +60,7 @@
 		{#if stats.continue_reading.length === 0}
 			<p class="muted">Books you're partway through will appear here. <a href="/library">Go to your library</a></p>
 		{:else}
-			<ScrollRow>
-				{#each stats.continue_reading as b (b.id)}
-					<li>
-						<a class="book" href="/read/{b.id}">
-							<span class="block transition-transform duration-200 hover:-translate-y-1">
-								<BookCover id={b.id} title={b.title} hasCover={b.has_cover} format={b.format} />
-							</span>
-							<span class="title">{b.title}</span>
-							<span class="track" aria-hidden="true"><span style:width="{b.progress_percent ?? 0}%"></span></span>
-							<span class="muted small">{Math.round(b.progress_percent ?? 0)}% read</span>
-						</a>
-					</li>
-				{/each}
-			</ScrollRow>
+			<ResumeRow books={stats.continue_reading} />
 		{/if}
 	</section>
 
@@ -150,38 +136,6 @@
 	}
 	.small {
 		font-size: var(--text-13);
-	}
-	.book {
-		display: grid;
-		gap: var(--space-6);
-		color: inherit;
-		text-decoration: none;
-	}
-	.book .title {
-		margin-top: var(--space-6);
-	}
-	.title {
-		font-family: var(--serif);
-		font-weight: 600;
-		line-height: 1.25;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-	}
-	.track {
-		height: 4px;
-		border-radius: 999px;
-		background: var(--sunken);
-		overflow: hidden;
-	}
-	.track span {
-		display: block;
-		height: 100%;
-		background: var(--brass);
-		border-radius: 999px;
 	}
 	/* Five tiles: one row when they fit, else two columns with the last one across. */
 	.tiles-wrap {

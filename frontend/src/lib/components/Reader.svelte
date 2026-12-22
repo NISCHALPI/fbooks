@@ -420,7 +420,7 @@
 		<!-- The book's own cover while it opens. Shown after a moment, so a quick open doesn't flash. -->
 		<div class="overlay opening" aria-live="polite">
 			<div class="opening-cover" aria-hidden="true">
-				<BookCover id={book.id} title={book.title} author={book.author} hasCover={book.has_cover} format={book.format} eager />
+				<BookCover id={book.id} title={book.title} author={book.author} hasCover={book.has_cover} format={book.format} type={book.document_type} eager />
 			</div>
 			<span class="loading-bar" aria-hidden="true"></span>
 			<span class="opening-text">Opening…</span>

@@ -126,6 +126,8 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(books::details, books::edit, books::delete))
         .routes(routes!(books::file))
         .routes(routes!(books::cover))
+        .routes(routes!(books::types))
+        .routes(routes!(books::set_type))
         .routes(routes!(books::my_storage))
         .routes(routes!(reading::get_progress, reading::put_progress))
         .routes(routes!(
@@ -144,6 +146,7 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(tags::set_on_book))
         .routes(routes!(catalog::browse))
         .routes(routes!(catalog::catalog_shelves))
+        .routes(routes!(catalog::types))
         .routes(routes!(
             catalog::add_to_library,
             catalog::remove_from_library

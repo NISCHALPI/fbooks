@@ -263,8 +263,8 @@ pub async fn submit(
 
     let id = sqlx::query_scalar!(
         "INSERT INTO books (file_sha256, title, author, description, language, isbn, publisher,
-             published_year, edition, catalog_status, submitted_by, submitted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10, now())
+             published_year, edition, document_type, catalog_status, submitted_by, submitted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, 'pending', $10, now())
          RETURNING id",
         sha256,
         details.title,
@@ -276,6 +276,7 @@ pub async fn submit(
         details.published_year,
         details.edition,
         user.id,
+        details.document_type.map(|kind| kind.as_str()),
     )
     .fetch_one(&mut *transaction)
     .await?;

@@ -161,6 +161,54 @@ test.describe.serial('library', () => {
 		await expect(adminPage.getByText('Principles of Analysis')).toBeVisible();
 	});
 
+	test('books are given a type, and the library and its links filter by it', async () => {
+		const types = adminPage.getByRole('navigation', { name: 'Type' });
+		const pick = async (name: string | RegExp, type: string) => {
+			await adminPage.getByRole('button', { name }).click();
+			await adminPage.getByRole('option', { name: type }).click();
+		};
+		// On the book's own page.
+		const id = await openDetails('Principles of Analysis');
+		await pick(/^Type:/, 'Textbook');
+		await expect(adminPage.getByRole('button', { name: 'Type: Textbook' })).toBeVisible();
+
+		// In the list, where the counts follow.
+		await adminPage.goto('/library');
+		await expect(types.getByRole('link', { name: 'Textbooks 1' })).toBeVisible();
+		await expect(types.getByRole('link', { name: 'No type 2' })).toBeVisible();
+		await adminPage.getByRole('button', { name: 'List view' }).click();
+		// Under "No type", a book leaves the list once it has one.
+		await types.getByRole('link', { name: 'No type 2' }).click();
+		await expect(adminPage.getByRole('link', { name: 'Details', exact: true })).toHaveCount(2);
+		await pick(/^Type of Functional Analysis/, 'Lecture notes');
+		await expect(types.getByRole('link', { name: 'No type 1' })).toBeVisible();
+		await expect(adminPage.getByRole('link', { name: 'Details', exact: true })).toHaveCount(1);
+		await adminPage.getByRole('button', { name: 'Grid view' }).click();
+
+		await types.getByRole('link', { name: 'Textbooks 1' }).click();
+		await expect(adminPage).toHaveURL(/type=textbook/);
+		await expect(adminPage.getByTestId('library-book')).toHaveCount(1);
+		await expect(adminPage.getByTestId('library-book')).toContainText('Principles of Analysis');
+		// The type stays while searching, and a type without books says so.
+		await adminPage.getByLabel('Search your library').fill('functional');
+		await expect(adminPage).toHaveURL(/type=textbook/);
+		await expect(adminPage.getByText('No books match')).toBeVisible();
+		await adminPage.goto('/library?type=thesis');
+		await expect(adminPage.getByText(/haven’t marked a book as this type/)).toBeVisible();
+
+		// The form with every detail keeps the type, and can clear it.
+		await adminPage.goto(`/book/${id}`);
+		await adminPage.getByRole('button', { name: 'Edit details' }).click();
+		const form = adminPage.getByRole('form', { name: 'Edit details' });
+		await form.getByRole('button', { name: 'Save' }).click();
+		await expect(adminPage.getByRole('button', { name: 'Type: Textbook' })).toBeVisible();
+		await adminPage.getByRole('button', { name: 'Edit details' }).click();
+		await form.getByRole('button', { name: /^Type:/ }).click();
+		await form.getByRole('option', { name: 'No type' }).click();
+		await form.getByRole('button', { name: 'Save' }).click();
+		await expect(adminPage.getByRole('button', { name: 'Type: Set a type' })).toBeVisible();
+	});
+
 	test('the admin page shows usage and disk space, and limits can be set', async () => {
 		await adminPage.goto('/admin?tab=members');
 		await expect(adminPage.getByTestId('server-storage')).toContainText('free of');

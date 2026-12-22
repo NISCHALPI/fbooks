@@ -1103,3 +1103,85 @@ async fn admins_set_members_limits_and_the_owner_sets_the_rest(db: PgPool) {
     let mine = body_of(get("/api/storage").cookie(&member).send(&server).await).await;
     assert_eq!(mine["limit_bytes"], 5);
 }
+
+#[sqlx::test]
+async fn books_are_sorted_out_by_type(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let member = join(&server, &owner, "mel").await;
+    let mut ids = Vec::new();
+    for title in ["one", "two", "three"] {
+        let book = added(&server, &member, &pdf(title), &format!("{title}.pdf")).await;
+        assert_eq!(book["document_type"], Value::Null, "nobody has said");
+        ids.push(id_of(&book).to_owned());
+    }
+    let set = async |cookie: &str, id: &str, body: Value| {
+        put(&format!("/api/books/{id}/type"))
+            .signed(cookie)
+            .json(body)
+            .send(&server)
+            .await
+            .status()
+    };
+    let paper = json!({ "document_type": "paper" });
+    assert_eq!(set(&member, &ids[0], paper.clone()).await, 204);
+    assert_eq!(set(&member, &ids[1], paper.clone()).await, 204);
+    assert_eq!(set(&owner, &ids[2], paper.clone()).await, 404, "not theirs");
+    let wrong = set(&member, &ids[2], json!({ "document_type": "poster" })).await;
+    assert!(wrong.is_client_error(), "{wrong}");
+
+    let page = async |query: &str| {
+        let response = get(&format!("/api/books?{query}"))
+            .cookie(&member)
+            .send(&server)
+            .await;
+        assert_eq!(response.status(), StatusCode::OK, "{query}");
+        let page = body_of(response).await;
+        let shown = page["items"].as_array().unwrap().len();
+        (shown, page["total"].as_i64().unwrap())
+    };
+    assert_eq!(page("document_type=paper").await, (2, 2));
+    assert_eq!(page("document_type=paper&offset=5").await, (0, 2));
+    assert_eq!(page("document_type=thesis").await, (0, 0));
+    assert_eq!(page("untyped=true").await, (1, 1));
+    assert_eq!(page("").await, (3, 3));
+
+    let response = get("/api/books/types").cookie(&member).send(&server).await;
+    let counts = body_of(response).await;
+    let count = |kind: Value| {
+        let row = |row: &&Value| row["document_type"] == kind;
+        counts.as_array().unwrap().iter().find(row).unwrap()["count"].clone()
+    };
+    assert_eq!(
+        (count(json!("paper")), count(Value::Null)),
+        (2.into(), 1.into())
+    );
+
+    // Saving every detail says the type too, so leaving it out clears it.
+    let kept = json!({ "title": "One", "document_type": "thesis" });
+    let saved = body_of(edit(&server, &member, &ids[0], kept).await).await;
+    assert_eq!(saved["book"]["document_type"], "thesis");
+    let saved = body_of(edit(&server, &member, &ids[0], json!({ "title": "One" })).await).await;
+    assert_eq!(saved["book"]["document_type"], Value::Null);
+    // Saying only the type changes nothing else.
+    assert_eq!(
+        set(&member, &ids[0], json!({ "document_type": null })).await,
+        204
+    );
+    assert_eq!(set(&member, &ids[0], paper.clone()).await, 204);
+    assert_eq!(
+        titles(&server, &member, "document_type=paper&sort=title").await,
+        ["One", "Real Analysis"]
+    );
+
+    // In the catalog that is for admins, and is noted once for a real change.
+    let shared = catalog_copy(&db, &ids[1], "published").await;
+    assert_eq!(set(&member, &shared, paper.clone()).await, 403);
+    assert_eq!(set(&owner, &shared, paper.clone()).await, 204);
+    assert_eq!(set(&owner, &shared, paper).await, 204);
+    let noted: Vec<String> = sqlx::query_scalar("SELECT event FROM history")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(noted, ["details_edited"]);
+}

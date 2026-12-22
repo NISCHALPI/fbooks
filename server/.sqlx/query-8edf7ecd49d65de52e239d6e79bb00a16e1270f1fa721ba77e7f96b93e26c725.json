@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO books (file_sha256, title, author, description, language, isbn, publisher,\n             published_year, edition, catalog_status, submitted_by, submitted_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10, now())\n         RETURNING id",
+  "query": "INSERT INTO books (file_sha256, title, author, description, language, isbn, publisher,\n             published_year, edition, document_type, catalog_status, submitted_by, submitted_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, 'pending', $10, now())\n         RETURNING id",
   "describe": {
     "columns": [
       {
@@ -26,12 +26,13 @@
         "Text",
         "Int4",
         "Text",
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "63a34ddb3b16ea7a238f32f5b9e395d6f7ca87c5c18c1e31f72d6bb8ee6c1e44"
+  "hash": "8edf7ecd49d65de52e239d6e79bb00a16e1270f1fa721ba77e7f96b93e26c725"
 }

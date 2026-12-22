@@ -13,6 +13,7 @@
 		prefix = '',
 		onchange,
 		full = false,
+		quiet = false,
 		align = 'start'
 	}: {
 		value: T;
@@ -23,6 +24,8 @@
 		prefix?: string;
 		onchange?: (v: T) => void;
 		full?: boolean;
+		/** Looks like text until it is pointed at: for one in every row of a list. */
+		quiet?: boolean;
 		align?: 'start' | 'end';
 	} = $props();
 
@@ -41,7 +44,7 @@
 		active = Math.max(0, options.findIndex((o) => o.value === value));
 		// Open upwards when there isn't room below (the phone tab bar takes some).
 		const r = button?.getBoundingClientRect();
-		up = !!r && innerHeight - r.bottom < Math.min(320, options.length * 40 + 24) && r.top > innerHeight - r.bottom;
+		up = !!r && innerHeight - r.bottom < Math.min(384, options.length * 40 + 24) && r.top > innerHeight - r.bottom;
 		open = true;
 		queueMicrotask(() => list?.focus());
 	}
@@ -95,7 +98,7 @@
 	}}
 />
 
-<div class="select" class:full data-select={uid}>
+<div class="select" class:full class:quiet data-select={uid}>
 	<button
 		bind:this={button}
 		type="button"
@@ -191,6 +194,21 @@
 	.trigger[aria-expanded='true'] :global(.chev) {
 		rotate: 180deg;
 	}
+	.quiet .trigger {
+		min-height: 32px;
+		padding: 0 var(--space-6) 0 var(--space-8);
+		border-color: transparent;
+		background: transparent;
+		box-shadow: none;
+	}
+	.quiet .trigger:hover {
+		background: var(--sunken);
+	}
+	.quiet .trigger[aria-expanded='true'] {
+		border-color: var(--accent);
+		background: var(--surface);
+		box-shadow: var(--ring);
+	}
 	.value {
 		min-width: 0;
 		overflow: hidden;
@@ -209,7 +227,7 @@
 		left: 0;
 		min-width: max(100%, 12rem);
 		max-width: min(22rem, 90vw);
-		max-height: 20rem;
+		max-height: 24rem;
 		overflow-y: auto;
 		margin: 0;
 		padding: var(--space-6);
