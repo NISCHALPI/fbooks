@@ -325,3 +325,47 @@ async fn unlinking_two_editions_at_once(db: PgPool) {
         assert_eq!(left, 0, "round {round}");
     }
 }
+
+/// One admin takes a file down while another links one of its two copies to a different book. Which
+/// copy has the lower id is up to chance, so over the rounds both orders come up.
+#[sqlx::test]
+async fn taking_down_while_linking_editions(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    let top = tag(&server, &owner, "Mathematics", None).await;
+    let publish = async |seed: String| {
+        let copy = submit(&server, &owner, &seed, &[&top]).await;
+        let approve = format!("/api/admin/submissions/{copy}/approve");
+        let (status, _) = send(&server, &owner, &approve, json!({ "tag_ids": [top] })).await;
+        assert_eq!(status, 204);
+        copy
+    };
+    let other = publish("other".into()).await;
+    for round in 0..ROUNDS {
+        let copy = publish(format!("t{round}")).await;
+        // An older copy of the same file, removed but still in a library.
+        let old: uuid::Uuid = sqlx::query_scalar(
+            "WITH old AS (
+                 INSERT INTO books (file_sha256, title, author, catalog_status, submitted_at,
+                                    published_at, removed_at)
+                 SELECT file_sha256, title, author, 'removed', now(), now(), now()
+                 FROM books WHERE id = $1::uuid RETURNING id, scope_id
+             )
+             INSERT INTO library_items (user_id, book_id, book_scope)
+             SELECT u.id, old.id, old.scope_id FROM old, users u RETURNING book_id",
+        )
+        .bind(&copy)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        let takedown = format!("/api/admin/books/{copy}/takedown");
+        let link = format!("/api/admin/books/{old}/editions");
+        let (down, linked, both) = tokio::join!(
+            send(&server, &owner, &takedown, json!({ "reason": "Not ours" })),
+            send(&server, &owner, &link, json!({ "other_id": other })),
+            send(&server, &owner, &link, json!({ "other_id": copy })),
+        );
+        no_server_error(&[&down, &linked, &both]);
+        assert_eq!(down.0, 204);
+    }
+}

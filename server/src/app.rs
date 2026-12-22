@@ -119,6 +119,7 @@ fn api() -> OpenApiRouter<App> {
         .routes(routes!(admin::undo_removal))
         .routes(routes!(admin::delete_member))
         .routes(routes!(account::download))
+        .routes(routes!(account::check_download))
         .routes(routes!(account::delete))
         .routes(routes!(admin::storage, admin::set_default_limit))
         .routes(routes!(books::list, books::upload))

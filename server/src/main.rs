@@ -5,11 +5,11 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use fbooks::{accounts, app, database, deletion, extract, seed, settings::Settings};
+use fbooks::{accounts, app, database, deletion, extract, seed, session, settings::Settings};
 use tokio::{net::TcpListener, signal::unix};
 
 const PORT: u16 = 8000;
-/// How often accounts whose download time is over are deleted.
+/// How often accounts whose download time is over, and sessions that ran out, are deleted.
 const PURGE_EVERY: Duration = Duration::from_secs(60 * 60);
 
 const USAGE: &str =
@@ -97,6 +97,9 @@ async fn purge_regularly(app: app::App) {
         every.tick().await;
         if let Err(error) = deletion::purge_due(&app).await {
             tracing::error!("could not delete the accounts that are due: {error:?}");
+        }
+        if let Err(error) = session::delete_expired(&app.db).await {
+            tracing::error!("could not delete old sessions: {error}");
         }
     }
 }

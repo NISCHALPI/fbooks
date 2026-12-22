@@ -1,8 +1,31 @@
 import { server } from './api/client';
+import { errorCode } from './errors';
 import { dialogs, toasts } from './ui/overlays.svelte';
 
-/** Everything of yours in one zip. A plain link, so the browser saves it itself. */
+/** Everything of yours in one zip. */
 export const DOWNLOAD_URL = '/api/account/download';
+
+const REFUSED: Record<string, string> = {
+	server_full: 'The server is too full to pack your books right now. Tell an admin, then try again.',
+	download_in_progress: 'Your last download is still going. Wait for it to finish, then try again.'
+};
+
+/**
+ * For a click on a link to `DOWNLOAD_URL`. The browser saves the zip itself, but would show a
+ * refusal only as a failed download, so this asks first.
+ */
+export async function downloadBooks(e: MouseEvent) {
+	e.preventDefault();
+	const res = await server.GET('/api/account/download/check').catch(() => null);
+	if (!res?.response.ok) {
+		toasts.error(REFUSED[errorCode(res?.error)] ?? 'Your books couldn’t be downloaded. Try again.');
+		return;
+	}
+	const link = document.createElement('a');
+	link.href = DOWNLOAD_URL;
+	link.download = '';
+	link.click();
+}
 
 /** A fresh page, so nothing of yours (uploads, notices) is left for whoever signs in next. */
 const leave = () => window.location.assign('/login');

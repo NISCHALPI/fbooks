@@ -189,13 +189,18 @@ pub async fn browse(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    let filter = Filter {
+    let filter = || Filter {
         q,
         tags: &query.tag,
         format: query.format.map(Format::as_str),
         sort: query.sort.unwrap_or_default().name(),
     };
-    Ok(Json(search(&app, &user, filter, limit, offset).await?))
+    let mut page = search(&app, &user, filter(), limit, offset).await?;
+    if page.items.is_empty() && offset > 0 {
+        // Past the end, where no row carries the count.
+        page.total = search(&app, &user, filter(), 1, 0).await?.total;
+    }
+    Ok(Json(page))
 }
 
 #[derive(Serialize, ToSchema)]

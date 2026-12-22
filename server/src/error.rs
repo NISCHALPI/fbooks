@@ -113,6 +113,13 @@ impl From<sqlx::Error> for ApiError {
             tracing::info!("refused, something it names is gone: {error}");
             return Self::not_found();
         }
+        // Postgres and Rust disagree on a few capitals, Greek and Turkish ones among them, so a name
+        // that passed our own check can still be taken.
+        if let sqlx::Error::Database(database) = &error
+            && database.constraint() == Some("tags_name_unique_among_siblings")
+        {
+            return crate::tags::name_taken(Vec::new());
+        }
         tracing::error!("database error: {error}");
         Self::internal()
     }

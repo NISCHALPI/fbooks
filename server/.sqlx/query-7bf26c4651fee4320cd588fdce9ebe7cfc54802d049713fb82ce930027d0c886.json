@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM books WHERE edition_group = $1 ORDER BY id FOR UPDATE",
+  "query": "SELECT id FROM books WHERE file_sha256 = $1 AND owner_id IS NULL ORDER BY id FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Bytea"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "bb1f5265b232f5d96aa0a15138d48186136b92eb58736f88a6505aa778e37974"
+  "hash": "7bf26c4651fee4320cd588fdce9ebe7cfc54802d049713fb82ce930027d0c886"
 }

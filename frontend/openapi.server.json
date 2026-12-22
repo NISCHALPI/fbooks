@@ -74,6 +74,36 @@
         }
       }
     },
+    "/api/account/download/check": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Whether the download would start now. A browser that is refused one doesn't show why, so the page\nasks first.",
+        "operationId": "check_my_download",
+        "responses": {
+          "204": {},
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/books/{id}/downloads": {
       "put": {
         "tags": [

@@ -351,6 +351,23 @@ test.describe.serial('reader', () => {
 			.toMatch(/^p4@/);
 	});
 
+	test('a sign-in that runs out while reading is shown, and saving goes on after signing in', async ({ browser }) => {
+		const m = await signIn(browser);
+		await openBook(m.page, 'Long Notes');
+		await m.ctx.clearCookies();
+		await m.page.keyboard.press('ArrowRight');
+		const banner = m.page.getByText('You’ve been signed out.');
+		await expect(banner).toBeVisible({ timeout: 8000 });
+		const here = await locator(m.page);
+		await m.page.getByRole('link', { name: 'Sign in' }).click();
+		await expect(m.page).toHaveURL(/\/login$/);
+		await signInAsOwner(m.page);
+		await openBook(m.page, 'Long Notes');
+		await expect(where(m.page)).toHaveAttribute('data-locator', here);
+		await expect(banner).toBeHidden();
+		await m.ctx.close();
+	});
+
 	// ---- bookmarks and highlights ----------------------------------------------------
 
 	const star = () => page.getByRole('button', { name: 'Bookmark this page' });

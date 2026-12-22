@@ -592,8 +592,10 @@ async fn a_nearly_full_disk_takes_no_more_files(db: PgPool) {
     assert_eq!(error_of(undeclared).await, full);
     // Twice: a refusal gives back the member's turn.
     for _ in 0..2 {
-        let zip = get("/api/account/download").cookie(&owner).send(&server);
-        assert_eq!(error_of(zip.await).await, full);
+        for path in ["/api/account/download", "/api/account/download/check"] {
+            let zip = get(path).cookie(&owner).send(&server);
+            assert_eq!(error_of(zip.await).await, full);
+        }
     }
     assert_eq!(files(folder.path()), kept);
 
@@ -607,6 +609,55 @@ async fn a_nearly_full_disk_takes_no_more_files(db: PgPool) {
     let gone = delete(&path).signed(&owner).send(&server).await;
     assert_eq!(gone.status(), StatusCode::NO_CONTENT);
     assert_eq!(files(folder.path()), BTreeSet::new());
+}
+
+#[sqlx::test]
+async fn files_missing_from_the_disk_are_not_found(db: PgPool) {
+    let (server, folder) = library(db, &[]);
+    let owner = owner(&server).await;
+    let book = added(&server, &owner, &pdf("m1"), "a.pdf").await;
+    let check = get("/api/account/download/check").cookie(&owner);
+    assert_eq!(check.send(&server).await.status(), StatusCode::NO_CONTENT);
+    for path in files(folder.path()) {
+        std::fs::remove_file(folder.path().join(path)).unwrap();
+    }
+    for part in ["file", "cover"] {
+        let path = format!("/api/books/{}/{part}", id_of(&book));
+        let response = get(&path).cookie(&owner).send(&server).await;
+        assert_eq!(
+            error_of(response).await,
+            (StatusCode::NOT_FOUND, "not_found".into()),
+            "{part}"
+        );
+    }
+    // The download says what it leaves out.
+    let zip = get("/api/account/download").cookie(&owner).send(&server);
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes_of(zip.await).await)).unwrap();
+    assert_eq!(zip.len(), 1);
+    let list = std::io::read_to_string(zip.by_name("missing-books.txt").unwrap()).unwrap();
+    assert!(list.contains(book["title"].as_str().unwrap()), "{list}");
+}
+
+#[sqlx::test]
+async fn a_page_past_the_end_still_says_how_many_there_are(db: PgPool) {
+    let (server, _folder) = library(db.clone(), &[]);
+    let owner = owner(&server).await;
+    added(&server, &owner, &pdf("t1"), "a.pdf").await;
+    added(&server, &owner, &pdf("t2"), "b.pdf").await;
+    sqlx::query(
+        "INSERT INTO books (file_sha256, title, author, catalog_status, submitted_at, published_at)
+         SELECT file_sha256, title, 'A', 'published', now(), now() FROM books",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    for (path, total) in [("books", 2), ("catalog", 2), ("books?q=nothing&x=1", 0)] {
+        let mark = if path.contains('?') { '&' } else { '?' };
+        let page = get(&format!("/api/{path}{mark}offset=50")).cookie(&owner);
+        let page = body_of(page.send(&server).await).await;
+        assert_eq!(page["items"], json!([]), "{path}");
+        assert_eq!(page["total"], total, "{path}");
+    }
 }
 
 #[sqlx::test]

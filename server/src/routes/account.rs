@@ -63,6 +63,27 @@ pub async fn download(State(app): State<App>, user: CurrentUser) -> Result<Respo
     Ok(response)
 }
 
+/// Whether the download would start now. A browser that is refused one doesn't show why, so the page
+/// asks first.
+#[utoipa::path(
+    get,
+    operation_id = "check_my_download",
+    path = "/api/account/download/check",
+    tag = "account",
+    responses(
+        (status = NO_CONTENT),
+        (status = TOO_MANY_REQUESTS, body = ErrorBody),
+        (status = INSUFFICIENT_STORAGE, body = ErrorBody),
+    ),
+)]
+pub async fn check_download(
+    State(app): State<App>,
+    user: CurrentUser,
+) -> Result<StatusCode, ApiError> {
+    export::check(&app, user.id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Deletes your account and personal books at once. An owner can't: they leave the owner list
 /// first.
 #[utoipa::path(

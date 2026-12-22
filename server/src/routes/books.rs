@@ -245,8 +245,9 @@ pub async fn list(
         return Err(ApiError::invalid("invalid_request"));
     }
     // The word search matches whole words; the patterns find a title while it is being typed.
-    let rows = sqlx::query!(
-        r#"SELECT b.id, count(*) OVER () AS "total!"
+    let page = async |limit: i64, offset: i64| {
+        sqlx::query!(
+            r#"SELECT b.id, count(*) OVER () AS "total!"
            FROM library_items l
            JOIN books b ON b.id = l.book_id
            LEFT JOIN reading_progress p ON p.book_id = b.id AND p.user_id = l.user_id
@@ -273,20 +274,26 @@ pub async fn list(
              CASE WHEN $8 = 'progress' THEN p.percent END DESC NULLS LAST,
              l.added_at DESC, b.id
            LIMIT $9 OFFSET $10"#,
-        user.id,
-        library::is_admin(&user),
-        q,
-        contains_pattern(q),
-        query.reading.unwrap_or(false),
-        FINISHED_PERCENT,
-        &query.tag,
-        query.sort.unwrap_or_default().name(),
-        limit,
-        offset,
-    )
-    .fetch_all(&app.db)
-    .await?;
-    let total = rows.first().map_or(0, |row| row.total);
+            user.id,
+            library::is_admin(&user),
+            q,
+            contains_pattern(q),
+            query.reading.unwrap_or(false),
+            FINISHED_PERCENT,
+            &query.tag,
+            query.sort.unwrap_or_default().name(),
+            limit,
+            offset,
+        )
+        .fetch_all(&app.db)
+        .await
+    };
+    let rows = page(limit, offset).await?;
+    let mut total = rows.first().map_or(0, |row| row.total);
+    if rows.is_empty() && offset > 0 {
+        // Past the end, where no row carries the count.
+        total = page(1, 0).await?.first().map_or(0, |row| row.total);
+    }
     let ids: Vec<Uuid> = rows.into_iter().map(|row| row.id).collect();
     let items = library::books(&app.db, &user, &ids).await?;
     Ok(Json(LibraryPage { items, total }))
@@ -505,10 +512,16 @@ pub async fn file(
         return Err(ApiError::new(StatusCode::FORBIDDEN, "downloads_off"));
     }
     let path = app.storage.book(&found.sha256, found.format);
-    let mut response = ServeFile::new(path).try_call(request).await?;
-    if response.status() == StatusCode::NOT_FOUND {
+    let missing = || {
         tracing::error!("the file of book {id} is missing from storage");
-        return Err(ApiError::not_found());
+        ApiError::not_found()
+    };
+    let mut response = match ServeFile::new(path).try_call(request).await {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(missing()),
+        answer => answer?,
+    };
+    if response.status() == StatusCode::NOT_FOUND {
+        return Err(missing());
     }
     if response.status().is_success() {
         let name = disposition(
@@ -565,7 +578,13 @@ pub async fn cover(
     if !found.has_cover {
         return Err(ApiError::not_found());
     }
-    let picture = tokio::fs::read(app.storage.cover(&found.sha256)).await?;
+    let picture = match tokio::fs::read(app.storage.cover(&found.sha256)).await {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            tracing::error!("the cover of book {id} is missing from storage");
+            return Err(ApiError::not_found());
+        }
+        read => read?,
+    };
     Ok((
         [
             (header::CONTENT_TYPE, "image/webp"),

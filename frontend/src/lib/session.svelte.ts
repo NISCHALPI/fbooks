@@ -6,6 +6,8 @@ type Me = components['schemas']['Me'];
 class Session {
 	user = $state<Me | null>(null);
 	loaded = $state(false);
+	/** The server couldn't say who is signed in: it, or the way to it, is down. */
+	failed = $state(false);
 
 	/** The owner can do everything an admin can. */
 	get isAdmin() {
@@ -13,8 +15,10 @@ class Session {
 	}
 
 	async load() {
-		const { data } = await server.GET('/api/auth/me');
-		this.user = data ?? null; // 401 => signed out
+		const res = await server.GET('/api/auth/me').catch(() => null);
+		this.failed = !res?.data && res?.response.status !== 401;
+		if (this.failed) return;
+		this.user = res?.data ?? null; // 401 => signed out
 		this.loaded = true;
 	}
 }

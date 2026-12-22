@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, edition_group FROM books WHERE id = ANY($1) AND owner_id IS NULL\n         ORDER BY id FOR UPDATE",
+  "query": "SELECT id, edition_group FROM books\n         WHERE owner_id IS NULL AND (id = ANY($1) OR edition_group IN (\n             SELECT edition_group FROM books WHERE id = ANY($1)\n         ))\n         ORDER BY id FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       true
     ]
   },
-  "hash": "f1161d257c765c9d401c9794408495439c720be031dfa381ef599cb3f049cd45"
+  "hash": "7b010abdbae8cc13b366cd52489ddba5280a0b20f3457cfc2668c34efc717cc8"
 }

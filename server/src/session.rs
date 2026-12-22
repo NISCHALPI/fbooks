@@ -43,6 +43,7 @@ pub const ALLOWED_BEFORE_TERMS: &[(Method, &str)] = &[
     (Method::POST, "/api/auth/accept-terms"),
     // Someone who declines can still take their books and go.
     (Method::GET, "/api/account/download"),
+    (Method::GET, "/api/account/download/check"),
     (Method::DELETE, "/api/account"),
 ];
 
@@ -50,6 +51,7 @@ pub const ALLOWED_BEFORE_TERMS: &[(Method, &str)] = &[
 pub const ALLOWED_WHEN_LEAVING: &[(Method, &str)] = &[
     (Method::GET, "/api/auth/me"),
     (Method::GET, "/api/account/download"),
+    (Method::GET, "/api/account/download/check"),
 ];
 
 /// Every route under this is for admins and the owner.
@@ -191,6 +193,14 @@ pub async fn end(db: &PgPool, token: &str) -> Result<(), sqlx::Error> {
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Forgets sessions that ran out. They stopped working by themselves.
+pub async fn delete_expired(db: &PgPool) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query!("DELETE FROM sessions WHERE expires_at <= now()")
+        .execute(db)
+        .await?;
+    Ok(done.rows_affected())
 }
 
 async fn user_for_token(app: &App, token: &str) -> Result<Option<FoundSession>, sqlx::Error> {

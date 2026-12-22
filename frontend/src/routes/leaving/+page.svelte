@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DOWNLOAD_URL, signOut } from '#lib/account.js';
+	import { DOWNLOAD_URL, downloadBooks, signOut } from '#lib/account.js';
 	import Logo from '#lib/components/Logo.svelte';
 	import { session } from '#lib/session.svelte.js';
 	import { fullDate } from '#lib/time.js';
@@ -18,7 +18,7 @@
 		bookmarks. After that the account and everything in it is deleted.
 	</p>
 	<div class="actions">
-		<a class="btn" href={DOWNLOAD_URL} download>Download my books</a>
+		<a class="btn" href={DOWNLOAD_URL} onclick={downloadBooks} download>Download my books</a>
 		<button class="btn secondary" onclick={signOut}>Sign out</button>
 	</div>
 {/if}
